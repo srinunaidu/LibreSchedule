@@ -128,7 +128,7 @@ def db() -> Iterator[OrmSession]:
 
 
 def _seed_employee(session: OrmSession) -> Employee:
-    site = Site(code="S1", name="Site 1", timezone="UTC", active=True)
+    site = Site(code="S1", name="Site 1", timezone="UTC")
     role = JobRole(code="R1", name="Role 1")
     team = Team(site=site, code="T1", name="Team 1")
     session.add_all([site, role, team])

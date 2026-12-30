@@ -281,7 +281,8 @@ def test_analyst_read_update_only_and_audit(client: TestClient) -> None:
         rows = (
             db.execute(
                 text(
-                    "SELECT action, before, after FROM audit_log WHERE action = 'availability.rule.update' ORDER BY id"
+                    "SELECT action, before, after FROM audit_log "
+                    "WHERE action = 'availability.rule.update' ORDER BY id"
                 )
             )
             .mappings()

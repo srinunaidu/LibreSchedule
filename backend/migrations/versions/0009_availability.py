@@ -14,16 +14,23 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "0009_availability"
 down_revision: str | None = "0008_holidays_settings"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+RULE_KIND = postgresql.ENUM(
+    "available",
+    "unavailable",
+    name="rule_kind",
+    create_type=False,
+)
+
 
 def upgrade() -> None:
-    rule_kind = sa.Enum("available", "unavailable", name="rule_kind", native_enum=True)
-    rule_kind.create(op.get_bind(), checkfirst=True)
+    op.execute("CREATE TYPE rule_kind AS ENUM ('available', 'unavailable')")
 
     op.create_table(
         "availability_rules",
@@ -31,11 +38,13 @@ def upgrade() -> None:
         sa.Column(
             "employee_id",
             sa.BigInteger(),
-            sa.ForeignKey("employees.id", name="fk_availability_rules_employee_id", ondelete="RESTRICT"),
+            sa.ForeignKey(
+                "employees.id", name="fk_availability_rules_employee_id", ondelete="RESTRICT"
+            ),
             nullable=False,
         ),
         sa.Column("weekday", sa.SmallInteger(), nullable=False),
-        sa.Column("kind", rule_kind, nullable=False),
+        sa.Column("kind", RULE_KIND, nullable=False),
         sa.Column("start_time", sa.Time(), nullable=True),
         sa.Column("end_time", sa.Time(), nullable=True),
         sa.CheckConstraint("weekday >= 1 AND weekday <= 7", name="ck_availability_rules_weekday"),
@@ -75,14 +84,16 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("date", sa.Date(), nullable=False),
-        sa.Column("kind", rule_kind, nullable=False),
+        sa.Column("kind", RULE_KIND, nullable=False),
         sa.Column("start_time", sa.Time(), nullable=True),
         sa.Column("end_time", sa.Time(), nullable=True),
         sa.Column("note", sa.Text(), nullable=True),
         sa.Column(
             "created_by",
             sa.BigInteger(),
-            sa.ForeignKey("users.id", name="fk_availability_overrides_created_by", ondelete="SET NULL"),
+            sa.ForeignKey(
+                "users.id", name="fk_availability_overrides_created_by", ondelete="SET NULL"
+            ),
             nullable=True,
         ),
         sa.Column(

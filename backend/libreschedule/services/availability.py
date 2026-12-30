@@ -224,7 +224,9 @@ def resolve_effective_availability(
                 AvailabilityOverride.employee_id == employee_id,
                 AvailabilityOverride.date == on_date,
             )
-            .order_by(AvailabilityOverride.kind.asc(), AvailabilityOverride.start_time.asc().nullsfirst())
+            .order_by(
+                AvailabilityOverride.kind.asc(), AvailabilityOverride.start_time.asc().nullsfirst()
+            )
         )
     )
     if overrides:

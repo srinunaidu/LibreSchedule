@@ -145,31 +145,65 @@ def _override_snapshot(o: AvailabilityOverride) -> dict[str, Any]:
 def _rule_integrity(err: IntegrityError) -> ProblemError:
     msg = str(getattr(err, "orig", err)).lower()
     if "uq_availability_rules_window" in msg:
-        return ProblemError(status=409, code="conflict", detail="Availability rule already exists.", errors=[{"code": "conflict"}])
+        return ProblemError(
+            status=409,
+            code="conflict",
+            detail="Availability rule already exists.",
+            errors=[{"code": "conflict"}],
+        )
     if "ck_availability_rules_time_pair" in msg or "ck_availability_rules_time_order" in msg:
-        return ProblemError(status=422, code="validation_error", detail="Invalid time window.", errors=[{"field": "start_time", "code": "invalid_time_window"}])
+        return ProblemError(
+            status=422,
+            code="validation_error",
+            detail="Invalid time window.",
+            errors=[{"field": "start_time", "code": "invalid_time_window"}],
+        )
     if "ck_availability_rules_weekday" in msg:
-        return ProblemError(status=422, code="validation_error", detail="Invalid weekday.", errors=[{"field": "weekday", "code": "invalid_weekday"}])
+        return ProblemError(
+            status=422,
+            code="validation_error",
+            detail="Invalid weekday.",
+            errors=[{"field": "weekday", "code": "invalid_weekday"}],
+        )
     if "fk_availability_rules_employee_id" in msg:
         return ProblemError(status=404, code="not_found", detail="Employee not found.")
-    return ProblemError(status=409, code="conflict", detail="Availability rule constraint violation.")
+    return ProblemError(
+        status=409, code="conflict", detail="Availability rule constraint violation."
+    )
 
 
 def _override_integrity(err: IntegrityError) -> ProblemError:
     msg = str(getattr(err, "orig", err)).lower()
     if "uq_availability_overrides_employee_date_kind" in msg:
-        return ProblemError(status=409, code="conflict", detail="Availability override already exists for this date and kind.", errors=[{"field": "date", "code": "conflict"}])
-    if "ck_availability_overrides_time_pair" in msg or "ck_availability_overrides_time_order" in msg:
-        return ProblemError(status=422, code="validation_error", detail="Invalid time window.", errors=[{"field": "start_time", "code": "invalid_time_window"}])
+        return ProblemError(
+            status=409,
+            code="conflict",
+            detail="Availability override already exists for this date and kind.",
+            errors=[{"field": "date", "code": "conflict"}],
+        )
+    if (
+        "ck_availability_overrides_time_pair" in msg
+        or "ck_availability_overrides_time_order" in msg
+    ):
+        return ProblemError(
+            status=422,
+            code="validation_error",
+            detail="Invalid time window.",
+            errors=[{"field": "start_time", "code": "invalid_time_window"}],
+        )
     if "fk_availability_overrides_employee_id" in msg:
         return ProblemError(status=404, code="not_found", detail="Employee not found.")
-    return ProblemError(status=409, code="conflict", detail="Availability override constraint violation.")
+    return ProblemError(
+        status=409, code="conflict", detail="Availability override constraint violation."
+    )
 
 
 def _self_employee_id(ctx: AuthContext) -> int:
     emp_id = ctx.user.employee_id
     if emp_id is None:
-        raise ProblemError(status=404, code="not_found", detail="No linked employee for current user.")
+        raise ProblemError(
+            status=404, code="not_found", detail="No linked employee for current user."
+        )
     return int(emp_id)
 
 
@@ -206,7 +240,12 @@ def list_rules(
         db.scalars(
             select(AvailabilityRule)
             .where(AvailabilityRule.employee_id == employee_id)
-            .order_by(AvailabilityRule.weekday.asc(), AvailabilityRule.kind.asc(), AvailabilityRule.start_time.asc().nullsfirst(), AvailabilityRule.id.asc())
+            .order_by(
+                AvailabilityRule.weekday.asc(),
+                AvailabilityRule.kind.asc(),
+                AvailabilityRule.start_time.asc().nullsfirst(),
+                AvailabilityRule.id.asc(),
+            )
         )
     )
     return [AvailabilityRuleOut.model_validate(r).model_dump() for r in rows]
@@ -231,15 +270,37 @@ def create_rule(
     kind = validate_rule_kind(body.kind)
     weekday = validate_weekday(body.weekday)
     validate_window(start_time=body.start_time, end_time=body.end_time)
-    validate_rule_no_overlap(db=db, employee_id=employee_id, weekday=weekday, kind=kind, start_time=body.start_time, end_time=body.end_time)
-    row = AvailabilityRule(employee_id=employee_id, weekday=weekday, kind=kind, start_time=body.start_time, end_time=body.end_time)
+    validate_rule_no_overlap(
+        db=db,
+        employee_id=employee_id,
+        weekday=weekday,
+        kind=kind,
+        start_time=body.start_time,
+        end_time=body.end_time,
+    )
+    row = AvailabilityRule(
+        employee_id=employee_id,
+        weekday=weekday,
+        kind=kind,
+        start_time=body.start_time,
+        end_time=body.end_time,
+    )
     db.add(row)
     try:
         db.flush()
     except IntegrityError as err:
         db.rollback()
         raise _rule_integrity(err) from err
-    _audit(db, ctx=ctx, req=request, action="availability.rule.create", resource_type="availability_rule", resource_id=row.id, before=None, after=_rule_snapshot(row))
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.rule.create",
+        resource_type="availability_rule",
+        resource_id=row.id,
+        before=None,
+        after=_rule_snapshot(row),
+    )
     return AvailabilityRuleOut.model_validate(row).model_dump()
 
 
@@ -271,13 +332,30 @@ def update_rule(
         row.start_time = data.get("start_time", row.start_time)
         row.end_time = data.get("end_time", row.end_time)
     validate_window(start_time=row.start_time, end_time=row.end_time)
-    validate_rule_no_overlap(db=db, employee_id=employee_id, weekday=row.weekday, kind=row.kind, start_time=row.start_time, end_time=row.end_time, exclude_rule_id=row.id)
+    validate_rule_no_overlap(
+        db=db,
+        employee_id=employee_id,
+        weekday=row.weekday,
+        kind=row.kind,
+        start_time=row.start_time,
+        end_time=row.end_time,
+        exclude_rule_id=row.id,
+    )
     try:
         db.flush()
     except IntegrityError as err:
         db.rollback()
         raise _rule_integrity(err) from err
-    _audit(db, ctx=ctx, req=request, action="availability.rule.update", resource_type="availability_rule", resource_id=row.id, before=before, after=_rule_snapshot(row))
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.rule.update",
+        resource_type="availability_rule",
+        resource_id=row.id,
+        before=before,
+        after=_rule_snapshot(row),
+    )
     return AvailabilityRuleOut.model_validate(row).model_dump()
 
 
@@ -301,7 +379,16 @@ def delete_rule(
     before = _rule_snapshot(row)
     db.delete(row)
     db.flush()
-    _audit(db, ctx=ctx, req=request, action="availability.rule.delete", resource_type="availability_rule", resource_id=rule_id, before=before, after=None)
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.rule.delete",
+        resource_type="availability_rule",
+        resource_id=rule_id,
+        before=before,
+        after=None,
+    )
 
 
 @router.get(
@@ -320,7 +407,11 @@ def list_overrides(
         db.scalars(
             select(AvailabilityOverride)
             .where(AvailabilityOverride.employee_id == employee_id)
-            .order_by(AvailabilityOverride.date.asc(), AvailabilityOverride.kind.asc(), AvailabilityOverride.id.asc())
+            .order_by(
+                AvailabilityOverride.date.asc(),
+                AvailabilityOverride.kind.asc(),
+                AvailabilityOverride.id.asc(),
+            )
         )
     )
     return [AvailabilityOverrideOut.model_validate(r).model_dump() for r in rows]
@@ -344,7 +435,14 @@ def create_override(
     ensure_employee(db, employee_id)
     kind = validate_rule_kind(body.kind)
     validate_window(start_time=body.start_time, end_time=body.end_time)
-    validate_override_no_overlap(db=db, employee_id=employee_id, override_date=body.date, kind=kind, start_time=body.start_time, end_time=body.end_time)
+    validate_override_no_overlap(
+        db=db,
+        employee_id=employee_id,
+        override_date=body.date,
+        kind=kind,
+        start_time=body.start_time,
+        end_time=body.end_time,
+    )
     row = AvailabilityOverride(
         employee_id=employee_id,
         date=body.date,
@@ -360,7 +458,16 @@ def create_override(
     except IntegrityError as err:
         db.rollback()
         raise _override_integrity(err) from err
-    _audit(db, ctx=ctx, req=request, action="availability.override.create", resource_type="availability_override", resource_id=row.id, before=None, after=_override_snapshot(row))
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.override.create",
+        resource_type="availability_override",
+        resource_id=row.id,
+        before=None,
+        after=_override_snapshot(row),
+    )
     return AvailabilityOverrideOut.model_validate(row).model_dump()
 
 
@@ -393,13 +500,30 @@ def update_override(
     if "note" in data:
         row.note = data["note"]
     validate_window(start_time=row.start_time, end_time=row.end_time)
-    validate_override_no_overlap(db=db, employee_id=employee_id, override_date=row.date, kind=row.kind, start_time=row.start_time, end_time=row.end_time, exclude_override_id=row.id)
+    validate_override_no_overlap(
+        db=db,
+        employee_id=employee_id,
+        override_date=row.date,
+        kind=row.kind,
+        start_time=row.start_time,
+        end_time=row.end_time,
+        exclude_override_id=row.id,
+    )
     try:
         db.flush()
     except IntegrityError as err:
         db.rollback()
         raise _override_integrity(err) from err
-    _audit(db, ctx=ctx, req=request, action="availability.override.update", resource_type="availability_override", resource_id=row.id, before=before, after=_override_snapshot(row))
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.override.update",
+        resource_type="availability_override",
+        resource_id=row.id,
+        before=before,
+        after=_override_snapshot(row),
+    )
     return AvailabilityOverrideOut.model_validate(row).model_dump()
 
 
@@ -423,7 +547,16 @@ def delete_override(
     before = _override_snapshot(row)
     db.delete(row)
     db.flush()
-    _audit(db, ctx=ctx, req=request, action="availability.override.delete", resource_type="availability_override", resource_id=override_id, before=before, after=None)
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.override.delete",
+        resource_type="availability_override",
+        resource_id=override_id,
+        before=before,
+        after=None,
+    )
 
 
 # ---------- self (/me) ----------
@@ -444,7 +577,12 @@ def list_my_rules(
         db.scalars(
             select(AvailabilityRule)
             .where(AvailabilityRule.employee_id == employee_id)
-            .order_by(AvailabilityRule.weekday.asc(), AvailabilityRule.kind.asc(), AvailabilityRule.start_time.asc().nullsfirst(), AvailabilityRule.id.asc())
+            .order_by(
+                AvailabilityRule.weekday.asc(),
+                AvailabilityRule.kind.asc(),
+                AvailabilityRule.start_time.asc().nullsfirst(),
+                AvailabilityRule.id.asc(),
+            )
         )
     )
     return [AvailabilityRuleOut.model_validate(r).model_dump() for r in rows]
@@ -468,15 +606,37 @@ def create_my_rule(
     kind = validate_rule_kind(body.kind)
     weekday = validate_weekday(body.weekday)
     validate_window(start_time=body.start_time, end_time=body.end_time)
-    validate_rule_no_overlap(db=db, employee_id=employee_id, weekday=weekday, kind=kind, start_time=body.start_time, end_time=body.end_time)
-    row = AvailabilityRule(employee_id=employee_id, weekday=weekday, kind=kind, start_time=body.start_time, end_time=body.end_time)
+    validate_rule_no_overlap(
+        db=db,
+        employee_id=employee_id,
+        weekday=weekday,
+        kind=kind,
+        start_time=body.start_time,
+        end_time=body.end_time,
+    )
+    row = AvailabilityRule(
+        employee_id=employee_id,
+        weekday=weekday,
+        kind=kind,
+        start_time=body.start_time,
+        end_time=body.end_time,
+    )
     db.add(row)
     try:
         db.flush()
     except IntegrityError as err:
         db.rollback()
         raise _rule_integrity(err) from err
-    _audit(db, ctx=ctx, req=request, action="availability.rule.create", resource_type="availability_rule", resource_id=row.id, before=None, after=_rule_snapshot(row))
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.rule.create",
+        resource_type="availability_rule",
+        resource_id=row.id,
+        before=None,
+        after=_rule_snapshot(row),
+    )
     return AvailabilityRuleOut.model_validate(row).model_dump()
 
 
@@ -506,13 +666,30 @@ def update_my_rule(
         row.start_time = data.get("start_time", row.start_time)
         row.end_time = data.get("end_time", row.end_time)
     validate_window(start_time=row.start_time, end_time=row.end_time)
-    validate_rule_no_overlap(db=db, employee_id=employee_id, weekday=row.weekday, kind=row.kind, start_time=row.start_time, end_time=row.end_time, exclude_rule_id=row.id)
+    validate_rule_no_overlap(
+        db=db,
+        employee_id=employee_id,
+        weekday=row.weekday,
+        kind=row.kind,
+        start_time=row.start_time,
+        end_time=row.end_time,
+        exclude_rule_id=row.id,
+    )
     try:
         db.flush()
     except IntegrityError as err:
         db.rollback()
         raise _rule_integrity(err) from err
-    _audit(db, ctx=ctx, req=request, action="availability.rule.update", resource_type="availability_rule", resource_id=row.id, before=before, after=_rule_snapshot(row))
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.rule.update",
+        resource_type="availability_rule",
+        resource_id=row.id,
+        before=before,
+        after=_rule_snapshot(row),
+    )
     return AvailabilityRuleOut.model_validate(row).model_dump()
 
 
@@ -535,7 +712,16 @@ def delete_my_rule(
     before = _rule_snapshot(row)
     db.delete(row)
     db.flush()
-    _audit(db, ctx=ctx, req=request, action="availability.rule.delete", resource_type="availability_rule", resource_id=rule_id, before=before, after=None)
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.rule.delete",
+        resource_type="availability_rule",
+        resource_id=rule_id,
+        before=before,
+        after=None,
+    )
 
 
 @router.get(
@@ -553,7 +739,11 @@ def list_my_overrides(
         db.scalars(
             select(AvailabilityOverride)
             .where(AvailabilityOverride.employee_id == employee_id)
-            .order_by(AvailabilityOverride.date.asc(), AvailabilityOverride.kind.asc(), AvailabilityOverride.id.asc())
+            .order_by(
+                AvailabilityOverride.date.asc(),
+                AvailabilityOverride.kind.asc(),
+                AvailabilityOverride.id.asc(),
+            )
         )
     )
     return [AvailabilityOverrideOut.model_validate(r).model_dump() for r in rows]
@@ -576,15 +766,39 @@ def create_my_override(
     employee_id = _self_employee_id(ctx)
     kind = validate_rule_kind(body.kind)
     validate_window(start_time=body.start_time, end_time=body.end_time)
-    validate_override_no_overlap(db=db, employee_id=employee_id, override_date=body.date, kind=kind, start_time=body.start_time, end_time=body.end_time)
-    row = AvailabilityOverride(employee_id=employee_id, date=body.date, kind=kind, start_time=body.start_time, end_time=body.end_time, note=body.note, created_by=ctx.user.id)
+    validate_override_no_overlap(
+        db=db,
+        employee_id=employee_id,
+        override_date=body.date,
+        kind=kind,
+        start_time=body.start_time,
+        end_time=body.end_time,
+    )
+    row = AvailabilityOverride(
+        employee_id=employee_id,
+        date=body.date,
+        kind=kind,
+        start_time=body.start_time,
+        end_time=body.end_time,
+        note=body.note,
+        created_by=ctx.user.id,
+    )
     db.add(row)
     try:
         db.flush()
     except IntegrityError as err:
         db.rollback()
         raise _override_integrity(err) from err
-    _audit(db, ctx=ctx, req=request, action="availability.override.create", resource_type="availability_override", resource_id=row.id, before=None, after=_override_snapshot(row))
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.override.create",
+        resource_type="availability_override",
+        resource_id=row.id,
+        before=None,
+        after=_override_snapshot(row),
+    )
     return AvailabilityOverrideOut.model_validate(row).model_dump()
 
 
@@ -616,13 +830,30 @@ def update_my_override(
     if "note" in data:
         row.note = data["note"]
     validate_window(start_time=row.start_time, end_time=row.end_time)
-    validate_override_no_overlap(db=db, employee_id=employee_id, override_date=row.date, kind=row.kind, start_time=row.start_time, end_time=row.end_time, exclude_override_id=row.id)
+    validate_override_no_overlap(
+        db=db,
+        employee_id=employee_id,
+        override_date=row.date,
+        kind=row.kind,
+        start_time=row.start_time,
+        end_time=row.end_time,
+        exclude_override_id=row.id,
+    )
     try:
         db.flush()
     except IntegrityError as err:
         db.rollback()
         raise _override_integrity(err) from err
-    _audit(db, ctx=ctx, req=request, action="availability.override.update", resource_type="availability_override", resource_id=row.id, before=before, after=_override_snapshot(row))
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.override.update",
+        resource_type="availability_override",
+        resource_id=row.id,
+        before=before,
+        after=_override_snapshot(row),
+    )
     return AvailabilityOverrideOut.model_validate(row).model_dump()
 
 
@@ -645,4 +876,13 @@ def delete_my_override(
     before = _override_snapshot(row)
     db.delete(row)
     db.flush()
-    _audit(db, ctx=ctx, req=request, action="availability.override.delete", resource_type="availability_override", resource_id=override_id, before=before, after=None)
+    _audit(
+        db,
+        ctx=ctx,
+        req=request,
+        action="availability.override.delete",
+        resource_type="availability_override",
+        resource_id=override_id,
+        before=before,
+        after=None,
+    )
