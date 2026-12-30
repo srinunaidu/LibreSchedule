@@ -33,6 +33,7 @@ data/
 backups/
 uploads/
 tools/discord-setup/.state*
+tools/cloudflare/.state*
 
 # OS and editor junk
 .DS_Store
