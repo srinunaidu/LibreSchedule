@@ -41,7 +41,9 @@ def test_validate_dates_rejects_partial_multi_day() -> None:
             partial_day=PartialDay.AM,
         )
     assert exc.value.code == "validation_error"
-    assert exc.value.errors[0]["code"] == "partial_day_single_date_only"
+    errors = exc.value.errors
+    assert errors is not None
+    assert errors[0]["code"] == "partial_day_single_date_only"
 
 
 def test_validate_dates_allows_partial_single_day() -> None:

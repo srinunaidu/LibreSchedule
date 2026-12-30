@@ -133,7 +133,8 @@ def _mk_employee(client: TestClient, csrf: str, *, n: str = "1") -> dict[str, An
         headers={"X-CSRF-Token": csrf},
     )
     assert e.status_code == 201, e.text
-    return e.json()
+    data: dict[str, Any] = e.json()
+    return data
 
 
 def _mk_type(client: TestClient, csrf: str, code: str = "VAC") -> dict[str, Any]:
@@ -143,7 +144,8 @@ def _mk_type(client: TestClient, csrf: str, code: str = "VAC") -> dict[str, Any]
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    data: dict[str, Any] = r.json()
+    return data
 
 
 @requires_live_db
@@ -206,7 +208,9 @@ def test_ac_b09_2_3_6_submit_approve_creates_days_audit_notification(client: Tes
         )
         assert len(notifs) == 1
         assert notifs[0].user_id is not None
-        assert notifs[0].payload["status"] == "approved"
+        payload = notifs[0].payload
+        assert payload is not None
+        assert payload["status"] == "approved"
 
 
 @requires_live_db
