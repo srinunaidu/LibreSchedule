@@ -1,0 +1,138 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Design tokens from docs/plan/04-ux-ui.md §3 (light theme only in v1). */
+:root {
+  /* Colour roles */
+  --ls-bg: #f4f6f8;
+  --ls-surface: #ffffff;
+  --ls-surface-raised: #ffffff;
+  --ls-border: #d5dbe1;
+  --ls-text: #1b2430;
+  --ls-text-muted: #5b6675;
+  --ls-primary: #1f5fbf;
+  --ls-primary-hover: #184e9f;
+  --ls-focus-ring: #2f7ce0;
+  --ls-danger: #b42318;
+  --ls-success: #1a7f37;
+  --ls-warning: #a15c07;
+  --ls-info: #1f5fbf;
+
+  /* Status colours */
+  --ls-status-draft: #64748b;
+  --ls-status-published: var(--ls-success);
+  --ls-status-archived: #8a94a3;
+  --ls-status-warning: var(--ls-warning);
+  --ls-status-error: var(--ls-danger);
+  --ls-status-info: var(--ls-info);
+
+  /* Spacing scale (4, 8, 12, 16, 24, 32, 48 px) */
+  --ls-space-1: 4px;
+  --ls-space-2: 8px;
+  --ls-space-3: 12px;
+  --ls-space-4: 16px;
+  --ls-space-6: 24px;
+  --ls-space-8: 32px;
+  --ls-space-12: 48px;
+
+  /* Typography: one system sans-serif stack, 5 sizes + page title */
+  --ls-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif;
+  --ls-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --ls-text-xs: 0.75rem;
+  --ls-text-sm: 0.875rem;
+  --ls-text-base: 1rem;
+  --ls-text-lg: 1.125rem;
+  --ls-text-xl: 1.375rem;
+  --ls-text-title: 2rem;
+
+  /* Radius and elevation */
+  --ls-radius-control: 4px;
+  --ls-radius-card: 8px;
+  --ls-shadow-card: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 10%);
+  --ls-shadow-raised: 0 8px 24px rgb(16 24 40 / 16%);
+
+  /* Motion */
+  --ls-motion-fast: 120ms;
+  --ls-motion-base: 160ms;
+  --ls-motion-slow: 200ms;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--ls-bg);
+  color: var(--ls-text);
+  font-family: var(--ls-font-sans);
+  font-size: var(--ls-text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ls-mono {
+  font-family: var(--ls-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--ls-space-6);
+}
+
+.ls-card {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--ls-space-8);
+  background: var(--ls-surface);
+  border: 1px solid var(--ls-border);
+  border-radius: var(--ls-radius-card);
+  box-shadow: var(--ls-shadow-card);
+  text-align: center;
+}
+
+.ls-title {
+  margin: 0;
+  font-size: var(--ls-text-title);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.ls-subtitle {
+  margin: var(--ls-space-2) 0 0;
+  color: var(--ls-text-muted);
+  font-size: var(--ls-text-lg);
+}
+
+.ls-meta {
+  margin: var(--ls-space-6) 0 0;
+  color: var(--ls-text-muted);
+  font-size: var(--ls-text-sm);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ls-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# LibreSchedule web gateway: serves the built SPA and reverse-proxies the API
+# and health endpoints to the `api` service. TLS for QA/Prod terminates at the
+# Cloudflare tunnel / reverse proxy in front of this container (B01).
+
+:80 {
+	encode zstd gzip
+
+	# API surface (B02+ adds /api/v1 routes; prefix is preserved for FastAPI).
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Health endpoints reachable through the web gateway (compose smoke, probes).
+	handle /healthz {
+		reverse_proxy api:8000
+	}
+
+	handle /readyz {
+		reverse_proxy api:8000
+	}
+
+	# Static SPA with client-side routing fallback.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

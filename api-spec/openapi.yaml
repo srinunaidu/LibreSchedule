@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# Generated from the FastAPI app by `make api-gen`; do not edit by hand.
+# CI runs `python scripts/check_openapi.py` and fails on drift (AC-3).
+components:
+  schemas:
+    HealthResponse:
+      properties:
+        status:
+          const: ok
+          default: ok
+          title: Status
+          type: string
+      title: HealthResponse
+      type: object
+    ProblemDocument:
+      description: RFC 7807 problem document shape (for OpenAPI responses).
+      properties:
+        code:
+          title: Code
+          type: string
+        detail:
+          title: Detail
+          type: string
+        request_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Id
+        status:
+          title: Status
+          type: integer
+        title:
+          title: Title
+          type: string
+        type:
+          title: Type
+          type: string
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      title: ProblemDocument
+      type: object
+    ReadinessResponse:
+      properties:
+        status:
+          const: ready
+          default: ready
+          title: Status
+          type: string
+      title: ReadinessResponse
+      type: object
+info:
+  description: Self-hosted workforce scheduling API.
+  title: LibreSchedule API
+  version: 0.1.0.dev0
+openapi: 3.1.0
+paths:
+  /healthz:
+    get:
+      operationId: healthz
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+          description: Successful Response
+      summary: Liveness probe (no auth, no DB call)
+      tags:
+      - health
+  /readyz:
+    get:
+      operationId: readyz
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+          description: Successful Response
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDocument'
+          description: Not ready
+      summary: Readiness probe (DB reachable and schema at Alembic head)
+      tags:
+      - health

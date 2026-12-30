@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Build context is backend/ (api image).
+.venv
+tests
+__pycache__
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+*.log

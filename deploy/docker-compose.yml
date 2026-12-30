@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+# LibreSchedule single-host stack: postgres, one-shot migrate, api, web (Caddy).
+# Only `web` publishes a host port. Images build multi-arch friendly (no --platform pinning).
+#
+# Usage from the repo root:
+#   cp .env.example .env   # then replace every <REPLACE: ...> placeholder
+#   docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+name: libreschedule
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    # No host port published: postgres is reachable only on the compose network.
+
+  migrate:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: ${API_IMAGE:-libreschedule-api:local}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      APP_VERSION: ${APP_VERSION:-0.1.0-dev}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: ${API_IMAGE:-libreschedule-api:local}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      APP_VERSION: ${APP_VERSION:-0.1.0-dev}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import sys, urllib.request; r = urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3); sys.exit(0 if r.status == 200 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    # No host port published: reachable only through `web` (Caddy).
+
+  web:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    image: ${WEB_IMAGE:-libreschedule-web:local}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  pgdata:
