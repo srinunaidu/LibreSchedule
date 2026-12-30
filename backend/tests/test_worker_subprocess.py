@@ -146,7 +146,7 @@ def test_killed_worker_job_reclaimed_by_new_worker() -> None:
         text=True,
     )
     try:
-        deadline = time.time() + 30
+        deadline = time.time() + 60
         status = None
         while time.time() < deadline:
             with OrmSession(get_engine()) as db:

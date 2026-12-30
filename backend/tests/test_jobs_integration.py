@@ -113,13 +113,15 @@ def _run_one(worker: Worker) -> None:
     with OrmSession(engine) as db:
         reclaim_stale_jobs(db, stale_seconds=worker.stale_seconds)
         db.commit()
+    job_id: int | None = None
     with OrmSession(engine) as db:
         from libreschedule.core.jobs import claim_next_job
 
         job = claim_next_job(db, worker_id=worker.worker_id)
+        job_id = job.id if job is not None else None
         db.commit()
-    if job is not None:
-        worker._execute_job(engine, job.id)
+    if job_id is not None:
+        worker._execute_job(engine, job_id)
 
 
 @requires_live_db
@@ -289,11 +291,6 @@ def test_jobs_api_rbac_and_cancel_semantics(client: TestClient) -> None:
     ess_id = _create_user("ess@example.com", "ess")
     _ = admin_id, analyst_id, ess_id
 
-    # create jobs
-    with OrmSession(get_engine()) as db:
-        import_job = enqueue_job(db, kind="import.validate", payload={}, created_by=analyst_id)
-        # need to register kind
-        db.rollback()
     # register kinds for enqueue
     register_handler("import.validate", lambda ctx, job: {"ok": True})
     register_handler("backup.nightly", lambda ctx, job: {"ok": True})

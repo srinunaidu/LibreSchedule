@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import logging
 import random
+import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Select, or_, select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
@@ -49,19 +50,48 @@ class JobContext:
     db: OrmSession
     job: Job
     worker_id: str
+    cancel_event: threading.Event = field(default_factory=threading.Event)
 
     def set_progress(self, pct: int, message: str | None = None) -> None:
         pct = max(0, min(100, int(pct)))
-        self.job.progress_pct = pct
-        if message is not None:
-            self.job.progress_message = message[:500]
-        self.job.heartbeat_at = utcnow()
-        self.job.updated_at = utcnow()
-        self.db.flush()
+        msg = message[:500] if message is not None else None
+        bind = self.db.get_bind()
+        if bind is None:
+            self.job.progress_pct = pct
+            if msg is not None:
+                self.job.progress_message = msg
+            self.job.heartbeat_at = utcnow()
+            self.job.updated_at = utcnow()
+            self.db.flush()
+            return
+        with bind.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    UPDATE jobs
+                    SET progress_pct = :pct,
+                        progress_message = CASE
+                            WHEN :has_msg THEN :msg
+                            ELSE progress_message
+                        END,
+                        heartbeat_at = now(),
+                        updated_at = now()
+                    WHERE id = :id AND status = 'running'
+                    """
+                ),
+                {"pct": pct, "has_msg": msg is not None, "msg": msg, "id": self.job.id},
+            )
+        # Avoid holding a row lock in the handler's long-lived transaction.
+        self.db.expire(self.job, ["progress_pct", "progress_message", "heartbeat_at", "updated_at"])
 
     def cancel_requested(self) -> bool:
+        if self.cancel_event.is_set():
+            return True
         self.db.refresh(self.job, attribute_names=["cancel_requested"])
-        return bool(self.job.cancel_requested)
+        if bool(self.job.cancel_requested):
+            self.cancel_event.set()
+            return True
+        return False
 
     def check_cancel(self) -> None:
         if self.cancel_requested():

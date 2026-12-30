@@ -120,19 +120,20 @@ class Worker:
                 except Exception:
                     logger.error("worker_reclaim_error", exc_info=True)
 
-                job = None
+                job_id: int | None = None
                 try:
                     with OrmSession(engine) as db:
                         job = claim_next_job(db, worker_id=self.worker_id)
+                        job_id = job.id if job is not None else None
                         db.commit()
                 except Exception:
                     logger.error("worker_claim_error", exc_info=True)
 
-                if job is None:
+                if job_id is None:
                     self._wait_for_notify(listen_raw)
                     continue
 
-                self._execute_job(engine, job.id)
+                self._execute_job(engine, job_id)
         finally:
             if listen_conn is not None:
                 import contextlib
@@ -180,6 +181,7 @@ class Worker:
         self._current_job_id = job_id
         logger.info("job_start", extra={"job_id": job_id, "worker_id": self.worker_id})
         stop_hb = threading.Event()
+        cancel_event = threading.Event()
 
         def _hb_loop() -> None:
             while not stop_hb.wait(max(1.0, float(self.heartbeat_seconds))):
@@ -195,6 +197,13 @@ class Worker:
                             ),
                             {"id": job_id},
                         )
+                        # Contract: worker checks cancel_requested at least every heartbeat tick.
+                        row = conn.execute(
+                            text("SELECT cancel_requested FROM jobs WHERE id = :id"),
+                            {"id": job_id},
+                        ).first()
+                        if row is not None and bool(row[0]):
+                            cancel_event.set()
                     self.note_heartbeat()
                 except Exception:
                     logger.warning("job_heartbeat_error", exc_info=True, extra={"job_id": job_id})
@@ -218,7 +227,9 @@ class Worker:
                     )
                     db.commit()
                     return
-                ctx = JobContext(db=db, job=job, worker_id=self.worker_id)
+                ctx = JobContext(
+                    db=db, job=job, worker_id=self.worker_id, cancel_event=cancel_event
+                )
                 try:
                     result = handler(ctx, job)
                 except JobCancelled:
@@ -289,12 +300,14 @@ def run_worker(*, once: bool = False) -> Worker:
         with OrmSession(engine) as db:
             reclaim_stale_jobs(db, stale_seconds=worker.stale_seconds)
             db.commit()
+        job_id: int | None = None
         with OrmSession(engine) as db:
             job = claim_next_job(db, worker_id=worker.worker_id)
+            job_id = job.id if job is not None else None
             db.commit()
-        if job is not None:
+        if job_id is not None:
             worker._stop.clear()
-            worker._execute_job(engine, job.id)
+            worker._execute_job(engine, job_id)
             worker._stop.set()
         return worker
 

@@ -7,11 +7,12 @@ import time
 from pathlib import Path
 
 import pytest
-
 from libreschedule.worker import health
 
 
-def test_healthcheck_returns_false_when_db_unreachable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_healthcheck_returns_false_when_db_unreachable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     hb = tmp_path / "hb"
     hb.write_text(str(time.time()))
 
