@@ -1,0 +1,71 @@
+name: Import problem
+description: Report a problem with a CSV or XLSX import.
+title: "bug: import: "
+labels: ["type/bug", "area/import", "status/needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An anonymized sample is required so the problem can be reproduced. Replace names, emails, phone numbers, identifiers, and employer details with synthetic values. Do not attach a full real roster or payroll data, and never include tokens or credentials.
+
+  - type: dropdown
+    id: import-type
+    attributes:
+      label: Import type
+      description: Which import were you running?
+      options:
+        - sites
+        - teams
+        - job_roles
+        - skills
+        - shift_blocks
+        - shift_templates
+        - shift_patterns
+        - pattern_slots
+        - employees
+        - employee_skills
+        - pattern_assignments
+        - availability
+        - time_off
+        - demand_history
+        - attendance
+        - users
+        - other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: file-format
+    attributes:
+      label: File format
+      options:
+        - CSV (.csv)
+        - XLSX (.xlsx)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: sample
+    attributes:
+      label: Anonymized sample attached
+      description: Drag and drop an anonymized sample file here, or paste the smallest set of rows and headers that reproduces the problem. This field is required.
+      placeholder: Attach the file or paste representative header and data rows here.
+    validations:
+      required: true
+
+  - type: textarea
+    id: error
+    attributes:
+      label: Exact error message
+      description: Paste the full error text, including row numbers and error codes if shown.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: What did you expect the import to do?
+    validations:
+      required: true

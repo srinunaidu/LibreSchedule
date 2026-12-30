@@ -1,0 +1,73 @@
+name: Feature request
+description: Suggest a new capability or an improvement.
+title: "feat: "
+labels: ["type/feature", "status/needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape LibreSchedule. Please describe the problem and the outcome you need. Do not include personal, customer, or employer data; anonymize all examples.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem are you trying to solve?
+      placeholder: Describe the situation and why it is difficult today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: today
+    attributes:
+      label: How is this handled today?
+      description: Describe the current workaround, tool, or manual process.
+    validations:
+      required: false
+
+  - type: textarea
+    id: success
+    attributes:
+      label: What does success look like?
+      description: Describe the outcome that would make this request successful.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of LibreSchedule does this affect?
+      options:
+        - forecasting
+        - scheduling
+        - ess
+        - reporting
+        - insights
+        - import
+        - admin
+        - deploy
+        - other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: who-benefits
+    attributes:
+      label: Who benefits?
+      description: Who is the primary user for this request?
+      options:
+        - Admin
+        - Analyst
+        - ESS
+        - All
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context, screenshots, or sample data
+      description: Add any supporting context. Attach only anonymized examples. Do not include names, contact details, credentials, pay rates, or employer-confidential data. Never post tokens or credentials.
+    validations:
+      required: false

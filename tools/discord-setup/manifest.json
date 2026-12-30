@@ -1,0 +1,329 @@
+{
+  "application_id": "1587750127538544693",
+  "guild_name": "LibreSchedule",
+  "invite_permissions": "8",
+  "invite_scopes": "bot applications.commands",
+  "invite_url": "https://discord.com/api/oauth2/authorize?client_id=1587750127538544693&permissions=8&scope=bot%20applications.commands",
+  "required_setup_permissions": [
+    "MANAGE_CHANNELS",
+    "MANAGE_ROLES",
+    "MANAGE_GUILD",
+    "MANAGE_WEBHOOKS",
+    "CREATE_INSTANT_INVITE"
+  ],
+  "roles": [
+    {
+      "name": "Maintainer",
+      "color": 15548997,
+      "hoist": true,
+      "mentionable": false,
+      "permissions": ["ADMINISTRATOR"]
+    },
+    {
+      "name": "Module Champion",
+      "color": 10181046,
+      "hoist": true,
+      "mentionable": false,
+      "permissions": [
+        "VIEW_CHANNEL",
+        "SEND_MESSAGES",
+        "EMBED_LINKS",
+        "ATTACH_FILES",
+        "READ_MESSAGE_HISTORY",
+        "MANAGE_THREADS",
+        "MANAGE_MESSAGES"
+      ]
+    },
+    {
+      "name": "Tester",
+      "color": 3447003,
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [
+        "VIEW_CHANNEL",
+        "SEND_MESSAGES",
+        "EMBED_LINKS",
+        "ATTACH_FILES",
+        "READ_MESSAGE_HISTORY"
+      ]
+    },
+    {
+      "name": "Contributor",
+      "color": 1746477,
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [
+        "VIEW_CHANNEL",
+        "SEND_MESSAGES",
+        "EMBED_LINKS",
+        "ATTACH_FILES",
+        "READ_MESSAGE_HISTORY",
+        "CREATE_PUBLIC_THREADS"
+      ]
+    },
+    {
+      "name": "Member",
+      "color": 10070709,
+      "hoist": false,
+      "mentionable": false,
+      "permissions": []
+    }
+  ],
+  "categories": [
+    {
+      "name": "START HERE",
+      "overwrites": [
+        {
+          "target": "@everyone",
+          "allow": ["VIEW_CHANNEL", "READ_MESSAGE_HISTORY"],
+          "deny": ["SEND_MESSAGES", "CREATE_PUBLIC_THREADS"]
+        },
+        {
+          "target": "Maintainer",
+          "allow": ["VIEW_CHANNEL", "SEND_MESSAGES", "READ_MESSAGE_HISTORY", "EMBED_LINKS", "ATTACH_FILES"]
+        }
+      ],
+      "channels": [
+        {
+          "name": "start-here",
+          "type": "text",
+          "topic": "Welcome to LibreSchedule: mission, house rules, repository links, and how to take part. Read this first."
+        },
+        {
+          "name": "announcements",
+          "type": "text",
+          "topic": "Project announcements, decisions, and milestone updates. Maintainers post; everyone reads."
+        },
+        {
+          "name": "releases",
+          "type": "text",
+          "topic": "Release announcements mirrored from GitHub. Maintainers post; everyone reads."
+        }
+      ]
+    },
+    {
+      "name": "COMMUNITY",
+      "overwrites": [
+        {
+          "target": "@everyone",
+          "allow": [
+            "VIEW_CHANNEL",
+            "SEND_MESSAGES",
+            "READ_MESSAGE_HISTORY",
+            "EMBED_LINKS",
+            "ATTACH_FILES",
+            "ADD_REACTIONS",
+            "CREATE_PUBLIC_THREADS",
+            "SEND_MESSAGES_IN_THREADS"
+          ],
+          "deny": []
+        }
+      ],
+      "channels": [
+        {
+          "name": "general",
+          "type": "text",
+          "topic": "Community conversation about LibreSchedule. Say hello and keep it friendly."
+        },
+        {
+          "name": "feature-ideas",
+          "type": "forum",
+          "topic": "Early ideas and problem statements, alongside GitHub issues. One idea per post; reproducible work moves to GitHub.",
+          "tags": ["forecasting", "scheduling", "ess", "reporting", "insights", "import", "admin", "deploy", "other"]
+        },
+        {
+          "name": "domain-questions",
+          "type": "forum",
+          "topic": "How work is done today: questions that feed the glossary, workflows, and discovery pack.",
+          "tags": ["forecasting", "scheduling", "ess", "reporting", "insights", "import", "admin", "deploy", "other"]
+        },
+        {
+          "name": "design-reviews",
+          "type": "forum",
+          "topic": "Async questions before and after design review. Maintainers and Module Champions start posts; everyone can reply in the threads.",
+          "overwrites": [
+            {
+              "target": "@everyone",
+              "allow": ["VIEW_CHANNEL", "READ_MESSAGE_HISTORY", "SEND_MESSAGES_IN_THREADS"],
+              "deny": ["SEND_MESSAGES", "CREATE_PUBLIC_THREADS"]
+            },
+            {
+              "target": "Maintainer",
+              "allow": [
+                "VIEW_CHANNEL",
+                "SEND_MESSAGES",
+                "CREATE_PUBLIC_THREADS",
+                "SEND_MESSAGES_IN_THREADS",
+                "READ_MESSAGE_HISTORY",
+                "EMBED_LINKS",
+                "ATTACH_FILES"
+              ]
+            },
+            {
+              "target": "Module Champion",
+              "allow": [
+                "VIEW_CHANNEL",
+                "SEND_MESSAGES",
+                "CREATE_PUBLIC_THREADS",
+                "SEND_MESSAGES_IN_THREADS",
+                "READ_MESSAGE_HISTORY",
+                "EMBED_LINKS",
+                "ATTACH_FILES"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "bugs-found",
+          "type": "forum",
+          "topic": "Quick bug reports. Reproducible bugs are moved to GitHub issues; no personal or employer data."
+        },
+        {
+          "name": "off-topic",
+          "type": "text",
+          "topic": "Non-project conversation. Be kind; no personal or employer data."
+        }
+      ]
+    },
+    {
+      "name": "DEV",
+      "overwrites": [
+        {
+          "target": "@everyone",
+          "allow": ["VIEW_CHANNEL", "READ_MESSAGE_HISTORY"],
+          "deny": ["SEND_MESSAGES", "CREATE_PUBLIC_THREADS"]
+        },
+        {
+          "target": "Maintainer",
+          "allow": ["VIEW_CHANNEL", "SEND_MESSAGES", "READ_MESSAGE_HISTORY", "EMBED_LINKS", "ATTACH_FILES"]
+        },
+        {
+          "target": "Module Champion",
+          "allow": ["VIEW_CHANNEL", "SEND_MESSAGES", "READ_MESSAGE_HISTORY", "EMBED_LINKS", "ATTACH_FILES"]
+        },
+        {
+          "target": "Contributor",
+          "allow": ["VIEW_CHANNEL", "SEND_MESSAGES", "READ_MESSAGE_HISTORY", "EMBED_LINKS", "ATTACH_FILES"]
+        }
+      ],
+      "channels": [
+        {
+          "name": "dev",
+          "type": "text",
+          "topic": "Builder coordination: branches, contracts, reviews, and CI. GitHub is the source of truth."
+        }
+      ]
+    },
+    {
+      "name": "OPS",
+      "overwrites": [
+        {
+          "target": "@everyone",
+          "allow": [],
+          "deny": ["VIEW_CHANNEL"]
+        },
+        {
+          "target": "Maintainer",
+          "allow": ["VIEW_CHANNEL", "SEND_MESSAGES", "READ_MESSAGE_HISTORY", "EMBED_LINKS", "ATTACH_FILES", "MANAGE_MESSAGES"]
+        }
+      ],
+      "channels": [
+        {
+          "name": "bot-log",
+          "type": "text",
+          "topic": "Audit log for bot commands and approved actions. Bot posts only; never post secrets or personal data."
+        }
+      ]
+    },
+    {
+      "name": "VOICE",
+      "overwrites": [
+        {
+          "target": "@everyone",
+          "allow": ["VIEW_CHANNEL", "CONNECT", "SPEAK"]
+        }
+      ],
+      "channels": [
+        {
+          "name": "Design Review",
+          "type": "voice"
+        },
+        {
+          "name": "Weekly Demo",
+          "type": "voice"
+        }
+      ]
+    }
+  ],
+  "welcome_screen": {
+    "enabled": true,
+    "description": "LibreSchedule — open-source workforce scheduling. Pick a channel to get started.",
+    "welcome_channels": [
+      {
+        "channel": "start-here",
+        "description": "Start here: read the house rules",
+        "emoji_name": "👋"
+      },
+      {
+        "channel": "feature-ideas",
+        "description": "Share and shape feature ideas",
+        "emoji_name": "💡"
+      },
+      {
+        "channel": "domain-questions",
+        "description": "Ask how work is done today",
+        "emoji_name": "❓"
+      }
+    ]
+  },
+  "start_here_message": {
+    "channel": "start-here",
+    "content": "Welcome to **LibreSchedule** — open-source workforce scheduling for real teams.\nGenerate schedules, run forecasts, and track requests with transparent, testable rules.\n\n**Repository:** https://github.com/srinunaidu/LibreSchedule\n**Collaboration plan:** https://github.com/srinunaidu/LibreSchedule/blob/main/docs/plan/01-collaboration-plan.md\n\n**How to take part**\n1. Read CONTRIBUTING: https://github.com/srinunaidu/LibreSchedule/blob/main/CONTRIBUTING.md\n2. Pick your role in onboarding, or ask a maintainer to assign it.\n3. Three rules: **one request = one issue** · **no personal or employer data** · **be kind**.\n\nLonger-form discussion lives in GitHub Discussions: https://github.com/srinunaidu/LibreSchedule/discussions\nGitHub is the source of truth for work; Discord is for talking."
+  },
+  "invite": {
+    "channel": "general"
+  },
+  "webhook": {
+    "channel": "dev",
+    "name": "GitHub"
+  },
+  "onboarding": {
+    "enabled": true,
+    "mode": 0,
+    "default_channels": ["start-here", "feature-ideas", "domain-questions"],
+    "prompt": {
+      "title": "What's your role?",
+      "type": 0,
+      "single_select": true,
+      "required": false,
+      "in_onboarding": true,
+      "options": [
+        {
+          "title": "Maintainer",
+          "description": "Triage, review, validate, and release; repository administration.",
+          "roles": ["Maintainer"]
+        },
+        {
+          "title": "Module Champion",
+          "description": "Domain expert for a module area: workflows, glossary, UAT.",
+          "roles": ["Module Champion"]
+        },
+        {
+          "title": "Tester",
+          "description": "Run scripted UAT and confirm fixes.",
+          "roles": ["Tester"]
+        },
+        {
+          "title": "Contributor",
+          "description": "Submit issues, contracts, code, docs, reviews, or tests.",
+          "roles": ["Contributor"]
+        },
+        {
+          "title": "Member",
+          "description": "Follow the Code of Conduct and join discussions.",
+          "roles": ["Member"]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,85 @@
+name: Bug report
+description: Report something that is broken or behaves incorrectly.
+title: "bug: "
+labels: ["type/bug", "status/needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please report bugs that are not security-sensitive. For a suspected vulnerability, use the private process in [SECURITY.md](https://github.com/srinunaidu/LibreSchedule/blob/main/SECURITY.md) and do not open a public issue.
+
+        Anonymize everything you paste or attach. Do not include personal, customer, or employer data, tokens, or credentials.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior.
+      placeholder: What went wrong?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Give the smallest sequence of steps that reproduces the problem.
+      placeholder: |
+        1. Go to ...
+        2. Select ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Give the release tag, image tag, or commit SHA you tested.
+      placeholder: v0.x.y or commit SHA
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - forecasting
+        - scheduling
+        - ess
+        - reporting
+        - insights
+        - import
+        - admin
+        - deploy
+        - other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - blocker
+        - major
+        - minor
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Attach relevant logs or screenshots after removing or anonymizing names, emails, hostnames, tokens, secrets, and any personal or employer data.
+    validations:
+      required: false

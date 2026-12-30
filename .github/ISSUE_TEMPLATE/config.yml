@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/srinunaidu/LibreSchedule/discussions
+    about: Ask a question, share a workflow, or discuss an idea before opening an issue.
+  - name: Discord
+    url: https://discord.gg/mjJUwZjWEw
+    about: Community chat and real-time conversation.

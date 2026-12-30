@@ -1,0 +1,39 @@
+title: ""
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share an idea for LibreSchedule. Describe the problem and who feels it. Do not include personal, customer, or employer data; anonymize examples and never include tokens or credentials.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: who
+    attributes:
+      label: Who is affected?
+      description: Who runs into this problem, and how often?
+    validations:
+      required: true
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Today's workaround
+      description: How is this handled today?
+    validations:
+      required: false
+
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample or example
+      description: Add an anonymized example, screenshot, or scenario if helpful.
+    validations:
+      required: false
