@@ -163,3 +163,27 @@ class SmtpTestRequest(BaseModel):
 class SmtpTestResponse(BaseModel):
     status: str
     detail: str = ""
+
+
+class JobOut(BaseModel):
+    """Job status/progress/result (B04)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: str
+    status: str
+    progress_pct: int
+    progress_message: str | None = None
+    result: dict[str, Any] | None = None
+    error: str | None = None
+    attempts: int
+    max_attempts: int
+    scope_key: str | None = None
+    created_by: int | None = None
+    created_at: datetime
+    updated_at: datetime
+    run_after: datetime
+    cancel_requested: bool
+    started_at: datetime | None = None
+    finished_at: datetime | None = None

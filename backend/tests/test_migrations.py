@@ -10,7 +10,7 @@ from alembic import command
 from alembic.config import Config
 from libreschedule.db import find_alembic_ini
 
-EXPECTED_TABLES = ["roles", "users", "sessions", "user_tokens", "audit_log"]
+EXPECTED_TABLES = ["roles", "users", "sessions", "user_tokens", "audit_log", "jobs"]
 EXPECTED_ROLES = ["admin", "analyst", "ess"]
 
 
@@ -46,3 +46,21 @@ def test_ac_b02_1_employee_id_has_no_fk_yet() -> None:
     sql = _generate_upgrade_sql()
     assert "employee_id BIGINT" in sql
     assert "REFERENCES employees" not in sql
+
+def test_ac_b04_1_jobs_migration_has_constraints_and_indexes() -> None:
+    sql = _generate_upgrade_sql()
+    assert "CREATE TABLE jobs" in sql
+    for col in [
+        "kind", "payload", "result", "scope_key", "idempotency_key", "priority",
+        "status", "attempts", "max_attempts", "run_after", "locked_by", "locked_at",
+        "heartbeat_at", "progress_pct", "progress_message", "cancel_requested", "error",
+        "created_by", "created_at", "updated_at", "started_at", "finished_at",
+    ]:
+        assert col in sql, col
+    assert "ck_jobs_status" in sql
+    assert "ck_jobs_progress_pct" in sql
+    assert "uq_jobs_idempotency_key" in sql
+    assert "uq_jobs_active_scope" in sql
+    assert "ix_jobs_status_priority_run_after" in sql
+    assert "REFERENCES users" in sql
+

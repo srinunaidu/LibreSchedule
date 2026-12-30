@@ -193,6 +193,93 @@ components:
       - expires_at
       title: IssuedTokenResponse
       type: object
+    JobOut:
+      description: Job status/progress/result (B04).
+      properties:
+        attempts:
+          title: Attempts
+          type: integer
+        cancel_requested:
+          title: Cancel Requested
+          type: boolean
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        finished_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Finished At
+        id:
+          title: Id
+          type: integer
+        kind:
+          title: Kind
+          type: string
+        max_attempts:
+          title: Max Attempts
+          type: integer
+        progress_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Progress Message
+        progress_pct:
+          title: Progress Pct
+          type: integer
+        result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Result
+        run_after:
+          format: date-time
+          title: Run After
+          type: string
+        scope_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Scope Key
+        started_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Started At
+        status:
+          title: Status
+          type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - kind
+      - status
+      - progress_pct
+      - attempts
+      - max_attempts
+      - created_at
+      - updated_at
+      - run_after
+      - cancel_requested
+      title: JobOut
+      type: object
     LoginRequest:
       properties:
         email:
@@ -1075,6 +1162,60 @@ paths:
       summary: Check signup request status by opaque id (public)
       tags:
       - signup
+  /api/v1/jobs/{job_id}:
+    get:
+      operationId: jobs_get
+      parameters:
+      - in: path
+        name: job_id
+        required: true
+        schema:
+          title: Job Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a job by id
+      tags:
+      - jobs
+      x-permission: jobs.read
+  /api/v1/jobs/{job_id}/cancel:
+    post:
+      operationId: jobs_cancel
+      parameters:
+      - in: path
+        name: job_id
+        required: true
+        schema:
+          title: Job Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Request cooperative cancel of a job
+      tags:
+      - jobs
+      x-permission: jobs.cancel
   /api/v1/users:
     get:
       operationId: users_list

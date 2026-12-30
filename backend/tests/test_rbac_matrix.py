@@ -41,6 +41,12 @@ MATRIX = [
     ("audit.export", ADMIN, True),
     ("audit.export", ANALYST, False),
     ("audit.export", ESS, False),
+    ("jobs.read", ADMIN, True),
+    ("jobs.read", ANALYST, True),
+    ("jobs.read", ESS, False),
+    ("jobs.cancel", ADMIN, True),
+    ("jobs.cancel", ANALYST, True),
+    ("jobs.cancel", ESS, False),
 ]
 
 
@@ -66,6 +72,8 @@ def test_ac_b02_7_all_cells_declared() -> None:
         "users.invite",
         "audit.read",
         "audit.export",
+        "jobs.read",
+        "jobs.cancel",
     }
 
 

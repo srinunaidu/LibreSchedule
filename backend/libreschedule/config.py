@@ -68,6 +68,14 @@ class Settings(BaseSettings):
     smtp_tls: bool = True
     smtp_timeout_seconds: int = 10
 
+    # --- Job worker (B04) ---
+    worker_poll_seconds: float = 2.0
+    job_max_attempts: int = 3
+    job_heartbeat_seconds: float = 15.0
+    job_stale_seconds: float = 120.0
+    job_cancel_grace_seconds: float = 15.0
+    worker_id: str = ""
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:

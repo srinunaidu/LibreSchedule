@@ -38,6 +38,9 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "signup_requests.reject": frozenset({ADMIN}),
     # SMTP admin test (B03a)
     "smtp.test": frozenset({ADMIN}),
+    # jobs (B04) - scope (Analyst kind/ownership) enforced in service
+    "jobs.read": frozenset({ADMIN, ANALYST}),
+    "jobs.cancel": frozenset({ADMIN, ANALYST}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

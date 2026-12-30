@@ -69,6 +69,37 @@ services:
       start_period: 10s
     # No host port published: reachable only through `web` (Caddy).
 
+  worker:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: ${API_IMAGE:-libreschedule-api:local}
+    command: ["python", "-m", "libreschedule.worker"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      APP_VERSION: ${APP_VERSION:-0.1.0-dev}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-2}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-3}
+      JOB_HEARTBEAT_SECONDS: ${JOB_HEARTBEAT_SECONDS:-15}
+      JOB_STALE_SECONDS: ${JOB_STALE_SECONDS:-120}
+      JOB_CANCEL_GRACE_SECONDS: ${JOB_CANCEL_GRACE_SECONDS:-15}
+      WORKER_ID: ${WORKER_ID:-}
+      WORKER_HEARTBEAT_FILE: /tmp/libreschedule-worker-heartbeat
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-m", "libreschedule.worker.health"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    # No host port published.
+
   web:
     build:
       context: ..

@@ -111,6 +111,7 @@ CODE_INVALID_CREDENTIALS = "invalid_credentials"
 CODE_PASSWORD_CHANGE_REQUIRED = "password_change_required"
 CODE_ACCOUNT_LOCKED = "account_locked"
 CODE_INVALID_TOKEN = "invalid_token"
+CODE_INVALID_TRANSITION = "invalid_transition"
 
 
 async def problem_error_handler(request: Request, exc: Exception) -> JSONResponse:
