@@ -105,10 +105,12 @@ def test_setup_status_complete_and_rbac(client: TestClient) -> None:
 
     # audit
     with OrmSession(get_engine()) as db:
-        n = db.execute(
-            text("SELECT count(*) FROM audit_log WHERE action='setup.complete'")
-        ).scalar_one()
-    assert int(n) == 1
+        n = int(
+            db.execute(
+                text("SELECT count(*) FROM audit_log WHERE action='setup.complete'")
+            ).scalar_one()
+        )
+    assert n == 1
 
     # RBAC
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": _csrf(client)})
@@ -174,7 +176,11 @@ def test_config_export_apply_roundtrip_idempotent_and_no_secrets(client: TestCli
                 db.execute(text("SELECT count(*) FROM shift_patterns")).scalar_one()
             ),
         }
-    r3 = client.post("/api/v1/config/apply", json=exported, headers={"X-CSRF-Token": _csrf(client)})
+    r3 = client.post(
+        "/api/v1/config/apply",
+        json=exported,
+        headers={"X-CSRF-Token": _csrf(client), "Idempotency-Key": "test-config-apply-1"},
+    )
     assert r3.status_code == 200
     with OrmSession(get_engine()) as db:
         counts2 = {
@@ -193,14 +199,18 @@ def test_config_export_apply_roundtrip_idempotent_and_no_secrets(client: TestCli
 
     # audit entries
     with OrmSession(get_engine()) as db:
-        n = db.execute(
-            text("SELECT count(*) FROM audit_log WHERE action='config.apply'")
-        ).scalar_one()
-        assert int(n) >= 2
-        n2 = db.execute(
-            text("SELECT count(*) FROM audit_log WHERE action='config.export'")
-        ).scalar_one()
-        assert int(n2) >= 1
+        n = int(
+            db.execute(
+                text("SELECT count(*) FROM audit_log WHERE action='config.apply'")
+            ).scalar_one()
+        )
+        assert n >= 2
+        n2 = int(
+            db.execute(
+                text("SELECT count(*) FROM audit_log WHERE action='config.export'")
+            ).scalar_one()
+        )
+        assert n2 >= 1
 
 
 @requires_live_db

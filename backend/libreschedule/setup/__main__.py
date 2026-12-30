@@ -14,6 +14,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session as OrmSession
 
+from libreschedule.core.audit import write_audit
 from libreschedule.db import get_engine
 from libreschedule.services.setup import (
     apply_config,
@@ -66,9 +67,31 @@ def _cmd_apply(args: argparse.Namespace) -> int:
             summary = apply_config(db, cfg, actor_user_id=None, dry_run=bool(args.dry_run))
             summary.sha256 = sha
             if args.dry_run:
+                # Roll back mutations but still persist the audit event (AC-B10-8).
                 db.rollback()
-            else:
-                db.commit()
+            write_audit(
+                db,
+                action="config.apply",
+                resource_type="config",
+                resource_id=None,
+                before=None,
+                after={
+                    "sha256": sha,
+                    "dry_run": bool(args.dry_run),
+                    "version": cfg.version,
+                    "created": summary.created,
+                    "updated": summary.updated,
+                    "skipped": summary.skipped,
+                    "errors": summary.errors,
+                    "source": "cli",
+                },
+                actor_user_id=None,
+                actor_role="cli",
+                ip=None,
+                user_agent=None,
+                request_id=None,
+            )
+            db.commit()
         except Exception as e:
             db.rollback()
             detail = getattr(e, "detail", str(e))

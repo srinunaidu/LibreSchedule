@@ -196,6 +196,9 @@ def _apply_payload(
     sha = sha256_bytes(raw_bytes)
     summary = apply_config(db, cfg, actor_user_id=ctx.user.id, dry_run=dry_run)
     summary.sha256 = sha
+    if dry_run:
+        # Roll back config mutations but still persist the audit event (AC-B10-8).
+        db.rollback()
     _audit(
         db,
         ctx=ctx,
@@ -213,10 +216,7 @@ def _apply_payload(
             "errors": summary.errors,
         },
     )
-    if not dry_run:
-        db.commit()
-    else:
-        db.rollback()
+    db.commit()
     return ApplyOut(**summary.as_dict(), dry_run=dry_run)
 
 
@@ -583,6 +583,14 @@ async def config_apply(
     ctx: AuthContext = Depends(require_permission("config.apply")),
     db: OrmSession = Depends(get_db),
 ) -> ApplyOut:
+    idem = (req.headers.get("Idempotency-Key") or "").strip()
+    if not idem:
+        raise ProblemError(
+            status=400,
+            code="idempotency_key_required",
+            detail="Idempotency-Key header is required.",
+            errors=[{"field": "Idempotency-Key", "code": "required"}],
+        )
     return await post_setup_apply(req=req, dry_run=dry_run, ctx=ctx, db=db)
 
 

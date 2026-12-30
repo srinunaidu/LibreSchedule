@@ -32,6 +32,11 @@ if [[ -z "$FILE" ]]; then
   exit 2
 fi
 
+# Resolve relative --file against the caller's CWD before cd'ing into backend.
+if [[ "$FILE" != /* ]]; then
+  FILE="$(pwd)/$FILE"
+fi
+
 # Run via backend venv/python if available, else system python.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ -x "$ROOT_DIR/backend/.venv/bin/python" ]]; then
