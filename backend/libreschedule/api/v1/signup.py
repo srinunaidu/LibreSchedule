@@ -34,6 +34,7 @@ from libreschedule.core.audit import write_audit
 from libreschedule.core.mailer import send_signup_approved, send_test, smtp_configured
 from libreschedule.core.pagination import page_response, parse_pagination
 from libreschedule.core.rate_limit import FixedWindowRateLimiter
+from libreschedule.db import get_engine
 from libreschedule.errors import CODE_EMAIL_EXISTS, ProblemError
 from libreschedule.models import Role, SignupRequest, SignupStatus, User
 from libreschedule.services.auth import validate_and_hash_password
@@ -350,6 +351,8 @@ def approve_signup_request(
     db.commit()
 
     # Best-effort email + audit. Never block/rollback the committed approval.
+    # Use a fresh session for the audit so a post-send DB failure cannot touch the
+    # request-scoped session (which get_db will finalize on return).
     if smtp_configured():
         login_url = get_settings().base_url.rstrip("/") + "/signin"
         mail = send_signup_approved(
@@ -358,21 +361,21 @@ def approve_signup_request(
             login_url=login_url,
         )
         try:
-            write_audit(
-                db,
-                action="signup_request.approval_email",
-                resource_type="signup_request",
-                resource_id=approved_id,
-                after={"sent": mail.ok, "detail": mail.detail},
-                actor_user_id=ctx.user.id,
-                actor_role=ctx.user.role_code,
-                ip=client_ip(request),
-                user_agent=client_user_agent(request),
-                request_id=req_id(request),
-            )
-            db.commit()
+            with OrmSession(get_engine()) as audit_db:
+                write_audit(
+                    audit_db,
+                    action="signup_request.approval_email",
+                    resource_type="signup_request",
+                    resource_id=approved_id,
+                    after={"sent": mail.ok, "detail": mail.detail},
+                    actor_user_id=ctx.user.id,
+                    actor_role=ctx.user.role_code,
+                    ip=client_ip(request),
+                    user_agent=client_user_agent(request),
+                    request_id=req_id(request),
+                )
+                audit_db.commit()
         except Exception:
-            db.rollback()
             logger.warning(
                 "signup_approval_email_audit_failed",
                 extra={"signup_request_id": approved_id, "mail_ok": mail.ok},

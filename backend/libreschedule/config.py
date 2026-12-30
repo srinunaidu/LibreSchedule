@@ -53,7 +53,7 @@ class Settings(BaseSettings):
 
     # --- Signup (B03a) ---
     signup_rate_limit_per_ip_per_minute: int = 5
-    signup_rate_limit_per_ip_per_hour: int = 3
+    signup_rate_limit_per_ip_per_hour: int = 20
     signup_rate_limit_window_minute_seconds: int = 60
     signup_rate_limit_window_hour_seconds: int = 3600
 
