@@ -102,6 +102,19 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "availability.create_self": frozenset({ADMIN, ESS}),
     "availability.update_self": frozenset({ADMIN, ANALYST, ESS}),
     "availability.delete_self": frozenset({ADMIN, ESS}),
+    # time-off types (B09)
+    "time_off_types.read": frozenset({ADMIN, ANALYST, ESS}),
+    "time_off_types.create": frozenset({ADMIN}),
+    "time_off_types.update": frozenset({ADMIN}),
+    "time_off_types.delete": frozenset({ADMIN}),
+    # time-off requests (B09)
+    "time_off.read": frozenset({ADMIN, ANALYST}),
+    "time_off.approve": frozenset({ADMIN, ANALYST}),
+    "time_off.decline": frozenset({ADMIN, ANALYST}),
+    "time_off.cancel": frozenset({ADMIN}),
+    "time_off.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "time_off.create_self": frozenset({ADMIN, ANALYST, ESS}),
+    "time_off.cancel_self": frozenset({ADMIN, ANALYST, ESS}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

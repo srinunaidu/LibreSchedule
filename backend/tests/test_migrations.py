@@ -65,3 +65,27 @@ def test_ac_b04_1_jobs_migration_has_constraints_and_indexes() -> None:
     assert "ix_jobs_status_priority_run_after" in sql
     assert "REFERENCES users" in sql
 
+
+
+def test_ac_b09_1_time_off_migration_0010_has_tables_constraints_indexes() -> None:
+    sql = _generate_upgrade_sql()
+    # tables
+    for table in ["time_off_types", "time_off_requests", "time_off_days", "notifications"]:
+        assert f"CREATE TABLE {table}" in sql, table
+    # enums
+    assert "CREATE TYPE time_off_status" in sql
+    assert "CREATE TYPE partial_day" in sql
+    # key constraints/indexes
+    assert "uq_time_off_types_code" in sql
+    assert "ck_time_off_requests_date_range" in sql
+    assert "ck_time_off_requests_partial_single_day" in sql
+    assert "uq_time_off_days_employee_date_approved" in sql
+    assert "ix_time_off_requests_employee_start" in sql
+    assert "ix_time_off_requests_status_start" in sql
+    assert "ix_time_off_days_date" in sql
+    assert "ix_notifications_user_read_created" in sql
+    # FKs
+    assert "fk_time_off_requests_employee_id" in sql
+    assert "fk_time_off_requests_type_id" in sql
+    assert "fk_time_off_requests_decided_by" in sql
+    assert "fk_time_off_days_request_id" in sql

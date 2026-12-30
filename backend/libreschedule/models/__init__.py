@@ -11,6 +11,7 @@ from libreschedule.models.auth import AuditLog, Role, Session, TokenKind, User, 
 from libreschedule.models.availability import AvailabilityOverride, AvailabilityRule, RuleKind
 from libreschedule.models.holiday import Holiday
 from libreschedule.models.job import Job, JobStatus
+from libreschedule.models.notification import Notification
 from libreschedule.models.org import (
     JobRole,
     ShiftBlock,
@@ -23,6 +24,13 @@ from libreschedule.models.org import (
 )
 from libreschedule.models.setting import Setting
 from libreschedule.models.signup import SignupRequest, SignupStatus
+from libreschedule.models.time_off import (
+    PartialDay,
+    TimeOffDay,
+    TimeOffRequest,
+    TimeOffStatus,
+    TimeOffType,
+)
 from libreschedule.models.workforce import (
     Employee,
     EmployeeSkill,
@@ -41,6 +49,9 @@ __all__ = [
     "Job",
     "JobRole",
     "JobStatus",
+    "Notification",
+    "PartialDay",
+    "PatternAssignment",
     "PatternAssignment",
     "Role",
     "RuleKind",
@@ -55,6 +66,10 @@ __all__ = [
     "Site",
     "Skill",
     "Team",
+    "TimeOffDay",
+    "TimeOffRequest",
+    "TimeOffStatus",
+    "TimeOffType",
     "TokenKind",
     "User",
     "UserToken",

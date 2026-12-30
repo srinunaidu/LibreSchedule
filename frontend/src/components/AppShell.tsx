@@ -24,6 +24,7 @@ const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
     { to: "/org/shift-templates", label: strings.nav.shiftTemplates },
     { to: "/org/shift-patterns", label: strings.nav.shiftPatterns },
     { to: "/holidays", label: strings.nav.holidays },
+    { to: "/time-off", label: strings.nav.timeOff },
     { to: "/settings", label: strings.nav.settings },
   ],
   analyst: [
@@ -36,11 +37,13 @@ const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
     { to: "/org/shift-templates", label: strings.nav.shiftTemplates },
     { to: "/org/shift-patterns", label: strings.nav.shiftPatterns },
     { to: "/holidays", label: strings.nav.holidays },
+    { to: "/time-off", label: strings.nav.timeOff },
     { to: "/settings", label: strings.nav.settings },
   ],
   ess: [
     { to: "/my-schedule", label: strings.nav.mySchedule },
     { to: "/my-availability", label: strings.nav.myAvailability },
+    { to: "/me/time-off", label: strings.nav.myTimeOff },
   ],
 };
 
@@ -56,8 +59,10 @@ const TITLES: Array<[string, string]> = [
   ["/org/shift-patterns", strings.nav.shiftPatterns],
   ["/holidays", strings.nav.holidays],
   ["/settings", strings.nav.settings],
+  ["/time-off", strings.nav.timeOff],
   ["/dashboard", strings.nav.dashboard],
   ["/my-availability", strings.nav.myAvailability],
+  ["/me/time-off", strings.nav.myTimeOff],
   ["/my-schedule", strings.nav.mySchedule],
   ["/change-password", strings.topbar.changePassword],
 ];

@@ -326,6 +326,16 @@ components:
       - csrf_token
       title: CsrfResponse
       type: object
+    DecisionIn:
+      properties:
+        decision_note:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Decision Note
+      title: DecisionIn
+      type: object
     EmployeeDetailOut:
       properties:
         archived_at:
@@ -2026,6 +2036,85 @@ components:
           - type: 'null'
           title: Site Id
       title: TeamPatch
+      type: object
+    TimeOffRequestIn:
+      properties:
+        end_date:
+          format: date
+          title: End Date
+          type: string
+        partial_day:
+          default: full
+          title: Partial Day
+          type: string
+        reason:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Reason
+        start_date:
+          format: date
+          title: Start Date
+          type: string
+        type_id:
+          title: Type Id
+          type: integer
+      required:
+      - type_id
+      - start_date
+      - end_date
+      title: TimeOffRequestIn
+      type: object
+    TimeOffTypeIn:
+      properties:
+        code:
+          maxLength: 64
+          minLength: 1
+          title: Code
+          type: string
+        counts_as_absence:
+          default: true
+          title: Counts As Absence
+          type: boolean
+        name:
+          maxLength: 200
+          minLength: 1
+          title: Name
+          type: string
+      required:
+      - code
+      - name
+      title: TimeOffTypeIn
+      type: object
+    TimeOffTypePatch:
+      additionalProperties: false
+      properties:
+        archived:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Archived
+        code:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Code
+        counts_as_absence:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Counts As Absence
+        name:
+          anyOf:
+          - maxLength: 200
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+      title: TimeOffTypePatch
       type: object
     UpdateUserRequest:
       description: 'PATCH body: all fields optional; role/active changes are Admin-only.'
@@ -3833,6 +3922,116 @@ paths:
       tags:
       - workforce
       x-permission: employee_skills.read_self
+  /api/v1/me/time-off:
+    get:
+      operationId: me_time_off_list
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Me Time Off List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List my time-off requests
+      tags:
+      - time-off
+      x-permission: time_off.read_self
+    post:
+      operationId: me_time_off_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOffRequestIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Me Time Off Create
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Submit my time-off request
+      tags:
+      - time-off
+      x-permission: time_off.create_self
+  /api/v1/me/time-off/{request_id_value}/cancel:
+    post:
+      operationId: me_time_off_cancel
+      parameters:
+      - in: path
+        name: request_id_value
+        required: true
+        schema:
+          title: Request Id Value
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Me Time Off Cancel
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Cancel my submitted time-off request
+      tags:
+      - time-off
+      x-permission: time_off.cancel_self
   /api/v1/org/job-roles:
     get:
       operationId: job_roles_list
@@ -5439,6 +5638,352 @@ paths:
       tags:
       - settings
       x-permission: settings.update
+  /api/v1/time-off-requests:
+    get:
+      operationId: time_off_requests_list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: employee_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: From
+      - in: query
+        name: to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: To
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Time Off Requests List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List time-off requests (review queue)
+      tags:
+      - time-off
+      x-permission: time_off.read
+  /api/v1/time-off-requests/{request_id_value}:
+    get:
+      operationId: time_off_requests_get
+      parameters:
+      - in: path
+        name: request_id_value
+        required: true
+        schema:
+          title: Request Id Value
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Time Off Requests Get
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get time-off request
+      tags:
+      - time-off
+      x-permission: time_off.read
+  /api/v1/time-off-requests/{request_id_value}/approve:
+    post:
+      operationId: time_off_requests_approve
+      parameters:
+      - in: path
+        name: request_id_value
+        required: true
+        schema:
+          title: Request Id Value
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Time Off Requests Approve
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Approve time-off request
+      tags:
+      - time-off
+      x-permission: time_off.approve
+  /api/v1/time-off-requests/{request_id_value}/cancel:
+    post:
+      operationId: time_off_requests_cancel
+      parameters:
+      - in: path
+        name: request_id_value
+        required: true
+        schema:
+          title: Request Id Value
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Time Off Requests Cancel
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Cancel time-off request (admin, approved-only path)
+      tags:
+      - time-off
+      x-permission: time_off.cancel
+  /api/v1/time-off-requests/{request_id_value}/decline:
+    post:
+      operationId: time_off_requests_decline
+      parameters:
+      - in: path
+        name: request_id_value
+        required: true
+        schema:
+          title: Request Id Value
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Time Off Requests Decline
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Decline time-off request
+      tags:
+      - time-off
+      x-permission: time_off.decline
+  /api/v1/time-off-types:
+    get:
+      operationId: time_off_types_list
+      parameters:
+      - in: query
+        name: include_archived
+        required: false
+        schema:
+          default: false
+          title: Include Archived
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                title: Response Time Off Types List
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List time-off types
+      tags:
+      - time-off
+      x-permission: time_off_types.read
+    post:
+      operationId: time_off_types_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOffTypeIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Time Off Types Create
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create time-off type
+      tags:
+      - time-off
+      x-permission: time_off_types.create
+  /api/v1/time-off-types/{type_id}:
+    get:
+      operationId: time_off_types_get
+      parameters:
+      - in: path
+        name: type_id
+        required: true
+        schema:
+          title: Type Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Time Off Types Get
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get time-off type
+      tags:
+      - time-off
+      x-permission: time_off_types.read
+    patch:
+      operationId: time_off_types_update
+      parameters:
+      - in: path
+        name: type_id
+        required: true
+        schema:
+          title: Type Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOffTypePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Time Off Types Update
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update time-off type
+      tags:
+      - time-off
+      x-permission: time_off_types.update
   /api/v1/users:
     get:
       operationId: users_list

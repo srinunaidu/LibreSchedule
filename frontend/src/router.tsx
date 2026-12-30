@@ -16,6 +16,8 @@ import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { HomePage } from "./pages/HomePage";
 import { MySchedulePage } from "./pages/MySchedulePage";
 import { EssAvailabilityPage } from "./pages/EssAvailabilityPage";
+import { MyTimeOffPage } from "./pages/MyTimeOffPage";
+import { TimeOffReviewPage } from "./pages/TimeOffReviewPage";
 import { SignInPage } from "./pages/SignInPage";
 import { SignupPage } from "./pages/SignupPage";
 import { SignupReceivedPage } from "./pages/SignupReceivedPage";
@@ -89,6 +91,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: "/me/time-off",
+        element: (
+          <RequireRole role="ess">
+            <MyTimeOffPage />
+          </RequireRole>
+        ),
+      },
+      {
         element: (
           <RequireRole role={["admin", "analyst"]}>
             <Outlet />
@@ -105,6 +115,7 @@ export const router = createBrowserRouter([
           { path: "/org/shift-patterns", element: <ShiftPatternsPage /> },
           { path: "/holidays", element: <HolidaysPage /> },
           { path: "/settings", element: <SettingsPage /> },
+          { path: "/time-off", element: <TimeOffReviewPage /> },
         ],
       },
       {
