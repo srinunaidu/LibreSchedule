@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Optional SMTP mailer (B03a). Off by default; failures never block callers."""
+"""Optional SMTP mailer (B03a). Default-on but a no-op when not configured."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from libreschedule.config import get_settings
 
 logger = logging.getLogger("libreschedule.mailer")
 
+_PLACEHOLDER_FROM = "noreply@example.invalid"
+
 
 @dataclass(frozen=True)
 class MailResult:
@@ -19,9 +21,23 @@ class MailResult:
     detail: str = ""
 
 
-def smtp_configured() -> bool:
+def _smtp_ready() -> tuple[bool, str]:
+    """Return (ready, reason) for whether SMTP can actually send."""
     settings = get_settings()
-    return bool(settings.smtp_enabled)
+    if not settings.smtp_enabled:
+        return False, "SMTP is disabled."
+    host = (settings.smtp_host or "").strip()
+    from_addr = (settings.smtp_from or "").strip()
+    if not host:
+        return False, "SMTP is enabled but not configured."
+    if not from_addr or from_addr.lower() == _PLACEHOLDER_FROM:
+        return False, "SMTP is enabled but not configured."
+    return True, ""
+
+
+def smtp_configured() -> bool:
+    ready, _ = _smtp_ready()
+    return ready
 
 
 def _build_message(*, to_email: str, subject: str, body: str) -> EmailMessage:
@@ -36,8 +52,11 @@ def _build_message(*, to_email: str, subject: str, body: str) -> EmailMessage:
 
 def _send(msg: EmailMessage) -> MailResult:
     settings = get_settings()
-    if not settings.smtp_enabled:
-        return MailResult(ok=False, detail="SMTP is disabled.")
+    ready, reason = _smtp_ready()
+    if not ready:
+        if settings.smtp_enabled:
+            logger.info("smtp_send_skipped", extra={"reason": reason})
+        return MailResult(ok=False, detail=reason)
     try:
         with smtplib.SMTP(
             settings.smtp_host,

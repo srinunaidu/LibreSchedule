@@ -25,6 +25,32 @@ from libreschedule.errors import (
 MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
+def _request_own_origin(request: Request) -> str | None:
+    """Return the request's own origin from forwarded headers / Host.
+
+    This lets same-origin checks succeed behind a reverse proxy or tunnel where
+    the public Origin differs from the configured ``base_url``.
+    """
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if not host:
+        return None
+    # Proxies may supply a comma-separated chain; the client-facing value is first.
+    host = host.split(",")[0].strip()
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    if not host or not proto:
+        return None
+    return f"{proto}://{host}"
+
+
+def _origin_allowed(request: Request) -> bool:
+    """True when Origin/Referer is absent or matches an accepted origin."""
+    origin = request.headers.get("origin") or request.headers.get("referer")
+    if same_origin(origin, configured_origin()):
+        return True
+    own_origin = _request_own_origin(request)
+    return own_origin is not None and same_origin(origin, own_origin)
+
+
 def require_permission(cell: str) -> Callable[..., AuthContext]:
     """Build a dependency enforcing the given permission cell.
 
@@ -67,8 +93,7 @@ def require_csrf(
         raise ProblemError(
             status=403, code=CODE_CSRF_FAILURE, detail="Invalid or missing CSRF token."
         )
-    origin = request.headers.get("origin") or request.headers.get("referer")
-    if not same_origin(origin, configured_origin()):
+    if not _origin_allowed(request):
         raise ProblemError(
             status=403, code=CODE_CSRF_FAILURE, detail="Cross-origin request rejected."
         )
@@ -92,8 +117,7 @@ def require_public_csrf(request: Request) -> None:
         raise ProblemError(
             status=403, code=CODE_CSRF_FAILURE, detail="Invalid or missing CSRF token."
         )
-    origin = request.headers.get("origin") or request.headers.get("referer")
-    if not same_origin(origin, configured_origin()):
+    if not _origin_allowed(request):
         raise ProblemError(
             status=403, code=CODE_CSRF_FAILURE, detail="Cross-origin request rejected."
         )

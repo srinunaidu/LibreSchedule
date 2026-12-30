@@ -57,8 +57,9 @@ class Settings(BaseSettings):
     signup_rate_limit_window_minute_seconds: int = 60
     signup_rate_limit_window_hour_seconds: int = 3600
 
-    # --- SMTP (optional, off by default; B03a) ---
-    smtp_enabled: bool = False
+    # --- SMTP (optional; B03a) ---
+    # Default on per owner request, but mailer is a no-op when not configured.
+    smtp_enabled: bool = True
     smtp_host: str = "localhost"
     smtp_port: int = 587
     smtp_username: str | None = None

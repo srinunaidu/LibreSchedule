@@ -98,3 +98,44 @@ def test_smtp_enabled_sends_message(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "approved" in sent[0]["Subject"].lower()
     assert "http://localhost/signin" in sent[0].get_content()
     get_settings.cache_clear()
+
+
+def test_smtp_enabled_but_not_configured_is_noop(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Default-on but placeholder from / missing real config must not attempt SMTP.
+    _reset_settings(
+        monkeypatch,
+        SMTP_ENABLED="true",
+        SMTP_HOST="localhost",
+        SMTP_FROM="noreply@example.invalid",
+    )
+
+    class BadSMTP:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            raise AssertionError("SMTP should not be contacted when not configured")
+
+    monkeypatch.setattr(smtplib, "SMTP", BadSMTP)
+    result = mailer.send_signup_approved(
+        to_email="a@example.com", display_name="A", login_url="http://localhost/signin"
+    )
+    assert result.ok is False
+    assert "not configured" in result.detail.lower()
+    get_settings.cache_clear()
+
+
+def test_smtp_enabled_empty_host_is_noop(monkeypatch: pytest.MonkeyPatch) -> None:
+    _reset_settings(
+        monkeypatch,
+        SMTP_ENABLED="true",
+        SMTP_HOST="",
+        SMTP_FROM="real@example.com",
+    )
+
+    class BadSMTP:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            raise AssertionError("SMTP should not be contacted when host is empty")
+
+    monkeypatch.setattr(smtplib, "SMTP", BadSMTP)
+    result = mailer.send_test(to_email="a@example.com")
+    assert result.ok is False
+    assert "not configured" in result.detail.lower()
+    get_settings.cache_clear()
