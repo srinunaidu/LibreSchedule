@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -36,6 +37,8 @@ from libreschedule.core.rate_limit import FixedWindowRateLimiter
 from libreschedule.errors import CODE_EMAIL_EXISTS, ProblemError
 from libreschedule.models import Role, SignupRequest, SignupStatus, User
 from libreschedule.services.auth import validate_and_hash_password
+
+logger = logging.getLogger("libreschedule.signup")
 
 router = APIRouter(tags=["signup"])
 
@@ -338,31 +341,44 @@ def approve_signup_request(
         request_id=req_id(request),
     )
     db.flush()
+    response = SignupRequestOut.model_validate(row)
+    approved_email = row.email
+    approved_name = row.display_name
+    approved_id = row.id
+    # Commit approval before best-effort email/audit so a later DB failure cannot
+    # roll back an already-approved user (and an already-sent email).
+    db.commit()
 
-    # Best-effort email after DB work is flushed/committed by request scope.
-    # We attempt now but never block/rollback approval.
+    # Best-effort email + audit. Never block/rollback the committed approval.
     if smtp_configured():
         login_url = get_settings().base_url.rstrip("/") + "/signin"
         mail = send_signup_approved(
-            to_email=row.email,
-            display_name=row.display_name,
+            to_email=approved_email,
+            display_name=approved_name,
             login_url=login_url,
         )
-        write_audit(
-            db,
-            action="signup_request.approval_email",
-            resource_type="signup_request",
-            resource_id=row.id,
-            after={"sent": mail.ok, "detail": mail.detail},
-            actor_user_id=ctx.user.id,
-            actor_role=ctx.user.role_code,
-            ip=client_ip(request),
-            user_agent=client_user_agent(request),
-            request_id=req_id(request),
-        )
-        db.flush()
+        try:
+            write_audit(
+                db,
+                action="signup_request.approval_email",
+                resource_type="signup_request",
+                resource_id=approved_id,
+                after={"sent": mail.ok, "detail": mail.detail},
+                actor_user_id=ctx.user.id,
+                actor_role=ctx.user.role_code,
+                ip=client_ip(request),
+                user_agent=client_user_agent(request),
+                request_id=req_id(request),
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.warning(
+                "signup_approval_email_audit_failed",
+                extra={"signup_request_id": approved_id, "mail_ok": mail.ok},
+            )
 
-    return SignupRequestOut.model_validate(row)
+    return response
 
 
 @router.post(

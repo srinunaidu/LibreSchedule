@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import smtplib
 from email.message import EmailMessage
+from typing import Literal
 
 import pytest
-from libreschedule.core import mailer
 from libreschedule.config import get_settings
+from libreschedule.core import mailer
 
 
 def _reset_settings(monkeypatch: pytest.MonkeyPatch, **env: str) -> None:
@@ -20,10 +22,10 @@ def test_smtp_disabled_skips_send(monkeypatch: pytest.MonkeyPatch) -> None:
     _reset_settings(monkeypatch, SMTP_ENABLED="false")
 
     class BadSMTP:
-        def __init__(self, *a, **k):  # noqa: ANN002, ANN003
+        def __init__(self, *args: object, **kwargs: object) -> None:
             raise AssertionError("SMTP should not be contacted when disabled")
 
-    monkeypatch.setattr(mailer.smtplib, "SMTP", BadSMTP)
+    monkeypatch.setattr(smtplib, "SMTP", BadSMTP)
     result = mailer.send_signup_approved(
         to_email="a@example.com", display_name="A", login_url="http://localhost/signin"
     )
@@ -42,10 +44,10 @@ def test_smtp_failure_does_not_raise(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
     class BadSMTP:
-        def __init__(self, *a, **k):  # noqa: ANN002, ANN003
+        def __init__(self, *args: object, **kwargs: object) -> None:
             raise OSError("nope")
 
-    monkeypatch.setattr(mailer.smtplib, "SMTP", BadSMTP)
+    monkeypatch.setattr(smtplib, "SMTP", BadSMTP)
     result = mailer.send_test(to_email="a@example.com")
     assert result.ok is False
     assert "OSError" in result.detail
@@ -65,22 +67,28 @@ def test_smtp_enabled_sends_message(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[EmailMessage] = []
 
     class FakeSMTP:
-        def __init__(self, *a, **k):  # noqa: ANN002, ANN003
+        def __init__(self, *args: object, **kwargs: object) -> None:
             pass
-        def __enter__(self):
+
+        def __enter__(self) -> FakeSMTP:
             return self
-        def __exit__(self, *a):  # noqa: ANN002
+
+        def __exit__(self, *args: object) -> Literal[False]:
             return False
-        def ehlo(self):
+
+        def ehlo(self) -> None:
             return None
-        def starttls(self):
+
+        def starttls(self) -> None:
             return None
-        def login(self, *a):  # noqa: ANN002
+
+        def login(self, *args: object) -> None:
             return None
-        def send_message(self, msg: EmailMessage):
+
+        def send_message(self, msg: EmailMessage) -> None:
             sent.append(msg)
 
-    monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
     result = mailer.send_signup_approved(
         to_email="user@example.com", display_name="User", login_url="http://localhost/signin"
     )

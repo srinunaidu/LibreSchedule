@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +14,7 @@ from libreschedule.api.v1 import signup as signup_module
 from libreschedule.core.security import hash_password
 from libreschedule.db import get_engine
 from libreschedule.models import AuditLog, SignupRequest, User
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session as OrmSession
 
 pytestmark = pytest.mark.integration
@@ -79,7 +80,7 @@ def _create_user(email: str, role: str = "admin", *, password: str = PASSWORD) -
         return user.id
 
 
-def _login(client: TestClient, email: str, password: str = PASSWORD):
+def _login(client: TestClient, email: str, password: str = PASSWORD) -> Any:
     return client.post("/api/v1/auth/login", json={"email": email, "password": password})
 
 
@@ -144,7 +145,9 @@ def test_signup_creates_pending_and_is_enumeration_safe(client: TestClient) -> N
 
 
 @requires_live_db
-def test_signup_requires_csrf_and_rate_limits(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_signup_requires_csrf_and_rate_limits(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Missing CSRF.
     r = client.post("/api/v1/auth/signup", json=_signup_payload("a@example.com"))
     assert r.status_code == 403
@@ -295,9 +298,13 @@ def test_smtp_send_on_approve_and_failure_does_not_block(
 
     sent: list[dict[str, str]] = []
 
-    def fake_send(msg):  # noqa: ANN001
-        sent.append({"to": str(msg["To"]), "subject": str(msg["Subject"])})
+    def fake_send(msg: object) -> object:
+        from email.message import EmailMessage
+
         from libreschedule.core.mailer import MailResult
+
+        assert isinstance(msg, EmailMessage)
+        sent.append({"to": str(msg["To"]), "subject": str(msg["Subject"])})
         return MailResult(ok=False, detail="SMTPConnectionError")
 
     monkeypatch.setattr("libreschedule.core.mailer._send", fake_send)
