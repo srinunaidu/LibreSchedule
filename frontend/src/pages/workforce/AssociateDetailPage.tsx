@@ -7,6 +7,8 @@ import { workforceApi, type Row } from "../../api/workforce";
 import { unwrap } from "../../api/problems";
 import { Alert } from "../../components/Alert";
 import { strings } from "../../i18n/strings";
+import { useAuth } from "../../auth/AuthProvider";
+import { AvailabilityPanel } from "../availability/AvailabilityPanel";
 
 type Tab = "overview" | "skills" | "patterns" | "availability" | "timeoff";
 
@@ -14,6 +16,10 @@ export function AssociateDetailPage() {
   const { employeeId } = useParams();
   const id = Number(employeeId);
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const role = user?.role_code;
+  const canCreateDeleteAvailability = role === "admin";
+  const canEditAvailability = role === "admin" || role === "analyst";
   const [tab, setTab] = useState<Tab>("overview");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -184,7 +190,7 @@ export function AssociateDetailPage() {
       {tab === "availability" ? (
         <section role="tabpanel" id="tab-availability" aria-labelledby="tabbtn-availability">
           <h3>{strings.workforce.availability}</h3>
-          <p>{strings.workforce.availabilityPlaceholder}</p>
+          <AvailabilityPanel mode={{ kind: "onbehalf", employeeId: id, canCreateDelete: canCreateDeleteAvailability, canEdit: canEditAvailability }} />
         </section>
       ) : null}
 

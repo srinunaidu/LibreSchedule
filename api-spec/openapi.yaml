@@ -113,6 +113,128 @@ components:
       - page_size
       title: AuditPage
       type: object
+    AvailabilityOverrideIn:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        end_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: End Time
+        kind:
+          title: Kind
+          type: string
+        note:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Note
+        start_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: Start Time
+      required:
+      - date
+      - kind
+      title: AvailabilityOverrideIn
+      type: object
+    AvailabilityOverridePatch:
+      additionalProperties: false
+      properties:
+        date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date
+        end_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: End Time
+        kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Kind
+        note:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Note
+        start_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: Start Time
+      title: AvailabilityOverridePatch
+      type: object
+    AvailabilityRuleIn:
+      properties:
+        end_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: End Time
+        kind:
+          title: Kind
+          type: string
+        start_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: Start Time
+        weekday:
+          maximum: 7.0
+          minimum: 1.0
+          title: Weekday
+          type: integer
+      required:
+      - weekday
+      - kind
+      title: AvailabilityRuleIn
+      type: object
+    AvailabilityRulePatch:
+      additionalProperties: false
+      properties:
+        end_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: End Time
+        kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Kind
+        start_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: Start Time
+        weekday:
+          anyOf:
+          - maximum: 7.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Weekday
+      title: AvailabilityRulePatch
+      type: object
     BulkAssignIn:
       properties:
         effective_from:
@@ -2778,6 +2900,274 @@ paths:
       tags:
       - workforce
       x-permission: employees.archive
+  /api/v1/employees/{employee_id}/availability-overrides:
+    get:
+      operationId: availability_overrides_list
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                title: Response Availability Overrides List
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List availability overrides for employee
+      tags:
+      - availability
+      x-permission: availability.read
+    post:
+      operationId: availability_overrides_create
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityOverrideIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Availability Overrides Create
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create availability override for employee
+      tags:
+      - availability
+      x-permission: availability.create
+  /api/v1/employees/{employee_id}/availability-overrides/{override_id}:
+    delete:
+      operationId: availability_overrides_delete
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      - in: path
+        name: override_id
+        required: true
+        schema:
+          title: Override Id
+          type: integer
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete availability override for employee
+      tags:
+      - availability
+      x-permission: availability.delete
+    patch:
+      operationId: availability_overrides_update
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      - in: path
+        name: override_id
+        required: true
+        schema:
+          title: Override Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityOverridePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Availability Overrides Update
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update availability override for employee
+      tags:
+      - availability
+      x-permission: availability.update
+  /api/v1/employees/{employee_id}/availability-rules:
+    get:
+      operationId: availability_rules_list
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                title: Response Availability Rules List
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List availability rules for employee
+      tags:
+      - availability
+      x-permission: availability.read
+    post:
+      operationId: availability_rules_create
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityRuleIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Availability Rules Create
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create availability rule for employee
+      tags:
+      - availability
+      x-permission: availability.create
+  /api/v1/employees/{employee_id}/availability-rules/{rule_id}:
+    delete:
+      operationId: availability_rules_delete
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      - in: path
+        name: rule_id
+        required: true
+        schema:
+          title: Rule Id
+          type: integer
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete availability rule for employee
+      tags:
+      - availability
+      x-permission: availability.delete
+    patch:
+      operationId: availability_rules_update
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      - in: path
+        name: rule_id
+        required: true
+        schema:
+          title: Rule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityRulePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Availability Rules Update
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update availability rule for employee
+      tags:
+      - availability
+      x-permission: availability.update
   /api/v1/employees/{employee_id}/pattern-assignments:
     get:
       operationId: pattern_assignments_list
@@ -3208,6 +3598,210 @@ paths:
       tags:
       - jobs
       x-permission: jobs.cancel
+  /api/v1/me/availability/overrides:
+    get:
+      operationId: me_availability_overrides_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                title: Response Me Availability Overrides List
+                type: array
+          description: Successful Response
+      summary: List my availability overrides
+      tags:
+      - availability
+      x-permission: availability.read_self
+    post:
+      operationId: me_availability_overrides_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityOverrideIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Me Availability Overrides Create
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create my availability override
+      tags:
+      - availability
+      x-permission: availability.create_self
+  /api/v1/me/availability/overrides/{override_id}:
+    delete:
+      operationId: me_availability_overrides_delete
+      parameters:
+      - in: path
+        name: override_id
+        required: true
+        schema:
+          title: Override Id
+          type: integer
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete my availability override
+      tags:
+      - availability
+      x-permission: availability.delete_self
+    patch:
+      operationId: me_availability_overrides_update
+      parameters:
+      - in: path
+        name: override_id
+        required: true
+        schema:
+          title: Override Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityOverridePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Me Availability Overrides Update
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update my availability override
+      tags:
+      - availability
+      x-permission: availability.update_self
+  /api/v1/me/availability/rules:
+    get:
+      operationId: me_availability_rules_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                title: Response Me Availability Rules List
+                type: array
+          description: Successful Response
+      summary: List my availability rules
+      tags:
+      - availability
+      x-permission: availability.read_self
+    post:
+      operationId: me_availability_rules_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityRuleIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Me Availability Rules Create
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create my availability rule
+      tags:
+      - availability
+      x-permission: availability.create_self
+  /api/v1/me/availability/rules/{rule_id}:
+    delete:
+      operationId: me_availability_rules_delete
+      parameters:
+      - in: path
+        name: rule_id
+        required: true
+        schema:
+          title: Rule Id
+          type: integer
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete my availability rule
+      tags:
+      - availability
+      x-permission: availability.delete_self
+    patch:
+      operationId: me_availability_rules_update
+      parameters:
+      - in: path
+        name: rule_id
+        required: true
+        schema:
+          title: Rule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityRulePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Me Availability Rules Update
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update my availability rule
+      tags:
+      - availability
+      x-permission: availability.update_self
   /api/v1/me/employee:
     get:
       operationId: me_employee_get

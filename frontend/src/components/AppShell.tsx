@@ -38,7 +38,10 @@ const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
     { to: "/holidays", label: strings.nav.holidays },
     { to: "/settings", label: strings.nav.settings },
   ],
-  ess: [{ to: "/my-schedule", label: strings.nav.mySchedule }],
+  ess: [
+    { to: "/my-schedule", label: strings.nav.mySchedule },
+    { to: "/my-availability", label: strings.nav.myAvailability },
+  ],
 };
 
 const TITLES: Array<[string, string]> = [
@@ -54,6 +57,7 @@ const TITLES: Array<[string, string]> = [
   ["/holidays", strings.nav.holidays],
   ["/settings", strings.nav.settings],
   ["/dashboard", strings.nav.dashboard],
+  ["/my-availability", strings.nav.myAvailability],
   ["/my-schedule", strings.nav.mySchedule],
   ["/change-password", strings.topbar.changePassword],
 ];

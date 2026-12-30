@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from libreschedule.api.v1 import (
     audit,
     auth,
+    availability,
     holidays,
     jobs,
     org,
@@ -27,3 +28,4 @@ api_router.include_router(org.router)
 api_router.include_router(workforce.router)
 api_router.include_router(holidays.router)
 api_router.include_router(settings.router)
+api_router.include_router(availability.router)

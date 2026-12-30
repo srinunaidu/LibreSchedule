@@ -15,6 +15,7 @@ import { ForbiddenPage, NotFoundPage, ServerErrorPage } from "./pages/ErrorPages
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { HomePage } from "./pages/HomePage";
 import { MySchedulePage } from "./pages/MySchedulePage";
+import { EssAvailabilityPage } from "./pages/EssAvailabilityPage";
 import { SignInPage } from "./pages/SignInPage";
 import { SignupPage } from "./pages/SignupPage";
 import { SignupReceivedPage } from "./pages/SignupReceivedPage";
@@ -76,6 +77,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireRole role="ess">
             <MySchedulePage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "/my-availability",
+        element: (
+          <RequireRole role="ess">
+            <EssAvailabilityPage />
           </RequireRole>
         ),
       },

@@ -93,6 +93,15 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     # settings (B07)
     "settings.read": frozenset({ADMIN, ANALYST}),
     "settings.update": frozenset({ADMIN}),
+    # availability (B08)
+    "availability.read": frozenset({ADMIN, ANALYST}),
+    "availability.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "availability.create": frozenset({ADMIN}),
+    "availability.update": frozenset({ADMIN, ANALYST}),
+    "availability.delete": frozenset({ADMIN}),
+    "availability.create_self": frozenset({ADMIN, ESS}),
+    "availability.update_self": frozenset({ADMIN, ANALYST, ESS}),
+    "availability.delete_self": frozenset({ADMIN, ESS}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,
