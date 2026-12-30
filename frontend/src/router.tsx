@@ -20,6 +20,13 @@ import { SignupPage } from "./pages/SignupPage";
 import { SignupReceivedPage } from "./pages/SignupReceivedPage";
 import { UsersListPage } from "./pages/UsersListPage";
 
+import { JobRolesSkillsPage } from "./pages/org/JobRolesSkillsPage";
+import { ShiftBlocksPage } from "./pages/org/ShiftBlocksPage";
+import { ShiftPatternsPage } from "./pages/org/ShiftPatternsPage";
+import { ShiftTemplatesPage } from "./pages/org/ShiftTemplatesPage";
+import { SitesPage } from "./pages/org/SitesPage";
+import { TeamsPage } from "./pages/org/TeamsPage";
+
 function RoleRedirect() {
   const { user } = useAuth();
   return <Navigate to={user ? roleHome(asRoleCode(user.role_code)) : "/signin"} replace />;
@@ -67,6 +74,21 @@ export const router = createBrowserRouter([
             <MySchedulePage />
           </RequireRole>
         ),
+      },
+      {
+        element: (
+          <RequireRole role={["admin", "analyst"]}>
+            <Outlet />
+          </RequireRole>
+        ),
+        children: [
+          { path: "/org/sites", element: <SitesPage /> },
+          { path: "/org/teams", element: <TeamsPage /> },
+          { path: "/org/job-roles-skills", element: <JobRolesSkillsPage /> },
+          { path: "/org/shift-blocks", element: <ShiftBlocksPage /> },
+          { path: "/org/shift-templates", element: <ShiftTemplatesPage /> },
+          { path: "/org/shift-patterns", element: <ShiftPatternsPage /> },
+        ],
       },
       {
         element: (

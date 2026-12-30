@@ -9,16 +9,34 @@ from __future__ import annotations
 
 from libreschedule.models.auth import AuditLog, Role, Session, TokenKind, User, UserToken
 from libreschedule.models.job import Job, JobStatus
+from libreschedule.models.org import (
+    JobRole,
+    ShiftBlock,
+    ShiftPattern,
+    ShiftPatternSlot,
+    ShiftTemplate,
+    Site,
+    Skill,
+    Team,
+)
 from libreschedule.models.signup import SignupRequest, SignupStatus
 
 __all__ = [
     "AuditLog",
     "Job",
+    "JobRole",
     "JobStatus",
     "Role",
     "Session",
+    "ShiftBlock",
+    "ShiftPattern",
+    "ShiftPatternSlot",
+    "ShiftTemplate",
     "SignupRequest",
     "SignupStatus",
+    "Site",
+    "Skill",
+    "Team",
     "TokenKind",
     "User",
     "UserToken",

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from libreschedule.api.v1 import audit, auth, jobs, signup, users
+from libreschedule.api.v1 import audit, auth, jobs, org, signup, users
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -13,3 +13,4 @@ api_router.include_router(users.router)
 api_router.include_router(audit.router)
 api_router.include_router(signup.router)
 api_router.include_router(jobs.router)
+api_router.include_router(org.router)

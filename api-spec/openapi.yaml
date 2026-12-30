@@ -280,6 +280,40 @@ components:
       - cancel_requested
       title: JobOut
       type: object
+    JobRoleOut:
+      properties:
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        code:
+          title: Code
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - code
+      - name
+      - created_at
+      - updated_at
+      - archived_at
+      title: JobRoleOut
+      type: object
     LoginRequest:
       properties:
         email:
@@ -309,6 +343,85 @@ components:
           title: Status
           type: string
       title: LogoutResponse
+      type: object
+    NamedIn:
+      properties:
+        code:
+          maxLength: 64
+          minLength: 1
+          title: Code
+          type: string
+        name:
+          maxLength: 255
+          minLength: 1
+          title: Name
+          type: string
+      required:
+      - code
+      - name
+      title: NamedIn
+      type: object
+    NamedPatch:
+      properties:
+        code:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Code
+        name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+      title: NamedPatch
+      type: object
+    PatternSlotIn:
+      properties:
+        shift_template_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Template Id
+        week_index:
+          minimum: 0.0
+          title: Week Index
+          type: integer
+        weekday:
+          maximum: 7.0
+          minimum: 1.0
+          title: Weekday
+          type: integer
+      required:
+      - week_index
+      - weekday
+      title: PatternSlotIn
+      type: object
+    PatternSlotOut:
+      properties:
+        pattern_id:
+          title: Pattern Id
+          type: integer
+        shift_template_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Template Id
+        week_index:
+          title: Week Index
+          type: integer
+        weekday:
+          title: Weekday
+          type: integer
+      required:
+      - pattern_id
+      - week_index
+      - weekday
+      - shift_template_id
+      title: PatternSlotOut
       type: object
     ProblemDocument:
       description: RFC 7807 problem document shape (for OpenAPI responses).
@@ -349,6 +462,446 @@ components:
           title: Status
           type: string
       title: ReadinessResponse
+      type: object
+    ShiftBlockIn:
+      properties:
+        code:
+          maxLength: 64
+          minLength: 1
+          title: Code
+          type: string
+        name:
+          maxLength: 255
+          minLength: 1
+          title: Name
+          type: string
+        site_id:
+          title: Site Id
+          type: integer
+        sort_order:
+          default: 0
+          title: Sort Order
+          type: integer
+        window_end:
+          format: time
+          title: Window End
+          type: string
+        window_start:
+          format: time
+          title: Window Start
+          type: string
+      required:
+      - site_id
+      - code
+      - name
+      - window_start
+      - window_end
+      title: ShiftBlockIn
+      type: object
+    ShiftBlockOut:
+      properties:
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        code:
+          title: Code
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        site_id:
+          title: Site Id
+          type: integer
+        sort_order:
+          title: Sort Order
+          type: integer
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+        window_end:
+          format: time
+          title: Window End
+          type: string
+        window_start:
+          format: time
+          title: Window Start
+          type: string
+      required:
+      - id
+      - site_id
+      - code
+      - name
+      - window_start
+      - window_end
+      - sort_order
+      - created_at
+      - updated_at
+      - archived_at
+      title: ShiftBlockOut
+      type: object
+    ShiftBlockPatch:
+      properties:
+        code:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Code
+        name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        sort_order:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Sort Order
+        window_end:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: Window End
+        window_start:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: Window Start
+      title: ShiftBlockPatch
+      type: object
+    ShiftPatternIn:
+      properties:
+        anchor_date:
+          format: date
+          title: Anchor Date
+          type: string
+        code:
+          maxLength: 64
+          minLength: 1
+          title: Code
+          type: string
+        cycle_weeks:
+          maximum: 8.0
+          minimum: 1.0
+          title: Cycle Weeks
+          type: integer
+        name:
+          maxLength: 255
+          minLength: 1
+          title: Name
+          type: string
+        site_id:
+          title: Site Id
+          type: integer
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      required:
+      - site_id
+      - code
+      - name
+      - cycle_weeks
+      - anchor_date
+      title: ShiftPatternIn
+      type: object
+    ShiftPatternOut:
+      properties:
+        anchor_date:
+          format: date
+          title: Anchor Date
+          type: string
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        code:
+          title: Code
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        cycle_weeks:
+          title: Cycle Weeks
+          type: integer
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        site_id:
+          title: Site Id
+          type: integer
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - site_id
+      - team_id
+      - code
+      - name
+      - cycle_weeks
+      - anchor_date
+      - created_at
+      - updated_at
+      - archived_at
+      title: ShiftPatternOut
+      type: object
+    ShiftPatternPatch:
+      properties:
+        anchor_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Anchor Date
+        code:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Code
+        cycle_weeks:
+          anyOf:
+          - maximum: 8.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Cycle Weeks
+        name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      title: ShiftPatternPatch
+      type: object
+    ShiftTemplateIn:
+      properties:
+        break_minutes:
+          default: 0
+          title: Break Minutes
+          type: integer
+        code:
+          maxLength: 64
+          minLength: 1
+          title: Code
+          type: string
+        crosses_midnight:
+          default: false
+          title: Crosses Midnight
+          type: boolean
+        duration_minutes:
+          title: Duration Minutes
+          type: integer
+        end_time:
+          format: time
+          title: End Time
+          type: string
+        name:
+          maxLength: 255
+          minLength: 1
+          title: Name
+          type: string
+        required_skill_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Required Skill Id
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        site_id:
+          title: Site Id
+          type: integer
+        start_time:
+          format: time
+          title: Start Time
+          type: string
+      required:
+      - site_id
+      - shift_block_id
+      - code
+      - name
+      - start_time
+      - end_time
+      - duration_minutes
+      title: ShiftTemplateIn
+      type: object
+    ShiftTemplateOut:
+      properties:
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        break_minutes:
+          title: Break Minutes
+          type: integer
+        code:
+          title: Code
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        crosses_midnight:
+          title: Crosses Midnight
+          type: boolean
+        duration_minutes:
+          title: Duration Minutes
+          type: integer
+        end_time:
+          format: time
+          title: End Time
+          type: string
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        required_skill_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Required Skill Id
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        site_id:
+          title: Site Id
+          type: integer
+        start_time:
+          format: time
+          title: Start Time
+          type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - site_id
+      - shift_block_id
+      - code
+      - name
+      - start_time
+      - end_time
+      - duration_minutes
+      - break_minutes
+      - crosses_midnight
+      - required_skill_id
+      - created_at
+      - updated_at
+      - archived_at
+      title: ShiftTemplateOut
+      type: object
+    ShiftTemplatePatch:
+      properties:
+        break_minutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Break Minutes
+        code:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Code
+        crosses_midnight:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Crosses Midnight
+        duration_minutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Minutes
+        end_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: End Time
+        name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        required_skill_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Required Skill Id
+        shift_block_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Block Id
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        start_time:
+          anyOf:
+          - format: time
+            type: string
+          - type: 'null'
+          title: Start Time
+      title: ShiftTemplatePatch
       type: object
     SignupApproveRequest:
       properties:
@@ -492,6 +1045,155 @@ components:
       - status
       title: SignupStatusOut
       type: object
+    SiteIn:
+      properties:
+        address:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Address
+        code:
+          maxLength: 64
+          minLength: 1
+          title: Code
+          type: string
+        name:
+          maxLength: 255
+          minLength: 1
+          title: Name
+          type: string
+        timezone:
+          maxLength: 64
+          minLength: 1
+          title: Timezone
+          type: string
+      required:
+      - code
+      - name
+      - timezone
+      title: SiteIn
+      type: object
+    SiteOut:
+      properties:
+        address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Address
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        code:
+          title: Code
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        timezone:
+          title: Timezone
+          type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - code
+      - name
+      - timezone
+      - address
+      - created_at
+      - updated_at
+      - archived_at
+      title: SiteOut
+      type: object
+    SitePatch:
+      properties:
+        address:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Address
+        code:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Code
+        name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        timezone:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Timezone
+      title: SitePatch
+      type: object
+    SkillOut:
+      properties:
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        code:
+          title: Code
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - code
+      - name
+      - created_at
+      - updated_at
+      - archived_at
+      title: SkillOut
+      type: object
+    SlotsReplaceRequest:
+      properties:
+        slots:
+          items:
+            $ref: '#/components/schemas/PatternSlotIn'
+          title: Slots
+          type: array
+      required:
+      - slots
+      title: SlotsReplaceRequest
+      type: object
     SmtpTestRequest:
       properties:
         to_email:
@@ -514,6 +1216,88 @@ components:
       required:
       - status
       title: SmtpTestResponse
+      type: object
+    TeamIn:
+      properties:
+        code:
+          maxLength: 64
+          minLength: 1
+          title: Code
+          type: string
+        name:
+          maxLength: 255
+          minLength: 1
+          title: Name
+          type: string
+        site_id:
+          title: Site Id
+          type: integer
+      required:
+      - site_id
+      - code
+      - name
+      title: TeamIn
+      type: object
+    TeamOut:
+      properties:
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        code:
+          title: Code
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        site_id:
+          title: Site Id
+          type: integer
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - site_id
+      - code
+      - name
+      - created_at
+      - updated_at
+      - archived_at
+      title: TeamOut
+      type: object
+    TeamPatch:
+      properties:
+        code:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Code
+        name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      title: TeamPatch
       type: object
     UpdateUserRequest:
       description: 'PATCH body: all fields optional; role/active changes are Admin-only.'
@@ -1216,6 +2000,1454 @@ paths:
       tags:
       - jobs
       x-permission: jobs.cancel
+  /api/v1/org/job-roles:
+    get:
+      operationId: job_roles_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Job Roles List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List job roles
+      tags:
+      - org
+      x-permission: job_roles.read
+    post:
+      operationId: job_roles_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamedIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRoleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create job role
+      tags:
+      - org
+      x-permission: job_roles.create
+  /api/v1/org/job-roles/{role_id}:
+    get:
+      operationId: job_roles_get
+      parameters:
+      - in: path
+        name: role_id
+        required: true
+        schema:
+          title: Role Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRoleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get job role
+      tags:
+      - org
+      x-permission: job_roles.read
+    patch:
+      operationId: job_roles_update
+      parameters:
+      - in: path
+        name: role_id
+        required: true
+        schema:
+          title: Role Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamedPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRoleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update job role
+      tags:
+      - org
+      x-permission: job_roles.update
+  /api/v1/org/job-roles/{role_id}/archive:
+    post:
+      operationId: job_roles_archive
+      parameters:
+      - in: path
+        name: role_id
+        required: true
+        schema:
+          title: Role Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRoleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive job role
+      tags:
+      - org
+      x-permission: job_roles.archive
+  /api/v1/org/job-roles/{role_id}/restore:
+    post:
+      operationId: job_roles_restore
+      parameters:
+      - in: path
+        name: role_id
+        required: true
+        schema:
+          title: Role Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRoleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore job role
+      tags:
+      - org
+      x-permission: job_roles.archive
+  /api/v1/org/shift-blocks:
+    get:
+      operationId: shift_blocks_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Shift Blocks List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List shift blocks
+      tags:
+      - org
+      x-permission: shift_blocks.read
+    post:
+      operationId: shift_blocks_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftBlockIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftBlockOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create shift block
+      tags:
+      - org
+      x-permission: shift_blocks.create
+  /api/v1/org/shift-blocks/{block_id}:
+    get:
+      operationId: shift_blocks_get
+      parameters:
+      - in: path
+        name: block_id
+        required: true
+        schema:
+          title: Block Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftBlockOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get shift block
+      tags:
+      - org
+      x-permission: shift_blocks.read
+    patch:
+      operationId: shift_blocks_update
+      parameters:
+      - in: path
+        name: block_id
+        required: true
+        schema:
+          title: Block Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftBlockPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftBlockOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update shift block
+      tags:
+      - org
+      x-permission: shift_blocks.update
+  /api/v1/org/shift-blocks/{block_id}/archive:
+    post:
+      operationId: shift_blocks_archive
+      parameters:
+      - in: path
+        name: block_id
+        required: true
+        schema:
+          title: Block Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftBlockOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive shift block
+      tags:
+      - org
+      x-permission: shift_blocks.archive
+  /api/v1/org/shift-blocks/{block_id}/restore:
+    post:
+      operationId: shift_blocks_restore
+      parameters:
+      - in: path
+        name: block_id
+        required: true
+        schema:
+          title: Block Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftBlockOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore shift block
+      tags:
+      - org
+      x-permission: shift_blocks.archive
+  /api/v1/org/shift-patterns:
+    get:
+      operationId: shift_patterns_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Shift Patterns List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List shift patterns
+      tags:
+      - org
+      x-permission: shift_patterns.read
+    post:
+      operationId: shift_patterns_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftPatternIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPatternOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create shift pattern
+      tags:
+      - org
+      x-permission: shift_patterns.create
+  /api/v1/org/shift-patterns/{pattern_id}:
+    get:
+      operationId: shift_patterns_get
+      parameters:
+      - in: path
+        name: pattern_id
+        required: true
+        schema:
+          title: Pattern Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPatternOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get shift pattern
+      tags:
+      - org
+      x-permission: shift_patterns.read
+    patch:
+      operationId: shift_patterns_update
+      parameters:
+      - in: path
+        name: pattern_id
+        required: true
+        schema:
+          title: Pattern Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftPatternPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPatternOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update shift pattern
+      tags:
+      - org
+      x-permission: shift_patterns.update
+  /api/v1/org/shift-patterns/{pattern_id}/archive:
+    post:
+      operationId: shift_patterns_archive
+      parameters:
+      - in: path
+        name: pattern_id
+        required: true
+        schema:
+          title: Pattern Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPatternOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive shift pattern
+      tags:
+      - org
+      x-permission: shift_patterns.archive
+  /api/v1/org/shift-patterns/{pattern_id}/restore:
+    post:
+      operationId: shift_patterns_restore
+      parameters:
+      - in: path
+        name: pattern_id
+        required: true
+        schema:
+          title: Pattern Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPatternOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore shift pattern
+      tags:
+      - org
+      x-permission: shift_patterns.archive
+  /api/v1/org/shift-patterns/{pattern_id}/slots:
+    get:
+      operationId: shift_pattern_slots_get
+      parameters:
+      - in: path
+        name: pattern_id
+        required: true
+        schema:
+          title: Pattern Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PatternSlotOut'
+                title: Response Shift Pattern Slots Get
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get shift pattern slots
+      tags:
+      - org
+      x-permission: shift_patterns.read
+    put:
+      operationId: shift_pattern_slots_replace
+      parameters:
+      - in: path
+        name: pattern_id
+        required: true
+        schema:
+          title: Pattern Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotsReplaceRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PatternSlotOut'
+                title: Response Shift Pattern Slots Replace
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Replace shift pattern slots atomically
+      tags:
+      - org
+      x-permission: shift_patterns.update
+  /api/v1/org/shift-templates:
+    get:
+      operationId: shift_templates_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Shift Templates List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List shift templates
+      tags:
+      - org
+      x-permission: shift_templates.read
+    post:
+      operationId: shift_templates_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftTemplateIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create shift template
+      tags:
+      - org
+      x-permission: shift_templates.create
+  /api/v1/org/shift-templates/{template_id}:
+    get:
+      operationId: shift_templates_get
+      parameters:
+      - in: path
+        name: template_id
+        required: true
+        schema:
+          title: Template Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get shift template
+      tags:
+      - org
+      x-permission: shift_templates.read
+    patch:
+      operationId: shift_templates_update
+      parameters:
+      - in: path
+        name: template_id
+        required: true
+        schema:
+          title: Template Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftTemplatePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update shift template
+      tags:
+      - org
+      x-permission: shift_templates.update
+  /api/v1/org/shift-templates/{template_id}/archive:
+    post:
+      operationId: shift_templates_archive
+      parameters:
+      - in: path
+        name: template_id
+        required: true
+        schema:
+          title: Template Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive shift template
+      tags:
+      - org
+      x-permission: shift_templates.archive
+  /api/v1/org/shift-templates/{template_id}/restore:
+    post:
+      operationId: shift_templates_restore
+      parameters:
+      - in: path
+        name: template_id
+        required: true
+        schema:
+          title: Template Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore shift template
+      tags:
+      - org
+      x-permission: shift_templates.archive
+  /api/v1/org/sites:
+    get:
+      operationId: sites_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Sites List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List sites
+      tags:
+      - org
+      x-permission: sites.read
+    post:
+      operationId: sites_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create site
+      tags:
+      - org
+      x-permission: sites.create
+  /api/v1/org/sites/{site_id}:
+    get:
+      operationId: sites_get
+      parameters:
+      - in: path
+        name: site_id
+        required: true
+        schema:
+          title: Site Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get site
+      tags:
+      - org
+      x-permission: sites.read
+    patch:
+      operationId: sites_update
+      parameters:
+      - in: path
+        name: site_id
+        required: true
+        schema:
+          title: Site Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SitePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update site
+      tags:
+      - org
+      x-permission: sites.update
+  /api/v1/org/sites/{site_id}/archive:
+    post:
+      operationId: sites_archive
+      parameters:
+      - in: path
+        name: site_id
+        required: true
+        schema:
+          title: Site Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive site
+      tags:
+      - org
+      x-permission: sites.archive
+  /api/v1/org/sites/{site_id}/restore:
+    post:
+      operationId: sites_restore
+      parameters:
+      - in: path
+        name: site_id
+        required: true
+        schema:
+          title: Site Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore site
+      tags:
+      - org
+      x-permission: sites.archive
+  /api/v1/org/skills:
+    get:
+      operationId: skills_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Skills List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List skills
+      tags:
+      - org
+      x-permission: skills.read
+    post:
+      operationId: skills_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamedIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create skill
+      tags:
+      - org
+      x-permission: skills.create
+  /api/v1/org/skills/{skill_id}:
+    get:
+      operationId: skills_get
+      parameters:
+      - in: path
+        name: skill_id
+        required: true
+        schema:
+          title: Skill Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get skill
+      tags:
+      - org
+      x-permission: skills.read
+    patch:
+      operationId: skills_update
+      parameters:
+      - in: path
+        name: skill_id
+        required: true
+        schema:
+          title: Skill Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamedPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update skill
+      tags:
+      - org
+      x-permission: skills.update
+  /api/v1/org/skills/{skill_id}/archive:
+    post:
+      operationId: skills_archive
+      parameters:
+      - in: path
+        name: skill_id
+        required: true
+        schema:
+          title: Skill Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive skill
+      tags:
+      - org
+      x-permission: skills.archive
+  /api/v1/org/skills/{skill_id}/restore:
+    post:
+      operationId: skills_restore
+      parameters:
+      - in: path
+        name: skill_id
+        required: true
+        schema:
+          title: Skill Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore skill
+      tags:
+      - org
+      x-permission: skills.archive
+  /api/v1/org/teams:
+    get:
+      operationId: teams_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Teams List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List teams
+      tags:
+      - org
+      x-permission: teams.read
+    post:
+      operationId: teams_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create team
+      tags:
+      - org
+      x-permission: teams.create
+  /api/v1/org/teams/{team_id}:
+    get:
+      operationId: teams_get
+      parameters:
+      - in: path
+        name: team_id
+        required: true
+        schema:
+          title: Team Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get team
+      tags:
+      - org
+      x-permission: teams.read
+    patch:
+      operationId: teams_update
+      parameters:
+      - in: path
+        name: team_id
+        required: true
+        schema:
+          title: Team Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update team
+      tags:
+      - org
+      x-permission: teams.update
+  /api/v1/org/teams/{team_id}/archive:
+    post:
+      operationId: teams_archive
+      parameters:
+      - in: path
+        name: team_id
+        required: true
+        schema:
+          title: Team Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive team
+      tags:
+      - org
+      x-permission: teams.archive
+  /api/v1/org/teams/{team_id}/restore:
+    post:
+      operationId: teams_restore
+      parameters:
+      - in: path
+        name: team_id
+        required: true
+        schema:
+          title: Team Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore team
+      tags:
+      - org
+      x-permission: teams.archive
   /api/v1/users:
     get:
       operationId: users_list
