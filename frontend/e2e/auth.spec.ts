@@ -56,7 +56,7 @@ test.describe.serial("B03 web shell", () => {
 
     // Admin lands on dashboard.
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 2 })).toBeVisible();
   });
 
   test("invite accept is single-use and lands on role home (AC-B03-8/10)", async ({

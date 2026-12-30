@@ -62,7 +62,6 @@ export function EditUserPage() {
         body.display_name = displayName.trim() || null;
       }
       if (Object.keys(body).length === 0) {
-        setSuccess(strings.users.nameSaved);
         return;
       }
       const result = await api.updateUser(id, body);
