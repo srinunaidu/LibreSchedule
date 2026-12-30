@@ -3,6 +3,173 @@
 # CI runs `python scripts/check_openapi.py` and fails on drift (AC-3).
 components:
   schemas:
+    AcceptTokenRequest:
+      properties:
+        password:
+          minLength: 1
+          title: Password
+          type: string
+        token:
+          title: Token
+          type: string
+      required:
+      - token
+      - password
+      title: AcceptTokenRequest
+      type: object
+    AuditEntry:
+      description: Audit row shape (already redacted server-side).
+      properties:
+        action:
+          title: Action
+          type: string
+        actor_role:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Role
+        actor_user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Actor User Id
+        after:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: After
+        at:
+          format: date-time
+          title: At
+          type: string
+        before:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Before
+        id:
+          title: Id
+          type: integer
+        ip:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ip
+        request_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Id
+        resource_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Resource Id
+        resource_type:
+          title: Resource Type
+          type: string
+        user_agent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Agent
+      required:
+      - id
+      - at
+      - actor_user_id
+      - actor_role
+      - action
+      - resource_type
+      - resource_id
+      - before
+      - after
+      - ip
+      - user_agent
+      - request_id
+      title: AuditEntry
+      type: object
+    AuditPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: AuditPage
+      type: object
+    ChangePasswordRequest:
+      properties:
+        current_password:
+          title: Current Password
+          type: string
+        new_password:
+          minLength: 1
+          title: New Password
+          type: string
+      required:
+      - current_password
+      - new_password
+      title: ChangePasswordRequest
+      type: object
+    CreateUserRequest:
+      properties:
+        display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Name
+        email:
+          format: email
+          title: Email
+          type: string
+        password:
+          anyOf:
+          - minLength: 1
+            type: string
+          - type: 'null'
+          title: Password
+        role_code:
+          title: Role Code
+          type: string
+      required:
+      - email
+      - role_code
+      title: CreateUserRequest
+      type: object
+    CsrfResponse:
+      properties:
+        csrf_token:
+          title: Csrf Token
+          type: string
+      required:
+      - csrf_token
+      title: CsrfResponse
+      type: object
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          title: Detail
+          type: array
+      title: HTTPValidationError
+      type: object
     HealthResponse:
       properties:
         status:
@@ -11,6 +178,50 @@ components:
           title: Status
           type: string
       title: HealthResponse
+      type: object
+    IssuedTokenResponse:
+      properties:
+        expires_at:
+          format: date-time
+          title: Expires At
+          type: string
+        token:
+          title: Token
+          type: string
+      required:
+      - token
+      - expires_at
+      title: IssuedTokenResponse
+      type: object
+    LoginRequest:
+      properties:
+        email:
+          format: email
+          title: Email
+          type: string
+        password:
+          title: Password
+          type: string
+      required:
+      - email
+      - password
+      title: LoginRequest
+      type: object
+    LoginResponse:
+      properties:
+        user:
+          $ref: '#/components/schemas/UserOut'
+      required:
+      - user
+      title: LoginResponse
+      type: object
+    LogoutResponse:
+      properties:
+        status:
+          default: ok
+          title: Status
+          type: string
+      title: LogoutResponse
       type: object
     ProblemDocument:
       description: RFC 7807 problem document shape (for OpenAPI responses).
@@ -52,12 +263,612 @@ components:
           type: string
       title: ReadinessResponse
       type: object
+    UpdateUserRequest:
+      description: 'PATCH body: all fields optional; role/active changes are Admin-only.'
+      properties:
+        active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+        display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Name
+        role_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Role Code
+      title: UpdateUserRequest
+      type: object
+    UserOut:
+      description: Public user shape. ``password_hash`` and lockout state are never included.
+      properties:
+        active:
+          title: Active
+          type: boolean
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Name
+        email:
+          title: Email
+          type: string
+        external_subject:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: External Subject
+        id:
+          title: Id
+          type: integer
+        last_login_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Last Login At
+        must_change_password:
+          title: Must Change Password
+          type: boolean
+        role_code:
+          title: Role Code
+          type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - email
+      - display_name
+      - role_code
+      - active
+      - must_change_password
+      - external_subject
+      - last_login_at
+      - created_at
+      - updated_at
+      title: UserOut
+      type: object
+    UserPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/UserOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: UserPage
+      type: object
+    ValidationError:
+      properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          title: Location
+          type: array
+        msg:
+          title: Message
+          type: string
+        type:
+          title: Error Type
+          type: string
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+      type: object
 info:
   description: Self-hosted workforce scheduling API.
   title: LibreSchedule API
   version: 0.1.0.dev0
 openapi: 3.1.0
 paths:
+  /api/v1/audit:
+    get:
+      operationId: audit_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: actor_user_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Actor User Id
+      - in: query
+        name: action
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - in: query
+        name: resource_type
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resource Type
+      - in: query
+        name: resource_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Resource Id
+      - in: query
+        name: from_at
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: From At
+      - in: query
+        name: to_at
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: To At
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List audit events (paginated, filterable)
+      tags:
+      - audit
+      x-permission: audit.read
+  /api/v1/audit/export:
+    get:
+      operationId: audit_export
+      parameters:
+      - in: query
+        name: actor_user_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Actor User Id
+      - in: query
+        name: action
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - in: query
+        name: resource_type
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resource Type
+      - in: query
+        name: resource_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Resource Id
+      - in: query
+        name: from_at
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: From At
+      - in: query
+        name: to_at
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: To At
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export audit events as CSV (Admin only)
+      tags:
+      - audit
+      x-permission: audit.export
+  /api/v1/auth/accept-invite:
+    post:
+      operationId: auth_accept_invite
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptTokenRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Consume an invite token to set a password and start a session
+      tags:
+      - auth
+  /api/v1/auth/accept-reset:
+    post:
+      operationId: auth_accept_reset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptTokenRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Consume a reset token to set a password and start a session
+      tags:
+      - auth
+  /api/v1/auth/change-password:
+    post:
+      operationId: auth_change_password
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Change own password (rotates session, revokes others)
+      tags:
+      - auth
+      x-permission: auth.change_password
+  /api/v1/auth/csrf:
+    get:
+      operationId: auth_csrf
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResponse'
+          description: Successful Response
+      summary: Issue a CSRF token bound to the current session
+      tags:
+      - auth
+  /api/v1/auth/login:
+    post:
+      operationId: auth_login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Email + password sign-in over cookie sessions
+      tags:
+      - auth
+  /api/v1/auth/logout:
+    post:
+      operationId: auth_logout
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResponse'
+          description: Successful Response
+      summary: Revoke the current session
+      tags:
+      - auth
+      x-permission: auth.logout
+  /api/v1/auth/me:
+    get:
+      operationId: auth_me
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+      summary: Return the authenticated user
+      tags:
+      - auth
+      x-permission: auth.me
+  /api/v1/users:
+    get:
+      operationId: users_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List users (paginated)
+      tags:
+      - users
+      x-permission: users.read
+    post:
+      operationId: users_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create a user
+      tags:
+      - users
+      x-permission: users.create
+  /api/v1/users/{user_id}:
+    get:
+      operationId: users_get
+      parameters:
+      - in: path
+        name: user_id
+        required: true
+        schema:
+          title: User Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a single user
+      tags:
+      - users
+      x-permission: users.read
+    patch:
+      operationId: users_update
+      parameters:
+      - in: path
+        name: user_id
+        required: true
+        schema:
+          title: User Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update a user (role, activation, display name)
+      tags:
+      - users
+      x-permission: users.update
+  /api/v1/users/{user_id}/invite:
+    post:
+      operationId: users_invite
+      parameters:
+      - in: path
+        name: user_id
+        required: true
+        schema:
+          title: User Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedTokenResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Issue a one-time invite token
+      tags:
+      - users
+      x-permission: users.invite
+  /api/v1/users/{user_id}/reset-password:
+    post:
+      operationId: users_reset_password
+      parameters:
+      - in: path
+        name: user_id
+        required: true
+        schema:
+          title: User Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedTokenResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Issue a one-time password reset token
+      tags:
+      - users
+      x-permission: users.reset
   /healthz:
     get:
       operationId: healthz

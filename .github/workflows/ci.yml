@@ -20,6 +20,22 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: libreschedule
+          POSTGRES_PASSWORD: libreschedule
+          POSTGRES_DB: libreschedule
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U libreschedule -d libreschedule"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://libreschedule:libreschedule@localhost:5432/libreschedule
     steps:
       - uses: actions/checkout@v4
 
@@ -39,6 +55,9 @@ jobs:
 
       - name: Mypy
         run: mypy libreschedule tests migrations
+
+      - name: Migrate (alembic upgrade head)
+        run: python -m alembic upgrade head
 
       - name: Pytest
         run: pytest

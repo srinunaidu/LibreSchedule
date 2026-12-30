@@ -14,6 +14,7 @@ from fastapi import Depends, FastAPI, Request, Response
 from pydantic import BaseModel
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from libreschedule.api.v1.router import api_router
 from libreschedule.config import get_settings
 from libreschedule.errors import install_error_handlers
 from libreschedule.logging import configure_logging, request_id_var
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
     app.state.settings = settings
     app.add_middleware(RequestIdMiddleware)
     install_error_handlers(app)
+    app.include_router(api_router, prefix="/api/v1")
 
     @app.get(
         "/healthz",

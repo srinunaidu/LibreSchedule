@@ -24,13 +24,32 @@ def detect_package_version() -> str:
 
 
 class Settings(BaseSettings):
-    """Runtime configuration. Env vars: DATABASE_URL, APP_VERSION, LOG_LEVEL."""
+    """Runtime configuration. Env vars: DATABASE_URL, APP_VERSION, LOG_LEVEL, ..."""
 
     model_config = SettingsConfigDict(case_sensitive=False, extra="ignore")
 
     database_url: str = DEFAULT_DATABASE_URL
     app_version: str = Field(default_factory=detect_package_version)
     log_level: str = "INFO"
+
+    # --- Auth / sessions / security (B02). Defaults are local-dev only; never real secrets. ---
+    base_url: str = "http://localhost:8080"
+    session_cookie_name: str = "ls_session"
+    session_idle_hours: int = 12
+    session_absolute_hours: int = 168  # 7 days
+    reset_token_ttl_hours: int = 24
+    invite_token_ttl_hours: int = 168  # 7 days
+    argon2_memory_kib: int = 65536  # 64 MiB
+    argon2_iterations: int = 3
+    argon2_parallelism: int = 4
+    argon2_hash_len: int = 32
+    argon2_salt_len: int = 16
+    password_min_length: int = 12
+    lockout_max_failures: int = 15
+    lockout_minutes: int = 15
+    login_rate_limit_per_ip: int = 10
+    login_rate_limit_per_account: int = 5
+    rate_limit_window_seconds: int = 60
 
     @field_validator("log_level")
     @classmethod

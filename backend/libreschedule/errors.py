@@ -98,10 +98,19 @@ _STATUS_CODES = {
     413: "payload_too_large",
     415: "unsupported_media_type",
     422: "validation_error",
+    423: "account_locked",
     429: "rate_limited",
     500: "internal_error",
     503: "service_unavailable",
 }
+
+# Stable problem+json ``code`` values introduced by B02 (see contract §4/§7).
+CODE_CSRF_FAILURE = "csrf_failure"
+CODE_EMAIL_EXISTS = "email_exists"
+CODE_INVALID_CREDENTIALS = "invalid_credentials"
+CODE_PASSWORD_CHANGE_REQUIRED = "password_change_required"
+CODE_ACCOUNT_LOCKED = "account_locked"
+CODE_INVALID_TOKEN = "invalid_token"
 
 
 async def problem_error_handler(request: Request, exc: Exception) -> JSONResponse:

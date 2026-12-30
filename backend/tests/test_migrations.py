@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+"""AC-B02-1: migration creates the five tables and seeds the three roles."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+
+from alembic import command
+from alembic.config import Config
+from libreschedule.db import find_alembic_ini
+
+EXPECTED_TABLES = ["roles", "users", "sessions", "user_tokens", "audit_log"]
+EXPECTED_ROLES = ["admin", "analyst", "ess"]
+
+
+def _generate_upgrade_sql() -> str:
+    config = Config(str(find_alembic_ini()))
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        command.upgrade(config, "head", sql=True)
+    return buffer.getvalue()
+
+
+def test_ac_b02_1_offline_upgrade_creates_all_tables() -> None:
+    sql = _generate_upgrade_sql()
+    for table in EXPECTED_TABLES:
+        assert f"CREATE TABLE {table}" in sql, table
+
+
+def test_ac_b02_1_offline_upgrade_seeds_roles() -> None:
+    sql = _generate_upgrade_sql()
+    for role in EXPECTED_ROLES:
+        assert f"'{role}'" in sql, role
+    assert "INSERT INTO roles" in sql
+
+
+def test_ac_b02_1_audit_log_is_append_only_via_trigger() -> None:
+    sql = _generate_upgrade_sql()
+    assert "CREATE TRIGGER audit_log_no_update_delete" in sql
+    assert "BEFORE UPDATE OR DELETE ON audit_log" in sql
+
+
+def test_ac_b02_1_employee_id_has_no_fk_yet() -> None:
+    # The FK to employees lands in B06; only the reserved nullable column exists.
+    sql = _generate_upgrade_sql()
+    assert "employee_id BIGINT" in sql
+    assert "REFERENCES employees" not in sql

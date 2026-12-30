@@ -1,10 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """SQLAlchemy ORM models.
 
-No domain models exist at B01 (baseline). Later slices import their models
-here so ``Base.metadata`` stays complete for Alembic and the schema guard test.
+Importing models here keeps ``Base.metadata`` complete for Alembic and the
+schema guard test. B02 adds the identity & audit tables.
 """
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from libreschedule.models.auth import AuditLog, Role, Session, TokenKind, User, UserToken
+
+__all__ = [
+    "AuditLog",
+    "Role",
+    "Session",
+    "TokenKind",
+    "User",
+    "UserToken",
+]

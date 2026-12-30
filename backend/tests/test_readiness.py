@@ -91,5 +91,5 @@ def test_evaluate_readiness_unknown_head_when_alembic_config_missing(
     assert status.code == CODE_MIGRATION_HEAD_UNKNOWN
 
 
-def test_alembic_head_is_baseline() -> None:
-    assert get_alembic_head() == "0001_baseline"
+def test_alembic_head_is_latest_migration() -> None:
+    assert get_alembic_head() == "0002_auth_rbac"

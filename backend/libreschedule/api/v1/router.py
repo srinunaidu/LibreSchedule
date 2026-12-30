@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Aggregate v1 API router (mounted at ``/api/v1``)."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from libreschedule.api.v1 import audit, auth, users
+
+api_router = APIRouter()
+api_router.include_router(auth.router)
+api_router.include_router(users.router)
+api_router.include_router(audit.router)

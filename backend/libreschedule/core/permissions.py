@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Code-defined permission map: a cell string -> set of role codes (AD-7).
+
+Every authenticated route declares exactly one cell (``x-permission``). The map
+is the single source of truth for both enforcement and OpenAPI annotation.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Final
+
+ADMIN = "admin"
+ANALYST = "analyst"
+ESS = "ess"
+
+ALL_ROLES: frozenset[str] = frozenset({ADMIN, ANALYST, ESS})
+
+# B02 permission cells. Values are the role codes allowed to perform the action.
+PERMISSIONS: Final[dict[str, frozenset[str]]] = {
+    # auth self-service (any authenticated account)
+    "auth.me": ALL_ROLES,
+    "auth.logout": ALL_ROLES,
+    "auth.change_password": ALL_ROLES,
+    # user administration (Admin only)
+    "users.read": frozenset({ADMIN}),
+    "users.create": frozenset({ADMIN}),
+    "users.update": frozenset({ADMIN}),
+    "users.update.role": frozenset({ADMIN}),
+    "users.reset": frozenset({ADMIN}),
+    "users.invite": frozenset({ADMIN}),
+    # audit (Admin full + export; Analyst scoped read)
+    "audit.read": frozenset({ADMIN, ANALYST}),
+    "audit.export": frozenset({ADMIN}),
+}
+
+# Audit actions an Analyst may read (workforce/schedule/import/forecast scope,
+# foundation §5). Refined further in B11 (audit viewer).
+ANALYST_AUDIT_ACTION_PREFIXES: Final[frozenset[str]] = frozenset(
+    {
+        "org.",  # org/entity (workforce + config) actions
+        "time_off.",
+        "swap.",
+        "schedule.",
+        "import.",
+        "forecast.",
+        "solver.",
+        "availability.",
+        "attendance.",
+    }
+)
+
+
+@dataclass(frozen=True)
+class Permission:
+    """A permission cell (resource + action), e.g. ``users.read``."""
+
+    resource: str
+    action: str
+
+    @property
+    def cell(self) -> str:
+        return f"{self.resource}.{self.action}"
+
+
+def permission_allowed(role_code: str, cell: str) -> bool:
+    """Return True when ``role_code`` may perform ``cell``."""
+    allowed = PERMISSIONS.get(cell)
+    if allowed is None:
+        return False
+    return role_code in allowed
+
+
+def analyst_audit_scoped(action: str) -> bool:
+    """Return True when ``action`` falls within the Analyst audit scope."""
+    return any(action.startswith(prefix) for prefix in ANALYST_AUDIT_ACTION_PREFIXES)
