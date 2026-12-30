@@ -28,6 +28,8 @@ import { SitesPage } from "./pages/org/SitesPage";
 import { TeamsPage } from "./pages/org/TeamsPage";
 import { AssociatesPage } from "./pages/workforce/AssociatesPage";
 import { AssociateDetailPage } from "./pages/workforce/AssociateDetailPage";
+import { HolidaysPage } from "./pages/HolidaysPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 function RoleRedirect() {
   const { user } = useAuth();
@@ -92,6 +94,8 @@ export const router = createBrowserRouter([
           { path: "/org/shift-blocks", element: <ShiftBlocksPage /> },
           { path: "/org/shift-templates", element: <ShiftTemplatesPage /> },
           { path: "/org/shift-patterns", element: <ShiftPatternsPage /> },
+          { path: "/holidays", element: <HolidaysPage /> },
+          { path: "/settings", element: <SettingsPage /> },
         ],
       },
       {

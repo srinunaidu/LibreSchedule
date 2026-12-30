@@ -553,6 +553,103 @@ components:
           type: string
       title: HealthResponse
       type: object
+    HolidayIn:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        name:
+          maxLength: 255
+          minLength: 1
+          title: Name
+          type: string
+        site_id:
+          title: Site Id
+          type: integer
+      required:
+      - site_id
+      - date
+      - name
+      title: HolidayIn
+      type: object
+    HolidayOut:
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        date:
+          format: date
+          title: Date
+          type: string
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        site_id:
+          title: Site Id
+          type: integer
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - site_id
+      - date
+      - name
+      - created_at
+      - updated_at
+      title: HolidayOut
+      type: object
+    HolidayPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/HolidayOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: HolidayPage
+      type: object
+    HolidayPatch:
+      properties:
+        date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date
+        name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      title: HolidayPatch
+      type: object
     IssuedTokenResponse:
       properties:
         expires_at:
@@ -921,6 +1018,56 @@ components:
           title: Status
           type: string
       title: ReadinessResponse
+      type: object
+    SettingOut:
+      properties:
+        is_default:
+          default: false
+          title: Is Default
+          type: boolean
+        key:
+          title: Key
+          type: string
+        updated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Updated At
+        updated_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Updated By
+        value:
+          additionalProperties: true
+          title: Value
+          type: object
+      required:
+      - key
+      - value
+      title: SettingOut
+      type: object
+    SettingValueIn:
+      properties:
+        value:
+          additionalProperties: true
+          title: Value
+          type: object
+      required:
+      - value
+      title: SettingValueIn
+      type: object
+    SettingsListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SettingOut'
+          title: Items
+          type: array
+      required:
+      - items
+      title: SettingsListOut
       type: object
     ShiftBlockIn:
       properties:
@@ -2829,6 +2976,184 @@ paths:
       tags:
       - workforce
       x-permission: employee_skills.create
+  /api/v1/holidays:
+    get:
+      operationId: holidays_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidayPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List holidays
+      tags:
+      - holidays
+      x-permission: holidays.read
+    post:
+      operationId: holidays_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HolidayIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidayOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create holiday
+      tags:
+      - holidays
+      x-permission: holidays.create
+  /api/v1/holidays/{holiday_id}:
+    delete:
+      operationId: holidays_delete
+      parameters:
+      - in: path
+        name: holiday_id
+        required: true
+        schema:
+          title: Holiday Id
+          type: integer
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete holiday
+      tags:
+      - holidays
+      x-permission: holidays.delete
+    get:
+      operationId: holidays_get
+      parameters:
+      - in: path
+        name: holiday_id
+        required: true
+        schema:
+          title: Holiday Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidayOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get holiday
+      tags:
+      - holidays
+      x-permission: holidays.read
+    patch:
+      operationId: holidays_update
+      parameters:
+      - in: path
+        name: holiday_id
+        required: true
+        schema:
+          title: Holiday Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HolidayPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidayOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update holiday
+      tags:
+      - holidays
+      x-permission: holidays.update
   /api/v1/jobs/{job_id}:
     get:
       operationId: jobs_get
@@ -4447,6 +4772,79 @@ paths:
       tags:
       - workforce
       x-permission: pattern_assignments.update
+  /api/v1/settings:
+    get:
+      operationId: settings_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsListOut'
+          description: Successful Response
+      summary: List settings with effective values
+      tags:
+      - settings
+      x-permission: settings.read
+  /api/v1/settings/{key}:
+    get:
+      operationId: settings_get
+      parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          title: Key
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a setting by key
+      tags:
+      - settings
+      x-permission: settings.read
+    put:
+      operationId: settings_update
+      parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          title: Key
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingValueIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Upsert a setting by key
+      tags:
+      - settings
+      x-permission: settings.update
   /api/v1/users:
     get:
       operationId: users_list
