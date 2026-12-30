@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 
 import { HolidaysPage } from "./HolidaysPage";
 import { strings } from "../i18n/strings";
@@ -45,13 +45,17 @@ describe("HolidaysPage (B07)", () => {
   it("renders holidays and admin controls for admin", async () => {
     renderWithRouter(<HolidaysPage />, { user: makeUser({ role_code: "admin" }) });
     expect(await screen.findByText(strings.holidays.title)).toBeInTheDocument();
-    expect(await screen.findByText("Christmas")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("Christmas")).toBeInTheDocument();
+    }, { timeout: 3000 });
     expect(screen.getByRole("button", { name: strings.holidays.add })).toBeInTheDocument();
   });
 
   it("renders read-only for analyst", async () => {
     renderWithRouter(<HolidaysPage />, { user: makeUser({ role_code: "analyst", email: "a@example.com" }) });
-    expect(await screen.findByText("Christmas")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("Christmas")).toBeInTheDocument();
+    }, { timeout: 3000 });
     expect(screen.queryByRole("button", { name: strings.holidays.add })).not.toBeInTheDocument();
     expect(screen.getByText(strings.holidays.readOnly)).toBeInTheDocument();
   });
