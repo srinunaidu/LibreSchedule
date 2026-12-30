@@ -1112,47 +1112,6 @@ def update_pattern_assignment(
     return PatternAssignmentOut.model_validate(obj)
 
 
-@router.delete(
-    "/pattern-assignments/{assignment_id}",
-    operation_id="pattern_assignments_delete",
-    summary="Delete pattern assignment (admin, erroneous only)",
-    dependencies=[Depends(require_csrf)],
-    openapi_extra={"x-permission": "pattern_assignments.delete"},
-)
-def delete_pattern_assignment(
-    assignment_id: int,
-    req: Request,
-    ctx: AuthContext = Depends(require_permission("pattern_assignments.delete")),
-    db: OrmSession = Depends(get_db),
-) -> dict[str, Any]:
-    obj = db.get(PatternAssignment, assignment_id)
-    if obj is None:
-        raise ProblemError(status=404, code="not_found", detail="Pattern assignment not found.")
-    before = _pa_snapshot(obj)
-    db.delete(obj)
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        raise ProblemError(
-            status=409,
-            code="conflict",
-            detail="Pattern assignment is referenced and cannot be deleted.",
-        ) from None
-    _audit(
-        db,
-        ctx=ctx,
-        req=req,
-        action="org.pattern_assignment.delete",
-        resource_type="pattern_assignment",
-        resource_id=assignment_id,
-        before=before,
-        after=None,
-    )
-    db.flush()
-    return {"deleted": True, "id": assignment_id}
-
-
 # ---------- me (ESS self-read) ----------
 
 

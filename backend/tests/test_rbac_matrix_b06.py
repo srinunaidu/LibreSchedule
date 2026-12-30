@@ -41,9 +41,6 @@ MATRIX = [
     ("pattern_assignments.create", ESS, False),
     ("pattern_assignments.update", ANALYST, True),
     ("pattern_assignments.update", ESS, False),
-    ("pattern_assignments.delete", ADMIN, True),
-    ("pattern_assignments.delete", ANALYST, False),
-    ("pattern_assignments.delete", ESS, False),
 ]
 
 

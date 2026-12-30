@@ -21,7 +21,9 @@ def _dec(v: Decimal | float | int | str) -> Decimal:
     return Decimal(str(v))
 
 
-def validate_employee_hours(*, contracted: Decimal | float | int | str, maximum: Decimal | float | int | str) -> None:
+def validate_employee_hours(
+    *, contracted: Decimal | float | int | str, maximum: Decimal | float | int | str
+) -> None:
     c = _dec(contracted)
     m = _dec(maximum)
     if not (Decimal("0") < c <= m <= MAX_HOURS):

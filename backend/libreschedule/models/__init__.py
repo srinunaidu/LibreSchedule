@@ -19,8 +19,13 @@ from libreschedule.models.org import (
     Skill,
     Team,
 )
-from libreschedule.models.workforce import Employee, EmployeeSkill, EmploymentStatus, PatternAssignment
 from libreschedule.models.signup import SignupRequest, SignupStatus
+from libreschedule.models.workforce import (
+    Employee,
+    EmployeeSkill,
+    EmploymentStatus,
+    PatternAssignment,
+)
 
 __all__ = [
     "AuditLog",

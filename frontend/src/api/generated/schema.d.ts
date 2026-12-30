@@ -1020,8 +1020,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete pattern assignment (admin, erroneous only) */
-        delete: operations["pattern_assignments_delete"];
+        delete?: never;
         options?: never;
         head?: never;
         /** Update pattern assignment (end-date / replace) */
@@ -4639,39 +4638,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkAssignOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    pattern_assignments_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                assignment_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */

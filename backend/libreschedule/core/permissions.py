@@ -85,7 +85,6 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "pattern_assignments.read": frozenset({ADMIN, ANALYST}),
     "pattern_assignments.create": frozenset({ADMIN, ANALYST}),
     "pattern_assignments.update": frozenset({ADMIN, ANALYST}),
-    "pattern_assignments.delete": frozenset({ADMIN}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

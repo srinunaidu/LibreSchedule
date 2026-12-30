@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -95,7 +95,7 @@ def _mk_site(client: TestClient, csrf: str, code: str = "S1") -> dict[str, Any]:
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    return cast(dict[str, Any], r.json())
 
 
 def _mk_team(client: TestClient, csrf: str, site_id: int, code: str = "T1") -> dict[str, Any]:
@@ -105,7 +105,7 @@ def _mk_team(client: TestClient, csrf: str, site_id: int, code: str = "T1") -> d
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    return cast(dict[str, Any], r.json())
 
 
 def _mk_role(client: TestClient, csrf: str, code: str = "R1") -> dict[str, Any]:
@@ -115,7 +115,7 @@ def _mk_role(client: TestClient, csrf: str, code: str = "R1") -> dict[str, Any]:
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    return cast(dict[str, Any], r.json())
 
 
 def _mk_skill(client: TestClient, csrf: str, code: str = "SK1") -> dict[str, Any]:
@@ -125,7 +125,7 @@ def _mk_skill(client: TestClient, csrf: str, code: str = "SK1") -> dict[str, Any
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    return cast(dict[str, Any], r.json())
 
 
 def _mk_block(client: TestClient, csrf: str, site_id: int, code: str = "B1") -> dict[str, Any]:
@@ -141,7 +141,7 @@ def _mk_block(client: TestClient, csrf: str, site_id: int, code: str = "B1") -> 
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    return cast(dict[str, Any], r.json())
 
 
 def _mk_pattern(client: TestClient, csrf: str, site_id: int, code: str = "P1") -> dict[str, Any]:
@@ -157,7 +157,7 @@ def _mk_pattern(client: TestClient, csrf: str, site_id: int, code: str = "P1") -
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    return cast(dict[str, Any], r.json())
 
 
 def _mk_employee(
@@ -188,7 +188,7 @@ def _mk_employee(
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    return cast(dict[str, Any], r.json())
 
 
 def _bootstrap_org(client: TestClient) -> dict[str, Any]:

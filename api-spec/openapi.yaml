@@ -4415,34 +4415,6 @@ paths:
       - workforce
       x-permission: pattern_assignments.create
   /api/v1/pattern-assignments/{assignment_id}:
-    delete:
-      operationId: pattern_assignments_delete
-      parameters:
-      - in: path
-        name: assignment_id
-        required: true
-        schema:
-          title: Assignment Id
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                additionalProperties: true
-                title: Response Pattern Assignments Delete
-                type: object
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Delete pattern assignment (admin, erroneous only)
-      tags:
-      - workforce
-      x-permission: pattern_assignments.delete
     patch:
       operationId: pattern_assignments_update
       parameters:

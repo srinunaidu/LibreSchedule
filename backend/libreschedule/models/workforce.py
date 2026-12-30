@@ -112,7 +112,7 @@ class EmployeeSkill(Base):
 
     employee_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("employees.id", name="fk_employee_skills_employee_id", ondelete="CASCADE"),
+        ForeignKey("employees.id", name="fk_employee_skills_employee_id"),
         primary_key=True,
     )
     skill_id: Mapped[int] = mapped_column(
@@ -141,7 +141,7 @@ class PatternAssignment(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     employee_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("employees.id", name="fk_pattern_assignments_employee_id", ondelete="CASCADE"),
+        ForeignKey("employees.id", name="fk_pattern_assignments_employee_id"),
         nullable=False,
     )
     pattern_id: Mapped[int] = mapped_column(
