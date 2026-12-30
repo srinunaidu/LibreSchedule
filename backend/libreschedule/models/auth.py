@@ -128,7 +128,13 @@ class UserToken(Base):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     kind: Mapped[TokenKind] = mapped_column(
-        SAEnum(TokenKind, name="token_kind", create_type=False, native_enum=True),
+        SAEnum(
+            TokenKind,
+            name="token_kind",
+            create_type=False,
+            native_enum=True,
+            values_callable=lambda cls: [member.value for member in cls],
+        ),
         nullable=False,
     )
     token_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, unique=True)
