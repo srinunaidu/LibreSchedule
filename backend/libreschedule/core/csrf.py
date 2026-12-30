@@ -9,6 +9,7 @@ from libreschedule.config import get_settings
 from libreschedule.core.security import constant_time_equals, generate_token, hash_token
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+CSRF_COOKIE_NAME = "ls_csrf"
 
 
 def generate_csrf_token() -> str:

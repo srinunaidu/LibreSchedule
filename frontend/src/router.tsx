@@ -6,14 +6,18 @@ import { useAuth } from "./auth/AuthProvider";
 import { RequireAuth, RequireRole, roleHome } from "./auth/guards";
 import { AppShell } from "./components/AppShell";
 import { AcceptTokenPage } from "./pages/AcceptTokenPage";
+import { AdminSignupRequestsPage } from "./pages/AdminSignupRequestsPage";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { CreateUserPage } from "./pages/CreateUserPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EditUserPage } from "./pages/EditUserPage";
 import { ForbiddenPage, NotFoundPage, ServerErrorPage } from "./pages/ErrorPages";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { HomePage } from "./pages/HomePage";
 import { MySchedulePage } from "./pages/MySchedulePage";
 import { SignInPage } from "./pages/SignInPage";
+import { SignupPage } from "./pages/SignupPage";
+import { SignupReceivedPage } from "./pages/SignupReceivedPage";
 import { UsersListPage } from "./pages/UsersListPage";
 
 function RoleRedirect() {
@@ -22,6 +26,9 @@ function RoleRedirect() {
 }
 
 export const router = createBrowserRouter([
+  { path: "/", element: <HomePage /> },
+  { path: "/signup", element: <SignupPage /> },
+  { path: "/signup/received/:requestId", element: <SignupReceivedPage /> },
   { path: "/signin", element: <SignInPage /> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
   { path: "/accept-invite", element: <AcceptTokenPage mode="invite" /> },
@@ -44,7 +51,7 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
-      { path: "/", element: <RoleRedirect /> },
+      { path: "/home", element: <RoleRedirect /> },
       {
         path: "/dashboard",
         element: (
@@ -71,6 +78,7 @@ export const router = createBrowserRouter([
           { path: "/users", element: <UsersListPage /> },
           { path: "/users/new", element: <CreateUserPage /> },
           { path: "/users/:userId", element: <EditUserPage /> },
+          { path: "/admin/signup-requests", element: <AdminSignupRequestsPage /> },
         ],
       },
     ],

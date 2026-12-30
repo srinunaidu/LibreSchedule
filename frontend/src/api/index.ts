@@ -10,6 +10,9 @@ export type User = components["schemas"]["UserOut"];
 export type RoleCode = "admin" | "analyst" | "ess";
 export type UserPage = components["schemas"]["UserPage"];
 export type IssuedToken = components["schemas"]["IssuedTokenResponse"];
+export type SignupRequestReceived = components["schemas"]["SignupRequestReceived"];
+export type SignupRequestOut = components["schemas"]["SignupRequestOut"];
+export type SignupRequestPage = components["schemas"]["SignupRequestPage"];
 
 export type { Problem, ApiResult };
 
@@ -122,6 +125,57 @@ export const api = {
     return mutate((token) =>
       apiClient.POST("/api/v1/users/{user_id}/reset-password", {
         params: { path: { user_id: userId } },
+        headers: csrfHeader(token),
+      }),
+    );
+  },
+
+  // --- Signup (B03a) ---
+  signup(body: {
+    email: string;
+    display_name: string;
+    password: string;
+  }): Promise<ApiResult<SignupRequestReceived>> {
+    return mutate((token) =>
+      apiClient.POST("/api/v1/auth/signup", { body, headers: csrfHeader(token) }),
+    );
+  },
+  async signupStatus(requestId: number): Promise<ApiResult<components["schemas"]["SignupStatusOut"]>> {
+    return toResult(
+      await apiClient.GET("/api/v1/auth/signup/{request_id}", {
+        params: { path: { request_id: requestId } },
+      }),
+    );
+  },
+  async listSignupRequests(params: {
+    status?: string | null;
+    page?: number;
+    page_size?: number;
+  }): Promise<ApiResult<SignupRequestPage>> {
+    return toResult(
+      await apiClient.GET("/api/v1/admin/signup-requests", { params: { query: params } }),
+    );
+  },
+  approveSignupRequest(
+    requestId: number,
+    body: { role_code: string; review_reason?: string | null },
+  ): Promise<ApiResult<SignupRequestOut>> {
+    return mutate((token) =>
+      apiClient.POST("/api/v1/admin/signup-requests/{request_id}/approve", {
+        params: { path: { request_id: requestId } },
+        body,
+        headers: csrfHeader(token),
+      }),
+    );
+  },
+  rejectSignupRequest(
+    requestId: number,
+    body: { review_reason: string },
+  ): Promise<ApiResult<SignupRequestOut>> {
+    return mutate((token) =>
+      apiClient.POST("/api/v1/admin/signup-requests/{request_id}/reject", {
+        params: { path: { request_id: requestId } },
+        body,
         headers: csrfHeader(token),
       }),
     );

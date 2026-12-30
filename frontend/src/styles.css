@@ -772,3 +772,98 @@ body {
   margin: 0 0 var(--ls-space-2);
   font-size: var(--ls-text-lg);
 }
+
+/* B03a public home / signup */
+.ls-public-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 20px;
+  background: var(--ls-color-bg);
+}
+.ls-public-card {
+  width: min(960px, 100%);
+  background: var(--ls-color-surface);
+  border: 1px solid var(--ls-color-border);
+  border-radius: var(--ls-radius-lg);
+  padding: 40px;
+  box-shadow: var(--ls-shadow-sm);
+}
+.ls-public-card--narrow { width: min(560px, 100%); }
+.ls-eyebrow {
+  margin: 0 0 8px;
+  color: var(--ls-color-primary);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.ls-public-title {
+  margin: 0 0 12px;
+  font-size: 2rem;
+  line-height: 1.2;
+  color: var(--ls-color-text);
+}
+.ls-public-lead {
+  margin: 0 0 24px;
+  color: var(--ls-color-muted);
+  max-width: 720px;
+  font-size: 1.05rem;
+}
+.ls-public-cta-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+.ls-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+.ls-feature-card {
+  border: 1px solid var(--ls-color-border);
+  border-radius: var(--ls-radius-md);
+  padding: 16px;
+  background: var(--ls-color-bg);
+}
+.ls-feature-card__title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  color: var(--ls-color-text);
+}
+.ls-feature-card__body {
+  margin: 0;
+  color: var(--ls-color-muted);
+  font-size: 0.95rem;
+}
+.ls-trust-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0;
+  margin: 20px 0 0;
+  list-style: none;
+  color: var(--ls-color-muted);
+  font-size: 0.9rem;
+}
+.ls-trust-list li::before { content: "• "; color: var(--ls-color-primary); }
+.ls-form-stack { display: grid; gap: 16px; }
+.ls-field { display: grid; gap: 6px; }
+.ls-field label { font-weight: 500; color: var(--ls-color-text); }
+.ls-field input, .ls-field select, .ls-field textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--ls-color-border);
+  border-radius: var(--ls-radius-sm);
+  font: inherit;
+  background: #fff;
+  color: var(--ls-color-text);
+}
+.ls-field input:focus, .ls-field select:focus, .ls-field textarea:focus {
+  outline: 2px solid var(--ls-color-primary);
+  outline-offset: 1px;
+  border-color: var(--ls-color-primary);
+}
+.ls-field-hint { margin: 0; color: var(--ls-color-muted); font-size: 0.875rem; }
+.ls-inline-link { color: var(--ls-color-primary); }
+.ls-muted { color: var(--ls-color-muted); }

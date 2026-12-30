@@ -32,6 +32,12 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     # audit (Admin full + export; Analyst scoped read)
     "audit.read": frozenset({ADMIN, ANALYST}),
     "audit.export": frozenset({ADMIN}),
+    # signup requests (B03a)
+    "signup_requests.read": frozenset({ADMIN, ANALYST}),
+    "signup_requests.approve": frozenset({ADMIN}),
+    "signup_requests.reject": frozenset({ADMIN}),
+    # SMTP admin test (B03a)
+    "smtp.test": frozenset({ADMIN}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

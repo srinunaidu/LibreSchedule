@@ -51,6 +51,22 @@ class Settings(BaseSettings):
     login_rate_limit_per_account: int = 5
     rate_limit_window_seconds: int = 60
 
+    # --- Signup (B03a) ---
+    signup_rate_limit_per_ip_per_minute: int = 5
+    signup_rate_limit_per_ip_per_hour: int = 3
+    signup_rate_limit_window_minute_seconds: int = 60
+    signup_rate_limit_window_hour_seconds: int = 3600
+
+    # --- SMTP (optional, off by default; B03a) ---
+    smtp_enabled: bool = False
+    smtp_host: str = "localhost"
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str = "noreply@example.invalid"
+    smtp_tls: bool = True
+    smtp_timeout_seconds: int = 10
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:

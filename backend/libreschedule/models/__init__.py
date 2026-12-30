@@ -8,11 +8,14 @@ schema guard test. B02 adds the identity & audit tables.
 from __future__ import annotations
 
 from libreschedule.models.auth import AuditLog, Role, Session, TokenKind, User, UserToken
+from libreschedule.models.signup import SignupRequest, SignupStatus
 
 __all__ = [
     "AuditLog",
     "Role",
     "Session",
+    "SignupRequest",
+    "SignupStatus",
     "TokenKind",
     "User",
     "UserToken",

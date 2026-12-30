@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select, update
@@ -14,7 +15,6 @@ from libreschedule.api.v1.deps_auth import (
     clear_session_cookie,
     client_ip,
     client_user_agent,
-    get_auth_context,
     get_db,
     request_id,
     set_session_cookie,
@@ -40,8 +40,11 @@ from libreschedule.core.rate_limit import (
 from libreschedule.core.security import hash_token, verify_password, verify_password_or_dummy
 from libreschedule.core.sessions import (
     create_session,
+    is_session_expired,
+    load_session_by_token,
     revoke_session,
     revoke_user_sessions,
+    touch_session,
 )
 from libreschedule.errors import (
     CODE_ACCOUNT_LOCKED,
@@ -270,15 +273,36 @@ def me(ctx: AuthContext = Depends(require_permission("auth.me"))) -> UserOut:
     "/csrf",
     operation_id="auth_csrf",
     response_model=CsrfResponse,
-    summary="Issue a CSRF token bound to the current session",
+    summary="Issue a CSRF token (session-bound when authenticated, double-submit cookie when not)",
 )
 def csrf(
-    ctx: AuthContext = Depends(get_auth_context),
+    request: Request,
+    response: Response,
     db: OrmSession = Depends(get_db),
 ) -> CsrfResponse:
+    # Authenticated path: bind token to the session (existing B02 behavior).
+    raw_session = request.cookies.get(get_settings().session_cookie_name)
+    if raw_session:
+        session = load_session_by_token(db, raw_session)
+        if session is not None and not is_session_expired(session) and session.user.active:
+            token = generate_csrf_token()
+            session.csrf_token_hash = csrf_token_hash(token)
+            touch_session(session)
+            db.flush()
+            return CsrfResponse(csrf_token=token)
+
+    # Unauthenticated path: double-submit cookie for public forms (B03a signup).
     token = generate_csrf_token()
-    ctx.session.csrf_token_hash = csrf_token_hash(token)
-    db.flush()
+    settings = get_settings()
+    secure = urlsplit(settings.base_url).scheme == "https"
+    response.set_cookie(
+        key="ls_csrf",
+        value=token,
+        httponly=False,
+        samesite="lax",
+        secure=secure,
+        path="/",
+    )
     return CsrfResponse(csrf_token=token)
 
 

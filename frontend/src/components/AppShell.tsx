@@ -15,6 +15,7 @@ const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
   admin: [
     { to: "/dashboard", label: strings.nav.dashboard },
     { to: "/users", label: strings.nav.users },
+    { to: "/admin/signup-requests", label: strings.nav.signupRequests },
   ],
   analyst: [{ to: "/dashboard", label: strings.nav.dashboard }],
   ess: [{ to: "/my-schedule", label: strings.nav.mySchedule }],
@@ -22,6 +23,7 @@ const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
 
 const TITLES: Array<[string, string]> = [
   ["/users", strings.nav.users],
+  ["/admin/signup-requests", strings.nav.signupRequests],
   ["/dashboard", strings.nav.dashboard],
   ["/my-schedule", strings.nav.mySchedule],
   ["/change-password", strings.topbar.changePassword],

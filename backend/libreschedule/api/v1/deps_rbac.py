@@ -8,8 +8,14 @@ from collections.abc import Callable
 from fastapi import Depends, Request
 
 from libreschedule.api.v1.deps_auth import AuthContext, get_auth_context
-from libreschedule.core.csrf import configured_origin, same_origin, validate_csrf_token
+from libreschedule.core.csrf import (
+    CSRF_COOKIE_NAME,
+    configured_origin,
+    same_origin,
+    validate_csrf_token,
+)
 from libreschedule.core.permissions import permission_allowed
+from libreschedule.core.security import constant_time_equals
 from libreschedule.errors import (
     CODE_CSRF_FAILURE,
     CODE_PASSWORD_CHANGE_REQUIRED,
@@ -58,6 +64,31 @@ def require_csrf(
         return
     supplied = request.headers.get("x-csrf-token")
     if not validate_csrf_token(supplied, ctx.session.csrf_token_hash):
+        raise ProblemError(
+            status=403, code=CODE_CSRF_FAILURE, detail="Invalid or missing CSRF token."
+        )
+    origin = request.headers.get("origin") or request.headers.get("referer")
+    if not same_origin(origin, configured_origin()):
+        raise ProblemError(
+            status=403, code=CODE_CSRF_FAILURE, detail="Cross-origin request rejected."
+        )
+
+
+def require_public_csrf(request: Request) -> None:
+    """CSRF double-submit for unauthenticated public POSTs (B03a signup).
+
+    Validates ``X-CSRF-Token`` header against the ``ls_csrf`` cookie (not
+    HttpOnly) plus Origin/Referer same-origin check. No session required.
+    """
+    if request.method not in MUTATING_METHODS:
+        return
+    supplied = request.headers.get("x-csrf-token")
+    cookie = request.cookies.get(CSRF_COOKIE_NAME)
+    if not supplied or not cookie:
+        raise ProblemError(
+            status=403, code=CODE_CSRF_FAILURE, detail="Invalid or missing CSRF token."
+        )
+    if not constant_time_equals(supplied.encode("utf-8"), cookie.encode("utf-8")):
         raise ProblemError(
             status=403, code=CODE_CSRF_FAILURE, detail="Invalid or missing CSRF token."
         )

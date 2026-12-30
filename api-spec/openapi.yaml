@@ -263,6 +263,171 @@ components:
           type: string
       title: ReadinessResponse
       type: object
+    SignupApproveRequest:
+      properties:
+        review_reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Review Reason
+        role_code:
+          default: ess
+          title: Role Code
+          type: string
+      title: SignupApproveRequest
+      type: object
+    SignupRejectRequest:
+      properties:
+        review_reason:
+          maxLength: 500
+          minLength: 1
+          title: Review Reason
+          type: string
+      required:
+      - review_reason
+      title: SignupRejectRequest
+      type: object
+    SignupRequestIn:
+      properties:
+        display_name:
+          maxLength: 120
+          minLength: 1
+          title: Display Name
+          type: string
+        email:
+          format: email
+          title: Email
+          type: string
+        password:
+          minLength: 1
+          title: Password
+          type: string
+      required:
+      - email
+      - display_name
+      - password
+      title: SignupRequestIn
+      type: object
+    SignupRequestOut:
+      properties:
+        display_name:
+          title: Display Name
+          type: string
+        email:
+          title: Email
+          type: string
+        id:
+          title: Id
+          type: integer
+        requested_at:
+          format: date-time
+          title: Requested At
+          type: string
+        resolved_user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Resolved User Id
+        review_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Review Reason
+        reviewed_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Reviewed At
+        reviewed_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Reviewed By
+        status:
+          title: Status
+          type: string
+      required:
+      - id
+      - email
+      - display_name
+      - status
+      - requested_at
+      - reviewed_at
+      - reviewed_by
+      - review_reason
+      - resolved_user_id
+      title: SignupRequestOut
+      type: object
+    SignupRequestPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SignupRequestOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: SignupRequestPage
+      type: object
+    SignupRequestReceived:
+      properties:
+        request_id:
+          title: Request Id
+          type: integer
+        status:
+          default: received
+          title: Status
+          type: string
+      required:
+      - request_id
+      title: SignupRequestReceived
+      type: object
+    SignupStatusOut:
+      properties:
+        status:
+          title: Status
+          type: string
+      required:
+      - status
+      title: SignupStatusOut
+      type: object
+    SmtpTestRequest:
+      properties:
+        to_email:
+          format: email
+          title: To Email
+          type: string
+      required:
+      - to_email
+      title: SmtpTestRequest
+      type: object
+    SmtpTestResponse:
+      properties:
+        detail:
+          default: ''
+          title: Detail
+          type: string
+        status:
+          title: Status
+          type: string
+      required:
+      - status
+      title: SmtpTestResponse
+      type: object
     UpdateUserRequest:
       description: 'PATCH body: all fields optional; role/active changes are Admin-only.'
       properties:
@@ -393,6 +558,172 @@ info:
   version: 0.1.0.dev0
 openapi: 3.1.0
 paths:
+  /api/v1/admin/signup-requests:
+    get:
+      operationId: admin_signup_requests_list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: pending
+          title: Status
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupRequestPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List signup requests (Admin/Analyst)
+      tags:
+      - signup
+      x-permission: signup_requests.read
+  /api/v1/admin/signup-requests/{request_id}:
+    get:
+      operationId: admin_signup_requests_get
+      parameters:
+      - in: path
+        name: request_id
+        required: true
+        schema:
+          title: Request Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a signup request (Admin/Analyst)
+      tags:
+      - signup
+      x-permission: signup_requests.read
+  /api/v1/admin/signup-requests/{request_id}/approve:
+    post:
+      operationId: admin_signup_requests_approve
+      parameters:
+      - in: path
+        name: request_id
+        required: true
+        schema:
+          title: Request Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupApproveRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Approve a signup request (creates user)
+      tags:
+      - signup
+      x-permission: signup_requests.approve
+  /api/v1/admin/signup-requests/{request_id}/reject:
+    post:
+      operationId: admin_signup_requests_reject
+      parameters:
+      - in: path
+        name: request_id
+        required: true
+        schema:
+          title: Request Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRejectRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Reject a signup request
+      tags:
+      - signup
+      x-permission: signup_requests.reject
+  /api/v1/admin/smtp/test:
+    post:
+      operationId: admin_smtp_test
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SmtpTestRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmtpTestResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Send a test email (Admin, SMTP must be enabled)
+      tags:
+      - signup
+      x-permission: smtp.test
   /api/v1/audit:
     get:
       operationId: audit_list
@@ -637,7 +968,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CsrfResponse'
           description: Successful Response
-      summary: Issue a CSRF token bound to the current session
+      summary: Issue a CSRF token (session-bound when authenticated, double-submit cookie when not)
       tags:
       - auth
   /api/v1/auth/login:
@@ -693,6 +1024,57 @@ paths:
       tags:
       - auth
       x-permission: auth.me
+  /api/v1/auth/signup:
+    post:
+      operationId: auth_signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequestIn'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupRequestReceived'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Request access (public self-signup, admin approval required)
+      tags:
+      - signup
+  /api/v1/auth/signup/{request_id}:
+    get:
+      operationId: auth_signup_status
+      parameters:
+      - in: path
+        name: request_id
+        required: true
+        schema:
+          title: Request Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupStatusOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Check signup request status by opaque id (public)
+      tags:
+      - signup
   /api/v1/users:
     get:
       operationId: users_list

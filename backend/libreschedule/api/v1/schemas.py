@@ -110,3 +110,56 @@ class AuditPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+class SignupRequestIn(BaseModel):
+    email: EmailStr
+    display_name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1)
+
+
+class SignupRequestReceived(BaseModel):
+    status: str = "received"
+    request_id: int
+
+
+class SignupStatusOut(BaseModel):
+    status: str
+
+
+class SignupRequestOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    display_name: str
+    status: str
+    requested_at: datetime
+    reviewed_at: datetime | None
+    reviewed_by: int | None
+    review_reason: str | None
+    resolved_user_id: int | None
+
+
+class SignupRequestPage(BaseModel):
+    items: list[SignupRequestOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class SignupApproveRequest(BaseModel):
+    role_code: str = "ess"
+    review_reason: str | None = Field(default=None, max_length=500)
+
+
+class SignupRejectRequest(BaseModel):
+    review_reason: str = Field(min_length=1, max_length=500)
+
+
+class SmtpTestRequest(BaseModel):
+    to_email: EmailStr
+
+
+class SmtpTestResponse(BaseModel):
+    status: str
+    detail: str = ""
