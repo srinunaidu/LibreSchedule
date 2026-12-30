@@ -1,7 +1,16 @@
 # Feature: foundation
 
-Status: DRAFT contract for review. Nothing here is validated or approved except items marked LOCKED.
+**Status: APPROVED FOR BUILD — Product Owner sign-off 2026-12-30.** Designer draft provenance: the body of this contract was written by the designer for review and is retained as drafted, except where the sign-off amendments or owner decisions state otherwise.
 Legend: **[L]** = locked by human decision; **[P]** = proposed, needs approval; **[A]** = assumption made by designer (not a locked decision, confirm or override).
+
+## Owner sign-off amendments (2026-12-30)
+
+- Repository is `https://github.com/srinunaidu/LibreSchedule` (owner `srinunaidu`, default branch `main`).
+- `holidays` entity + holiday import type added to the model (per-site holidays; slice B07).
+- Attendance import is post-MVP; MVP `scheduled vs actual` uses approved time-off only (`attendance_records` retained in schema for later, importer deferred).
+- Schedule change requests (ESS edits touching published shifts → Analyst review) to be contracted in B16/B23.
+- The 28-slice build plan in `docs/plan/03-build-plan.md` supersedes the slice list in section 11 as the build record.
+- Setup wizard + declarative config + presets (B10), approvals inbox (B23), dashboards (B25) added.
 
 ## 1. Scope summary, assumptions, open decisions
 
@@ -10,7 +19,7 @@ Legend: **[L]** = locked by human decision; **[P]** = proposed, needs approval; 
 **Locked constraints honored:** Apache-2.0; single-VM Docker Compose under 1 hour; one install = one company; FastAPI + React/TS + PostgreSQL + OR-Tools CP-SAT + Python stats libs; no Redis; 1,000–10,000 associates, multi-site, every associate has an ESS account; roles Admin/Analyst/ESS only, permission model extensible; no payroll/rates/tax; no hourly flexible-shift optimization; no HRIS connectors beyond files; no mobile app; no custom report builder; no Manager role.
 
 **Assumptions [A] (not locked; challenge any):**
-- A1. Images are published as public prebuilt OCI images on GHCR for a repo assumed to be `libreschedule/libreschedule`; release tags drive update-check.
+- A1. Images are published as public prebuilt OCI images on GHCR for the repo `srinunaidu/LibreSchedule`; release tags drive update-check.
 - A2. Every associate has a unique work email or login identifier; login is email + password. (See Q2.)
 - A3. Every associate belongs to exactly one team at a time and one site via the team; site has one IANA timezone.
 - A4. Standard Python tooling (uv/pip), Node 20 for build only, no Node at runtime (web is static files behind Caddy).
