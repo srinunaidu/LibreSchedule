@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import Engine, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
@@ -56,7 +56,8 @@ class JobContext:
         pct = max(0, min(100, int(pct)))
         msg = message[:500] if message is not None else None
         bind = self.db.get_bind()
-        if bind is None:
+        engine = bind if isinstance(bind, Engine) else (bind.engine if bind is not None else None)
+        if engine is None:
             self.job.progress_pct = pct
             if msg is not None:
                 self.job.progress_message = msg
@@ -64,7 +65,7 @@ class JobContext:
             self.job.updated_at = utcnow()
             self.db.flush()
             return
-        with bind.begin() as conn:
+        with engine.begin() as conn:
             conn.execute(
                 text(
                     """
