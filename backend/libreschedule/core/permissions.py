@@ -70,6 +70,22 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "shift_patterns.create": frozenset({ADMIN, ANALYST}),
     "shift_patterns.update": frozenset({ADMIN, ANALYST}),
     "shift_patterns.archive": frozenset({ADMIN}),
+    # workforce (B06)
+    "employees.read": frozenset({ADMIN, ANALYST}),
+    "employees.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "employees.create": frozenset({ADMIN, ANALYST}),
+    "employees.update": frozenset({ADMIN, ANALYST}),
+    "employees.archive": frozenset({ADMIN}),
+    "employees.delete": frozenset({ADMIN}),
+    "employee_skills.read": frozenset({ADMIN, ANALYST}),
+    "employee_skills.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "employee_skills.create": frozenset({ADMIN, ANALYST}),
+    "employee_skills.update": frozenset({ADMIN, ANALYST}),
+    "employee_skills.delete": frozenset({ADMIN, ANALYST}),
+    "pattern_assignments.read": frozenset({ADMIN, ANALYST}),
+    "pattern_assignments.create": frozenset({ADMIN, ANALYST}),
+    "pattern_assignments.update": frozenset({ADMIN, ANALYST}),
+    "pattern_assignments.delete": frozenset({ADMIN}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

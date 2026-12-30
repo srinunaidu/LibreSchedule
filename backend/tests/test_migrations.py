@@ -41,11 +41,12 @@ def test_ac_b02_1_audit_log_is_append_only_via_trigger() -> None:
     assert "BEFORE UPDATE OR DELETE ON audit_log" in sql
 
 
-def test_ac_b02_1_employee_id_has_no_fk_yet() -> None:
-    # The FK to employees lands in B06; only the reserved nullable column exists.
+def test_b06_employee_id_fk_lands_in_workforce_migration() -> None:
+    # B06 adds the FK from users.employee_id to employees (reserved in B02).
     sql = _generate_upgrade_sql()
     assert "employee_id BIGINT" in sql
-    assert "REFERENCES employees" not in sql
+    assert "REFERENCES employees" in sql
+    assert "fk_users_employee_id" in sql
 
 def test_ac_b04_1_jobs_migration_has_constraints_and_indexes() -> None:
     sql = _generate_upgrade_sql()

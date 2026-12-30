@@ -26,6 +26,8 @@ import { ShiftPatternsPage } from "./pages/org/ShiftPatternsPage";
 import { ShiftTemplatesPage } from "./pages/org/ShiftTemplatesPage";
 import { SitesPage } from "./pages/org/SitesPage";
 import { TeamsPage } from "./pages/org/TeamsPage";
+import { AssociatesPage } from "./pages/workforce/AssociatesPage";
+import { AssociateDetailPage } from "./pages/workforce/AssociateDetailPage";
 
 function RoleRedirect() {
   const { user } = useAuth();
@@ -82,6 +84,8 @@ export const router = createBrowserRouter([
           </RequireRole>
         ),
         children: [
+          { path: "/associates", element: <AssociatesPage /> },
+          { path: "/associates/:employeeId", element: <AssociateDetailPage /> },
           { path: "/org/sites", element: <SitesPage /> },
           { path: "/org/teams", element: <TeamsPage /> },
           { path: "/org/job-roles-skills", element: <JobRolesSkillsPage /> },

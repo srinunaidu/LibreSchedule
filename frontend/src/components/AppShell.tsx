@@ -16,6 +16,7 @@ const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
     { to: "/dashboard", label: strings.nav.dashboard },
     { to: "/users", label: strings.nav.users },
     { to: "/admin/signup-requests", label: strings.nav.signupRequests },
+    { to: "/associates", label: strings.nav.associates },
     { to: "/org/sites", label: strings.nav.sites },
     { to: "/org/teams", label: strings.nav.teams },
     { to: "/org/job-roles-skills", label: strings.nav.jobRolesSkills },
@@ -25,6 +26,7 @@ const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
   ],
   analyst: [
     { to: "/dashboard", label: strings.nav.dashboard },
+    { to: "/associates", label: strings.nav.associates },
     { to: "/org/sites", label: strings.nav.sites },
     { to: "/org/teams", label: strings.nav.teams },
     { to: "/org/job-roles-skills", label: strings.nav.jobRolesSkills },
@@ -38,6 +40,7 @@ const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
 const TITLES: Array<[string, string]> = [
   ["/users", strings.nav.users],
   ["/admin/signup-requests", strings.nav.signupRequests],
+  ["/associates", strings.nav.associates],
   ["/org/sites", strings.nav.sites],
   ["/org/teams", strings.nav.teams],
   ["/org/job-roles-skills", strings.nav.jobRolesSkills],

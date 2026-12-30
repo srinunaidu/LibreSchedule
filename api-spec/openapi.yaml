@@ -113,6 +113,49 @@ components:
       - page_size
       title: AuditPage
       type: object
+    BulkAssignIn:
+      properties:
+        effective_from:
+          format: date
+          title: Effective From
+          type: string
+        effective_to:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Effective To
+        employee_ids:
+          items:
+            type: integer
+          maxItems: 1000
+          minItems: 1
+          title: Employee Ids
+          type: array
+        pattern_id:
+          title: Pattern Id
+          type: integer
+      required:
+      - pattern_id
+      - effective_from
+      - employee_ids
+      title: BulkAssignIn
+      type: object
+    BulkAssignOut:
+      properties:
+        assignment_ids:
+          items:
+            type: integer
+          title: Assignment Ids
+          type: array
+        count:
+          title: Count
+          type: integer
+      required:
+      - count
+      - assignment_ids
+      title: BulkAssignOut
+      type: object
     ChangePasswordRequest:
       properties:
         current_password:
@@ -160,6 +203,337 @@ components:
       required:
       - csrf_token
       title: CsrfResponse
+      type: object
+    EmployeeDetailOut:
+      properties:
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        contracted_hours_per_week:
+          title: Contracted Hours Per Week
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        employee_number:
+          title: Employee Number
+          type: string
+        employment_status:
+          title: Employment Status
+          type: string
+        first_name:
+          title: First Name
+          type: string
+        id:
+          title: Id
+          type: integer
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        last_name:
+          title: Last Name
+          type: string
+        max_hours_per_week:
+          title: Max Hours Per Week
+          type: string
+        seniority_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Seniority Date
+        site_id:
+          title: Site Id
+          type: integer
+        skills:
+          default: []
+          items:
+            $ref: '#/components/schemas/EmployeeSkillOut'
+          title: Skills
+          type: array
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - employee_number
+      - first_name
+      - last_name
+      - email
+      - site_id
+      - team_id
+      - job_role_id
+      - employment_status
+      - contracted_hours_per_week
+      - max_hours_per_week
+      - seniority_date
+      - archived_at
+      - created_at
+      - updated_at
+      title: EmployeeDetailOut
+      type: object
+    EmployeeIn:
+      properties:
+        contracted_hours_per_week:
+          anyOf:
+          - exclusiveMinimum: 0.0
+            maximum: 168.0
+            type: number
+          - type: string
+          title: Contracted Hours Per Week
+        email:
+          anyOf:
+          - maxLength: 320
+            type: string
+          - type: 'null'
+          title: Email
+        employee_number:
+          maxLength: 64
+          minLength: 1
+          title: Employee Number
+          type: string
+        employment_status:
+          title: Employment Status
+          type: string
+        first_name:
+          maxLength: 255
+          minLength: 1
+          title: First Name
+          type: string
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        last_name:
+          maxLength: 255
+          minLength: 1
+          title: Last Name
+          type: string
+        max_hours_per_week:
+          anyOf:
+          - exclusiveMinimum: 0.0
+            maximum: 168.0
+            type: number
+          - type: string
+          title: Max Hours Per Week
+        seniority_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Seniority Date
+        site_id:
+          title: Site Id
+          type: integer
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      required:
+      - employee_number
+      - first_name
+      - last_name
+      - site_id
+      - job_role_id
+      - employment_status
+      - contracted_hours_per_week
+      - max_hours_per_week
+      title: EmployeeIn
+      type: object
+    EmployeeOut:
+      properties:
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        contracted_hours_per_week:
+          title: Contracted Hours Per Week
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        employee_number:
+          title: Employee Number
+          type: string
+        employment_status:
+          title: Employment Status
+          type: string
+        first_name:
+          title: First Name
+          type: string
+        id:
+          title: Id
+          type: integer
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        last_name:
+          title: Last Name
+          type: string
+        max_hours_per_week:
+          title: Max Hours Per Week
+          type: string
+        seniority_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Seniority Date
+        site_id:
+          title: Site Id
+          type: integer
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - employee_number
+      - first_name
+      - last_name
+      - email
+      - site_id
+      - team_id
+      - job_role_id
+      - employment_status
+      - contracted_hours_per_week
+      - max_hours_per_week
+      - seniority_date
+      - archived_at
+      - created_at
+      - updated_at
+      title: EmployeeOut
+      type: object
+    EmployeePatch:
+      properties:
+        contracted_hours_per_week:
+          anyOf:
+          - exclusiveMinimum: 0.0
+            maximum: 168.0
+            type: number
+          - type: string
+          - type: 'null'
+          title: Contracted Hours Per Week
+        email:
+          anyOf:
+          - maxLength: 320
+            type: string
+          - type: 'null'
+          title: Email
+        employee_number:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Employee Number
+        employment_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Employment Status
+        first_name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: First Name
+        job_role_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Role Id
+        last_name:
+          anyOf:
+          - maxLength: 255
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Last Name
+        max_hours_per_week:
+          anyOf:
+          - exclusiveMinimum: 0.0
+            maximum: 168.0
+            type: number
+          - type: string
+          - type: 'null'
+          title: Max Hours Per Week
+        seniority_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Seniority Date
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      title: EmployeePatch
+      type: object
+    EmployeeSkillIn:
+      properties:
+        level:
+          anyOf:
+          - maximum: 32767.0
+            minimum: 0.0
+            type: integer
+          - type: 'null'
+          title: Level
+      title: EmployeeSkillIn
+      type: object
+    EmployeeSkillOut:
+      properties:
+        employee_id:
+          title: Employee Id
+          type: integer
+        level:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Level
+        skill_id:
+          title: Skill Id
+          type: integer
+      required:
+      - employee_id
+      - skill_id
+      - level
+      title: EmployeeSkillOut
       type: object
     HTTPValidationError:
       properties:
@@ -378,6 +752,91 @@ components:
           - type: 'null'
           title: Name
       title: NamedPatch
+      type: object
+    PatternAssignmentIn:
+      properties:
+        effective_from:
+          format: date
+          title: Effective From
+          type: string
+        effective_to:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Effective To
+        employee_id:
+          title: Employee Id
+          type: integer
+        pattern_id:
+          title: Pattern Id
+          type: integer
+      required:
+      - employee_id
+      - pattern_id
+      - effective_from
+      title: PatternAssignmentIn
+      type: object
+    PatternAssignmentOut:
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        effective_from:
+          format: date
+          title: Effective From
+          type: string
+        effective_to:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Effective To
+        employee_id:
+          title: Employee Id
+          type: integer
+        id:
+          title: Id
+          type: integer
+        pattern_id:
+          title: Pattern Id
+          type: integer
+      required:
+      - id
+      - employee_id
+      - pattern_id
+      - effective_from
+      - effective_to
+      - created_by
+      - created_at
+      title: PatternAssignmentOut
+      type: object
+    PatternAssignmentPatch:
+      properties:
+        effective_from:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Effective From
+        effective_to:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Effective To
+        pattern_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Pattern Id
+      title: PatternAssignmentPatch
       type: object
     PatternSlotIn:
       properties:
@@ -1946,6 +2405,430 @@ paths:
       summary: Check signup request status by opaque id (public)
       tags:
       - signup
+  /api/v1/employees:
+    get:
+      operationId: employees_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: job_role_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Role Id
+      - in: query
+        name: employment_status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Employment Status
+      - in: query
+        name: archived
+        required: false
+        schema:
+          default: false
+          title: Archived
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Employees List
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List employees
+      tags:
+      - workforce
+      x-permission: employees.read
+    post:
+      operationId: employees_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create employee
+      tags:
+      - workforce
+      x-permission: employees.create
+  /api/v1/employees/{employee_id}:
+    delete:
+      operationId: employees_delete
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Employees Delete
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete employee (unreferenced only)
+      tags:
+      - workforce
+      x-permission: employees.delete
+    get:
+      operationId: employees_get
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeDetailOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get employee
+      tags:
+      - workforce
+      x-permission: employees.read
+    patch:
+      operationId: employees_update
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update employee
+      tags:
+      - workforce
+      x-permission: employees.update
+  /api/v1/employees/{employee_id}/archive:
+    post:
+      operationId: employees_archive
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive employee
+      tags:
+      - workforce
+      x-permission: employees.archive
+  /api/v1/employees/{employee_id}/pattern-assignments:
+    get:
+      operationId: pattern_assignments_list
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PatternAssignmentOut'
+                title: Response Pattern Assignments List
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List employee pattern assignments
+      tags:
+      - workforce
+      x-permission: pattern_assignments.read
+  /api/v1/employees/{employee_id}/restore:
+    post:
+      operationId: employees_restore
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore employee
+      tags:
+      - workforce
+      x-permission: employees.archive
+  /api/v1/employees/{employee_id}/skills:
+    get:
+      operationId: employee_skills_list
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/EmployeeSkillOut'
+                title: Response Employee Skills List
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List employee skills
+      tags:
+      - workforce
+      x-permission: employee_skills.read
+  /api/v1/employees/{employee_id}/skills/{skill_id}:
+    delete:
+      operationId: employee_skills_delete
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      - in: path
+        name: skill_id
+        required: true
+        schema:
+          title: Skill Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Employee Skills Delete
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Remove employee skill
+      tags:
+      - workforce
+      x-permission: employee_skills.delete
+    post:
+      operationId: employee_skills_create
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      - in: path
+        name: skill_id
+        required: true
+        schema:
+          title: Skill Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeSkillIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeSkillOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Add employee skill
+      tags:
+      - workforce
+      x-permission: employee_skills.create
+    put:
+      operationId: employee_skills_upsert
+      parameters:
+      - in: path
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      - in: path
+        name: skill_id
+        required: true
+        schema:
+          title: Skill Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeSkillIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeSkillOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Add or update employee skill
+      tags:
+      - workforce
+      x-permission: employee_skills.create
   /api/v1/jobs/{job_id}:
     get:
       operationId: jobs_get
@@ -2000,6 +2883,37 @@ paths:
       tags:
       - jobs
       x-permission: jobs.cancel
+  /api/v1/me/employee:
+    get:
+      operationId: me_employee_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeDetailOut'
+          description: Successful Response
+      summary: Get my employee record (self-scoped)
+      tags:
+      - workforce
+      x-permission: employees.read_self
+  /api/v1/me/employee/skills:
+    get:
+      operationId: me_employee_skills_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/EmployeeSkillOut'
+                title: Response Me Employee Skills List
+                type: array
+          description: Successful Response
+      summary: List my employee skills (self-scoped)
+      tags:
+      - workforce
+      x-permission: employee_skills.read_self
   /api/v1/org/job-roles:
     get:
       operationId: job_roles_list
@@ -3448,6 +4362,119 @@ paths:
       tags:
       - org
       x-permission: teams.archive
+  /api/v1/pattern-assignments:
+    post:
+      operationId: pattern_assignments_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatternAssignmentIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatternAssignmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create pattern assignment
+      tags:
+      - workforce
+      x-permission: pattern_assignments.create
+  /api/v1/pattern-assignments/bulk:
+    post:
+      operationId: pattern_assignments_bulk_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkAssignIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkAssignOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Bulk assign pattern to employees (atomic)
+      tags:
+      - workforce
+      x-permission: pattern_assignments.create
+  /api/v1/pattern-assignments/{assignment_id}:
+    delete:
+      operationId: pattern_assignments_delete
+      parameters:
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Pattern Assignments Delete
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete pattern assignment (admin, erroneous only)
+      tags:
+      - workforce
+      x-permission: pattern_assignments.delete
+    patch:
+      operationId: pattern_assignments_update
+      parameters:
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatternAssignmentPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatternAssignmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update pattern assignment (end-date / replace)
+      tags:
+      - workforce
+      x-permission: pattern_assignments.update
   /api/v1/users:
     get:
       operationId: users_list
