@@ -12,6 +12,7 @@
 - Separate `signup_requests` table. Sign in with the password they set (after approval). Default approved role **ESS**; Admin may choose role at approval.
 - Re-request after rejection: YES (new pending request allowed). Unauthenticated CSRF token available for home/signup POST: YES.
 - SMTP is **optional, off by default**. Config via env/settings (`SMTP_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS`). When enabled, on approval send a confirmation email ("your access is approved, sign in at …") and support "Send test email" (Admin). When disabled or send fails: NEVER block the action; fall back to on-screen/copy-link flow, log/audit the failure. No email verification at signup.
+- Rate limit default: 5/minute and 20/hour per IP (hour bound raised from draft 3/hr because 3/hr conflicted with the 5/min limit); values remain env-configurable.
 
 ## 1. Purpose & scope
 
@@ -41,7 +42,7 @@ No changes to `users`/`sessions`/`user_tokens` schema.
 ## 3. Endpoints (all `/api/v1`, RFC 7807 errors, `x-permission` declared except public/auth-exempt)
 
 Public (no session; CSRF required on POST; rate-limited):
-- `POST /auth/signup` — body `{email, display_name, password}`. Validates email format, display_name length, password policy (B02). Creates `pending` `signup_requests` row with Argon2id hash. Returns `202 {status:"received", request_id}` always for validly-formed submissions that pass validation/rate limit, including the case where the email is already a user or already has a pending request (no account enumeration). Distinct validation errors (weak password, bad email) return 422 with field errors (no existence signal). `x-permission`: none (public). Rate limit: 5/min/IP and 3/hour/IP (in-process bucket, same mechanism as B02) + 429 `Retry-After`.
+- `POST /auth/signup` — body `{email, display_name, password}`. Validates email format, display_name length, password policy (B02). Creates `pending` `signup_requests` row with Argon2id hash. Returns `202 {status:"received", request_id}` always for validly-formed submissions that pass validation/rate limit, including the case where the email is already a user or already has a pending request (no account enumeration). Distinct validation errors (weak password, bad email) return 422 with field errors (no existence signal). `x-permission`: none (public). Rate limit: 5/min/IP and 20/hour/IP (in-process bucket, same mechanism as B02) + 429 `Retry-After`.
 - `GET /auth/signup/{request_id}` — public status check by opaque request id only: returns `{status:"pending"|"approved"|"rejected"}` for a known id, 404 for unknown. No email echoed. Rate-limited.
 
 Admin (authenticated; CSRF on mutations):
@@ -83,7 +84,7 @@ All user-visible strings in `src/i18n/strings.ts`. A11y: labelled controls, focu
 | AC-B03A-1 | Migration `0003_signup_requests` applies on empty/B02 DB; creates `signup_requests` with columns/constraints/indexes per §2; forward-only. |
 | AC-B03A-2 | `POST /api/v1/auth/signup` with valid data creates a `pending` row storing Argon2id hash (B02 params); returns 202 `{status:"received",request_id}`; response/logs never contain `password_hash`. |
 | AC-B03A-3 | Signup is enumeration-resistant: same 202 shape for a new email, an existing-user email, and an already-pending email; weak/invalid field yields 422 (no existence leak). |
-| AC-B03A-4 | Signup POST requires valid CSRF (sessionless double-submit token available unauthenticated) and is rate-limited (5/min/IP, 3/hour/IP); over-limit returns 429 + `Retry-After`; invalid CSRF returns 403 `csrf_failure`. |
+| AC-B03A-4 | Signup POST requires valid CSRF (sessionless double-submit token available unauthenticated) and is rate-limited (5/min/IP, 20/hour/IP); over-limit returns 429 + `Retry-After`; invalid CSRF returns 403 `csrf_failure`. |
 | AC-B03A-5 | Pending/rejected request does not create a `users` row and cannot sign in; login returns 401 `invalid_credentials` (no pending-approval disclosure, no enumeration). |
 | AC-B03A-6 | `GET /api/v1/admin/signup-requests` lists/filterable by status, paginated; requires Admin/Analyst read (`signup_requests.read`); ESS/unauth get 401/403 per B02 rules. |
 | AC-B03A-7 | Approve (Admin, role selectable default ESS) atomically creates active `users` row (must_change_password=false, password_hash copied) + marks request approved + sets resolved_user_id; emits `signup_request.approved` and `user.create` audit rows; single-use (second approve → 409). |
