@@ -99,14 +99,22 @@ def test_preset_applies_cleanly_and_is_idempotent(client: TestClient, code: str)
     assert r.json()["errors"] == []
 
     # apply
-    r = client.post("/api/v1/setup/apply", json=doc, headers={"X-CSRF-Token": _csrf(client)})
+    r = client.post(
+        "/api/v1/setup/apply",
+        json=doc,
+        headers={"X-CSRF-Token": _csrf(client), "Idempotency-Key": f"preset-{code}-1"},
+    )
     assert r.status_code == 200, r.text
     b = r.json()
     assert b["errors"] == []
     assert b["created"] > 0
 
     # re-apply idempotent
-    r2 = client.post("/api/v1/setup/apply", json=doc, headers={"X-CSRF-Token": _csrf(client)})
+    r2 = client.post(
+        "/api/v1/setup/apply",
+        json=doc,
+        headers={"X-CSRF-Token": _csrf(client), "Idempotency-Key": f"preset-{code}-2"},
+    )
     assert r2.status_code == 200, r2.text
     b2 = r2.json()
     assert b2["created"] == 0

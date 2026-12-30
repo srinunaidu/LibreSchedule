@@ -131,7 +131,11 @@ def test_config_export_apply_roundtrip_idempotent_and_no_secrets(client: TestCli
     assert preset.status_code == 200
     doc = preset.json()
 
-    r = client.post("/api/v1/setup/apply", json=doc, headers={"X-CSRF-Token": _csrf(client)})
+    r = client.post(
+        "/api/v1/setup/apply",
+        json=doc,
+        headers={"X-CSRF-Token": _csrf(client), "Idempotency-Key": "setup-apply-1"},
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["errors"] == []
@@ -155,7 +159,11 @@ def test_config_export_apply_roundtrip_idempotent_and_no_secrets(client: TestCli
         assert secret not in dumped
 
     # second apply of same export is no-op
-    r2 = client.post("/api/v1/setup/apply", json=exported, headers={"X-CSRF-Token": _csrf(client)})
+    r2 = client.post(
+        "/api/v1/setup/apply",
+        json=exported,
+        headers={"X-CSRF-Token": _csrf(client), "Idempotency-Key": "setup-apply-2"},
+    )
     assert r2.status_code == 200, r2.text
     b2 = r2.json()
     assert b2["created"] == 0
@@ -221,7 +229,9 @@ def test_config_dry_run_no_mutation_and_invalid_schema(client: TestClient) -> No
 
     # dry run
     r = client.post(
-        "/api/v1/setup/apply?dry_run=true", json=preset, headers={"X-CSRF-Token": _csrf(client)}
+        "/api/v1/setup/apply?dry_run=true",
+        json=preset,
+        headers={"X-CSRF-Token": _csrf(client), "Idempotency-Key": "setup-apply-dry-1"},
     )
     assert r.status_code == 200, r.text
     body = r.json()
@@ -244,8 +254,20 @@ def test_config_dry_run_no_mutation_and_invalid_schema(client: TestClient) -> No
     bad2 = dict(preset)
     bad2["sites"] = [{"code": "X", "name": "X", "timezone": "Not/AZone", "address": None}]
     r = client.post(
-        "/api/v1/setup/apply?dry_run=true", json=bad2, headers={"X-CSRF-Token": _csrf(client)}
+        "/api/v1/setup/apply?dry_run=true",
+        json=bad2,
+        headers={"X-CSRF-Token": _csrf(client), "Idempotency-Key": "setup-apply-dry-2"},
     )
     assert r.status_code == 422
     j = r.json()
     assert j["code"] == "validation_error"
+
+@requires_live_db
+def test_setup_apply_requires_idempotency_key(client: TestClient) -> None:
+    _create_user("admin@example.com", "admin")
+    _login(client, "admin@example.com")
+    preset = client.get("/api/v1/setup/presets/office-mon-fri").json()
+    r = client.post("/api/v1/setup/apply", json=preset, headers={"X-CSRF-Token": _csrf(client)})
+    assert r.status_code == 400
+    j = r.json()
+    assert j["code"] == "idempotency_key_required"

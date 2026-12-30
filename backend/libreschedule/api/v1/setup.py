@@ -384,6 +384,14 @@ async def post_setup_apply(
     ctx: AuthContext = Depends(require_permission("config.apply")),
     db: OrmSession = Depends(get_db),
 ) -> ApplyOut:
+    idem = (req.headers.get("Idempotency-Key") or "").strip()
+    if not idem:
+        raise ProblemError(
+            status=400,
+            code="idempotency_key_required",
+            detail="Idempotency-Key header is required.",
+            errors=[{"field": "Idempotency-Key", "code": "required"}],
+        )
     raw, raw_bytes = await _read_json_body(req)
     return _apply_payload(
         db=db,
