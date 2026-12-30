@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+import { apiClient } from "./client";
+import { withCsrf } from "./csrf";
+import { toResult, type ApiResult, type Problem } from "./problems";
+
+import type { components } from "./generated/schema";
+
+export type User = components["schemas"]["UserOut"];
+/** The three roles seeded by B02 (roles.code). */
+export type RoleCode = "admin" | "analyst" | "ess";
+export type UserPage = components["schemas"]["UserPage"];
+export type IssuedToken = components["schemas"]["IssuedTokenResponse"];
+
+export type { Problem, ApiResult };
+
+export const ROLE_HOME: Record<RoleCode, string> = {
+  admin: "/dashboard",
+  analyst: "/dashboard",
+  ess: "/my-schedule",
+};
+
+/** All known roles, in display order. */
+export const ROLES: readonly RoleCode[] = ["admin", "analyst", "ess"] as const;
+
+/** Coerce a backend `role_code` string into the known role union. */
+export function asRoleCode(code: string): RoleCode {
+  return ROLES.includes(code as RoleCode) ? (code as RoleCode) : "ess";
+}
+
+type Raw<T> = { data?: T; error?: unknown; response: Response };
+
+const csrfHeader = (token: string): { "X-CSRF-Token": string } => ({
+  "X-CSRF-Token": token,
+});
+
+/** A mutation decorated with CSRF double-submit + single retry. */
+function mutate<T>(run: (token: string) => Promise<Raw<T>>): Promise<ApiResult<T>> {
+  return withCsrf(async (token) => toResult(await run(token)));
+}
+
+export const api = {
+  // --- Auth (no CSRF on login / token acceptance) ---
+  async login(
+    email: string,
+    password: string,
+  ): Promise<ApiResult<components["schemas"]["LoginResponse"]>> {
+    return toResult(await apiClient.POST("/api/v1/auth/login", { body: { email, password } }));
+  },
+  async me(): Promise<ApiResult<User>> {
+    return toResult(await apiClient.GET("/api/v1/auth/me"));
+  },
+  async acceptInvite(
+    token: string,
+    password: string,
+  ): Promise<ApiResult<components["schemas"]["LoginResponse"]>> {
+    return toResult(
+      await apiClient.POST("/api/v1/auth/accept-invite", { body: { token, password } }),
+    );
+  },
+  async acceptReset(
+    token: string,
+    password: string,
+  ): Promise<ApiResult<components["schemas"]["LoginResponse"]>> {
+    return toResult(
+      await apiClient.POST("/api/v1/auth/accept-reset", { body: { token, password } }),
+    );
+  },
+
+  // --- Auth (CSRF-protected) ---
+  logout(): Promise<ApiResult<components["schemas"]["LogoutResponse"]>> {
+    return mutate((token) => apiClient.POST("/api/v1/auth/logout", { headers: csrfHeader(token) }));
+  },
+  changePassword(
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<ApiResult<User>> {
+    return mutate((token) =>
+      apiClient.POST("/api/v1/auth/change-password", {
+        body: { current_password: currentPassword, new_password: newPassword },
+        headers: csrfHeader(token),
+      }),
+    );
+  },
+
+  // --- Users ---
+  async listUsers(params: { page?: number; page_size?: number }): Promise<ApiResult<UserPage>> {
+    return toResult(await apiClient.GET("/api/v1/users", { params: { query: params } }));
+  },
+  async getUser(userId: number): Promise<ApiResult<User>> {
+    return toResult(
+      await apiClient.GET("/api/v1/users/{user_id}", { params: { path: { user_id: userId } } }),
+    );
+  },
+  createUser(body: {
+    email: string;
+    role_code: string;
+    display_name?: string | null;
+  }): Promise<ApiResult<User>> {
+    return mutate((token) => apiClient.POST("/api/v1/users", { body, headers: csrfHeader(token) }));
+  },
+  updateUser(
+    userId: number,
+    body: components["schemas"]["UpdateUserRequest"],
+  ): Promise<ApiResult<User>> {
+    return mutate((token) =>
+      apiClient.PATCH("/api/v1/users/{user_id}", {
+        params: { path: { user_id: userId } },
+        body,
+        headers: csrfHeader(token),
+      }),
+    );
+  },
+  inviteUser(userId: number): Promise<ApiResult<IssuedToken>> {
+    return mutate((token) =>
+      apiClient.POST("/api/v1/users/{user_id}/invite", {
+        params: { path: { user_id: userId } },
+        headers: csrfHeader(token),
+      }),
+    );
+  },
+  resetPassword(userId: number): Promise<ApiResult<IssuedToken>> {
+    return mutate((token) =>
+      apiClient.POST("/api/v1/users/{user_id}/reset-password", {
+        params: { path: { user_id: userId } },
+        headers: csrfHeader(token),
+      }),
+    );
+  },
+};
+
+export type Api = typeof api;

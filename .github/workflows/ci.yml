@@ -93,6 +93,9 @@ jobs:
       - name: Vitest
         run: npm test -- --run
 
+      - name: Generated TS client up to date (web-gen-check)
+        run: make -C .. web-gen-check
+
       - name: Build
         run: npm run build
 
@@ -128,6 +131,105 @@ jobs:
           docker compose --env-file .env -f deploy/docker-compose.yml ps
           docker compose --env-file .env -f deploy/docker-compose.yml logs --no-color
           exit 1
+
+      - name: Tear down
+        if: always()
+        run: |
+          if [ -f .env ]; then
+            docker compose --env-file .env -f deploy/docker-compose.yml logs --no-color --tail=200 || true
+            docker compose --env-file .env -f deploy/docker-compose.yml down -v || true
+          fi
+
+  e2e:
+    name: E2E (Playwright on compose stack)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    env:
+      E2E_ADMIN_EMAIL: admin@example.com
+      E2E_ADMIN_PASSWORD: ChangeMeNow!123
+      E2E_ADMIN_NEW_PASSWORD: NewAdminPass!123
+      E2E_BASE_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Start stack
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          sed -i.bak 's|<REPLACE: strong postgres password>|ci-postgres-password|g' .env
+          rm -f .env.bak
+          docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+          docker compose --env-file .env -f deploy/docker-compose.yml ps
+
+      - name: Wait for /readyz through web (180s timeout)
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            health=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/healthz || true)
+            ready=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/readyz || true)
+            echo "attempt ${i}: /healthz=${health} /readyz=${ready}"
+            if [ "${health}" = "200" ] && [ "${ready}" = "200" ]; then
+              echo "Stack is healthy and ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Stack did not become healthy within 180s."
+          docker compose --env-file .env -f deploy/docker-compose.yml logs --no-color
+          exit 1
+
+      - name: Bootstrap admin (B02 API seed prerequisite)
+        run: |
+          set -euo pipefail
+          docker compose --env-file .env -f deploy/docker-compose.yml exec -T api python - <<'PY'
+          from libreschedule.core.security import hash_password
+          from libreschedule.db import get_engine
+          from libreschedule.models import User
+          from sqlalchemy.orm import Session
+
+          email = "admin@example.com"
+          password = "ChangeMeNow!123"
+          with Session(get_engine()) as db:
+              if not db.query(User).filter(User.email == email).one_or_none():
+                  db.add(User(
+                      email=email,
+                      display_name="Admin",
+                      password_hash=hash_password(password),
+                      role_code="admin",
+                      active=True,
+                      must_change_password=True,
+                  ))
+                  db.commit()
+                  print("seeded admin", email)
+              else:
+                  print("admin already exists", email)
+          PY
+
+      - name: Run Playwright E2E
+        working-directory: frontend
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          if-no-files-found: ignore
 
       - name: Tear down
         if: always()

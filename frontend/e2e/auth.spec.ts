@@ -1,0 +1,146 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "admin@example.com";
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "ChangeMeNow!123"; // must be >=12 chars
+const ADMIN_NEW_PASSWORD = process.env.E2E_ADMIN_NEW_PASSWORD ?? "NewAdminPass!123";
+
+async function apiLogin(request: APIRequestContext, email: string, password: string) {
+  const res = await request.post("/api/v1/auth/login", { data: { email, password } });
+  expect(res.ok()).toBeTruthy();
+  const csrf = await request.get("/api/v1/auth/csrf");
+  expect(csrf.ok()).toBeTruthy();
+  const csrfToken = (await csrf.json()).csrf_token as string;
+  return { csrfToken };
+}
+
+async function apiCreateUser(
+  request: APIRequestContext,
+  csrfToken: string,
+  body: { email: string; role_code: string; display_name?: string },
+) {
+  const res = await request.post("/api/v1/users", {
+    data: body,
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  expect(res.status()).toBe(201);
+  return (await res.json()) as { id: number; email: string };
+}
+
+async function apiInviteUser(request: APIRequestContext, csrfToken: string, userId: number) {
+  const res = await request.post(`/api/v1/users/${userId}/invite`, {
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  expect(res.ok()).toBeTruthy();
+  return (await res.json()) as { token: string; expires_at: string };
+}
+
+async function signInUI(page: Page, email: string, password: string) {
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+test.describe.serial("B03 web shell", () => {
+  test("sign-in → forced change → dashboard (AC-B03-3/5/6/15)", async ({ page }) => {
+    await signInUI(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+
+    // Forced-change gate (must_change_password user cannot reach other routes).
+    await expect(page.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+    await page.goto("/users");
+    await expect(page.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+
+    await page.getByLabel("Current password").fill(ADMIN_PASSWORD);
+    await page.getByLabel("New password", { exact: true }).fill(ADMIN_NEW_PASSWORD);
+    await page.getByRole("button", { name: "Set password" }).click();
+
+    // Admin lands on dashboard.
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  });
+
+  test("invite accept is single-use and lands on role home (AC-B03-8/10)", async ({
+    page,
+    request,
+  }) => {
+    // Seed an invited analyst via API (admin is now signed in with new password).
+    const { csrfToken } = await apiLogin(request, ADMIN_EMAIL, ADMIN_NEW_PASSWORD);
+    const email = `analyst-${Date.now()}@example.com`;
+    const user = await apiCreateUser(request, csrfToken, {
+      email,
+      role_code: "analyst",
+      display_name: "Alex Analyst",
+    });
+    const invite = await apiInviteUser(request, csrfToken, user.id);
+
+    // Accept invite.
+    await page.goto(`/accept-invite?token=${encodeURIComponent(invite.token)}`);
+    await page.getByLabel("New password", { exact: true }).fill("InviteePass!1234");
+    await page.getByRole("button", { name: "Set password and sign in" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/); // analyst home
+
+    // Second use shows an error.
+    await page.context().clearCookies();
+    await page.goto(`/accept-invite?token=${encodeURIComponent(invite.token)}`);
+    await page.getByLabel("New password", { exact: true }).fill("AnotherPass!1234");
+    await page.getByRole("button", { name: "Set password and sign in" }).click();
+    await expect(page.getByRole("alert")).toContainText("invalid, already used, or has expired");
+  });
+
+  test("role change / deactivate takes effect; deactivated user is signed out (AC-B03-9)", async ({
+    request,
+    browser,
+  }) => {
+    const { csrfToken } = await apiLogin(request, ADMIN_EMAIL, ADMIN_NEW_PASSWORD);
+    const email = `ess-${Date.now()}@example.com`;
+    const user = await apiCreateUser(request, csrfToken, {
+      email,
+      role_code: "ess",
+      display_name: "Eve ESS",
+    });
+    const invite = await apiInviteUser(request, csrfToken, user.id);
+
+    // Accept invite as ESS in a fresh context.
+    const ctx = await browser.newContext();
+    const essPage = await ctx.newPage();
+    await essPage.goto(`/accept-invite?token=${encodeURIComponent(invite.token)}`);
+    await essPage.getByLabel("New password", { exact: true }).fill("EssPassword!123");
+    await essPage.getByRole("button", { name: "Set password and sign in" }).click();
+    await expect(essPage).toHaveURL(/\/my-schedule$/);
+
+    // Admin changes role to analyst via API; fresh boot reflects new role home.
+    const roleChange = await request.patch(`/api/v1/users/${user.id}`, {
+      data: { role_code: "analyst" },
+      headers: { "X-CSRF-Token": csrfToken },
+    });
+    expect(roleChange.ok()).toBeTruthy();
+    await essPage.goto("/");
+    await expect(essPage).toHaveURL(/\/dashboard$/);
+
+    // Admin deactivates the user via API.
+    const deactivate = await request.patch(`/api/v1/users/${user.id}`, {
+      data: { active: false },
+      headers: { "X-CSRF-Token": csrfToken },
+    });
+    expect(deactivate.ok()).toBeTruthy();
+
+    // Deactivated user's next request leads to sign-in (401 → session expired/redirect).
+    await essPage.goto("/my-schedule");
+    await expect(essPage).toHaveURL(/\/signin/);
+    await ctx.close();
+  });
+
+  test("session expiry redirects to sign-in with notice and return path (AC-B03-12)", async ({
+    page,
+  }) => {
+    await signInUI(page, ADMIN_EMAIL, ADMIN_NEW_PASSWORD);
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    // Simulate an expired session: drop the cookie, then trigger an in-app API call
+    // via client-side navigation (a full reload would look like a fresh boot).
+    await page.context().clearCookies();
+    await page.getByRole("link", { name: "Users & invitations" }).click();
+    await expect(page).toHaveURL(/\/signin\?next=%2Fusers/);
+    await expect(page.getByRole("alert")).toContainText("session expired");
+  });
+});

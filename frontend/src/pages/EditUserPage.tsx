@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: Apache-2.0
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { api, asRoleCode, ROLES, type RoleCode, type User } from "../api";
+import { unwrap } from "../api/problems";
+import { useAuth } from "../auth/AuthProvider";
+import { Alert } from "../components/Alert";
+import { LinkPanel } from "../components/LinkPanel";
+import { strings, t } from "../i18n/strings";
+import { formatDateTime, tokenLink } from "../lib/link";
+import { roleLabel } from "../lib/roles";
+
+export function EditUserPage() {
+  const { userId } = useParams();
+  const id = Number(userId);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user: currentUser, signOut } = useAuth();
+
+  const [role, setRole] = useState<RoleCode>("analyst");
+  const [active, setActive] = useState(true);
+  const [displayName, setDisplayName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{ url: string; expiresAt: string } | null>(null);
+
+  const userQuery = useQuery({
+    queryKey: ["users", id],
+    queryFn: () => api.getUser(id).then(unwrap),
+  });
+
+  const loaded = userQuery.data;
+
+  useEffect(() => {
+    if (loaded) {
+      setRole(asRoleCode(loaded.role_code));
+      setActive(loaded.active);
+      setDisplayName(loaded.display_name ?? "");
+    }
+  }, [loaded]);
+
+  async function onSave(event: FormEvent) {
+    event.preventDefault();
+    if (!loaded) {
+      return;
+    }
+    setBanner(null);
+    setSuccess(null);
+    setSaving(true);
+    try {
+      const body: { role_code?: string; active?: boolean; display_name?: string | null } = {};
+      if (role !== loaded.role_code) {
+        body.role_code = role;
+      }
+      if (active !== loaded.active) {
+        body.active = active;
+      }
+      if (displayName !== (loaded.display_name ?? "")) {
+        body.display_name = displayName.trim() || null;
+      }
+      if (Object.keys(body).length === 0) {
+        setSuccess(strings.users.nameSaved);
+        return;
+      }
+      const result = await api.updateUser(id, body);
+      if (!result.ok) {
+        if (result.status === 409) {
+          setBanner(strings.users.lastAdminBlocked);
+        } else {
+          setBanner(result.error.detail);
+        }
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: ["users"] });
+      setSuccess(strings.users.roleChangeSaved);
+      if (result.data.active === false && currentUser?.id === result.data.id) {
+        await signOut();
+        navigate("/signin", { replace: true });
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function issueReset(user: User) {
+    setBanner(null);
+    const result = await api.resetPassword(user.id);
+    if (result.ok) {
+      setIssued({ url: tokenLink("reset", result.data.token), expiresAt: result.data.expires_at });
+    } else {
+      setBanner(result.error.detail);
+    }
+  }
+
+  if (userQuery.isPending) {
+    return <div className="ls-empty">{strings.users.loading}</div>;
+  }
+  if (userQuery.isError || !loaded) {
+    return (
+      <div className="ls-empty">
+        <p>{strings.users.error}</p>
+        <button
+          className="ls-button ls-button--secondary"
+          type="button"
+          onClick={() => userQuery.refetch()}
+        >
+          {strings.common.retry}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <header className="ls-page-header">
+        <div>
+          <h2 className="ls-page-header__title">{strings.users.editTitle}</h2>
+          <p className="ls-page-header__desc">{loaded.email}</p>
+        </div>
+        <Link className="ls-button ls-button--secondary" to="/users">
+          {strings.users.backToList}
+        </Link>
+      </header>
+
+      {banner ? <Alert kind="error">{banner}</Alert> : null}
+      {success ? <Alert kind="success">{success}</Alert> : null}
+
+      <form className="ls-form" onSubmit={onSave}>
+        <div className="ls-field">
+          <label className="ls-label" htmlFor="edit-name">
+            {strings.users.nameLabel}
+          </label>
+          <input
+            className="ls-input"
+            id="edit-name"
+            type="text"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+          />
+        </div>
+        <div className="ls-field">
+          <label className="ls-label" htmlFor="edit-role">
+            {strings.users.roleLabel}
+          </label>
+          <select
+            className="ls-select"
+            id="edit-role"
+            value={role}
+            onChange={(event) => setRole(event.target.value as RoleCode)}
+          >
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {roleLabel(r)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="ls-field">
+          <label className="ls-label" htmlFor="edit-status">
+            {strings.users.statusLabel}
+          </label>
+          <select
+            className="ls-select"
+            id="edit-status"
+            value={active ? "active" : "inactive"}
+            onChange={(event) => setActive(event.target.value === "active")}
+          >
+            <option value="active">{strings.users.activeStatus}</option>
+            <option value="inactive">{strings.users.inactiveStatus}</option>
+          </select>
+        </div>
+        <div>
+          <button className="ls-button" type="submit" disabled={saving}>
+            {strings.users.save}
+          </button>
+        </div>
+      </form>
+
+      <div style={{ marginTop: "24px" }}>
+        <button
+          className="ls-button ls-button--secondary"
+          type="button"
+          onClick={() => issueReset(loaded)}
+        >
+          {strings.users.resetPassword}
+        </button>
+      </div>
+
+      {issued ? (
+        <LinkPanel
+          value={issued.url}
+          intro={strings.users.resetLinkIntro}
+          expiry={t(strings.users.expiresAt, { date: formatDateTime(issued.expiresAt) })}
+        />
+      ) : null}
+    </div>
+  );
+}

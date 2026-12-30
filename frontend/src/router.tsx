@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: Apache-2.0
+import { Navigate, Outlet, createBrowserRouter } from "react-router";
+
+import { asRoleCode } from "./api";
+import { useAuth } from "./auth/AuthProvider";
+import { RequireAuth, RequireRole, roleHome } from "./auth/guards";
+import { AppShell } from "./components/AppShell";
+import { AcceptTokenPage } from "./pages/AcceptTokenPage";
+import { ChangePasswordPage } from "./pages/ChangePasswordPage";
+import { CreateUserPage } from "./pages/CreateUserPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { EditUserPage } from "./pages/EditUserPage";
+import { ForbiddenPage, NotFoundPage, ServerErrorPage } from "./pages/ErrorPages";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { MySchedulePage } from "./pages/MySchedulePage";
+import { SignInPage } from "./pages/SignInPage";
+import { UsersListPage } from "./pages/UsersListPage";
+
+function RoleRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={user ? roleHome(asRoleCode(user.role_code)) : "/signin"} replace />;
+}
+
+export const router = createBrowserRouter([
+  { path: "/signin", element: <SignInPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/accept-invite", element: <AcceptTokenPage mode="invite" /> },
+  { path: "/accept-reset", element: <AcceptTokenPage mode="reset" /> },
+  { path: "/403", element: <ForbiddenPage /> },
+  { path: "/404", element: <NotFoundPage /> },
+  { path: "/500", element: <ServerErrorPage /> },
+  {
+    path: "/change-password",
+    element: (
+      <RequireAuth>
+        <ChangePasswordPage />
+      </RequireAuth>
+    ),
+  },
+  {
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
+    children: [
+      { path: "/", element: <RoleRedirect /> },
+      {
+        path: "/dashboard",
+        element: (
+          <RequireRole role={["admin", "analyst"]}>
+            <DashboardPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "/my-schedule",
+        element: (
+          <RequireRole role="ess">
+            <MySchedulePage />
+          </RequireRole>
+        ),
+      },
+      {
+        element: (
+          <RequireRole role="admin">
+            <Outlet />
+          </RequireRole>
+        ),
+        children: [
+          { path: "/users", element: <UsersListPage /> },
+          { path: "/users/new", element: <CreateUserPage /> },
+          { path: "/users/:userId", element: <EditUserPage /> },
+        ],
+      },
+    ],
+  },
+  { path: "*", element: <NotFoundPage /> },
+]);

@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: Apache-2.0
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+
+import { asRoleCode, type RoleCode } from "../api";
+import { useAuth } from "../auth/AuthProvider";
+import { strings } from "../i18n/strings";
+
+interface NavItem {
+  to: string;
+  label: string;
+}
+
+const NAV_BY_ROLE: Record<RoleCode, NavItem[]> = {
+  admin: [
+    { to: "/dashboard", label: strings.nav.dashboard },
+    { to: "/users", label: strings.nav.users },
+  ],
+  analyst: [{ to: "/dashboard", label: strings.nav.dashboard }],
+  ess: [{ to: "/my-schedule", label: strings.nav.mySchedule }],
+};
+
+const TITLES: Array<[string, string]> = [
+  ["/users", strings.nav.users],
+  ["/dashboard", strings.nav.dashboard],
+  ["/my-schedule", strings.nav.mySchedule],
+  ["/change-password", strings.topbar.changePassword],
+];
+
+function pageTitle(pathname: string): string {
+  const match = TITLES.find(([prefix]) => pathname.startsWith(prefix));
+  return match ? match[1] : strings.app.name;
+}
+
+export function AppShell() {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const navItems = user ? NAV_BY_ROLE[asRoleCode(user.role_code)] : [];
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    }
+    function onPointer(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
+    };
+  }, []);
+
+  async function handleSignOut() {
+    await signOut();
+    navigate("/signin", { replace: true });
+  }
+
+  return (
+    <div className="ls-shell">
+      <a className="ls-skip-link" href="#main-content">
+        {strings.common.skipToContent}
+      </a>
+
+      <aside className="ls-sidebar" aria-label={strings.app.name}>
+        <div className="ls-sidebar__brand">{strings.app.name}</div>
+        <nav className="ls-sidebar__nav" aria-label={strings.app.name}>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {navItems.map((item) => (
+              <li key={item.to}>
+                <NavLink className="ls-nav-link" to={item.to} end={item.to === "/dashboard"}>
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+
+      <div className="ls-main">
+        <header className="ls-topbar">
+          <h1 className="ls-topbar__title">{pageTitle(location.pathname)}</h1>
+          <div className="ls-topbar__actions">
+            <button
+              className="ls-icon-button"
+              type="button"
+              aria-label={strings.topbar.notifications}
+              title={strings.topbar.notifications}
+            >
+              <span aria-hidden="true">🔔</span>
+            </button>
+
+            <div className="ls-menu" ref={menuRef}>
+              <button
+                className="ls-icon-button"
+                type="button"
+                aria-label={strings.topbar.openMenu}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                <span aria-hidden="true">{user?.display_name?.charAt(0) ?? user?.email?.charAt(0) ?? "?"}</span>
+              </button>
+              {menuOpen ? (
+                <div className="ls-menu__panel" role="menu">
+                  <div className="ls-menu__identity">
+                    <div className="ls-menu__identity-name">
+                      {user?.display_name ?? user?.email}
+                    </div>
+                    <div className="ls-menu__identity-email">{user?.email}</div>
+                  </div>
+                  <Link className="ls-menu__item" role="menuitem" to="/change-password">
+                    {strings.topbar.changePassword}
+                  </Link>
+                  <button
+                    className="ls-menu__item ls-menu__item--danger"
+                    type="button"
+                    role="menuitem"
+                    onClick={handleSignOut}
+                  >
+                    {strings.topbar.signOut}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </header>
+
+        <main id="main-content" className="ls-content" tabIndex={-1}>
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
