@@ -1,0 +1,248 @@
+{
+  "version": "libreschedule-config.v1",
+  "org": {
+    "name": "LibreSchedule",
+    "default_timezone": "UTC",
+    "brand_name": null
+  },
+  "settings": {
+    "org": {
+      "name": "LibreSchedule",
+      "default_timezone": "UTC",
+      "brand_name": null,
+      "setup_completed": false,
+      "setup_completed_at": null
+    },
+    "workweek": {
+      "week_start": "mon",
+      "workdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    "schedule.defaults": {
+      "horizon_weeks": 4,
+      "publish_lead_days": 7,
+      "solver_time_cap_seconds": 60
+    },
+    "forecast.defaults": {
+      "horizon_weeks": 4,
+      "method": "dow_trend"
+    },
+    "overtime.rules": {
+      "weekly_hours_threshold": "contracted",
+      "fixed_hours": null,
+      "daily_hours": null,
+      "seventh_day": false
+    }
+  },
+  "sites": [
+    {
+      "code": "MAIN",
+      "name": "Main Site",
+      "timezone": "UTC",
+      "address": null
+    }
+  ],
+  "teams": [
+    {
+      "site_code": "MAIN",
+      "code": "OPS",
+      "name": "Operations"
+    }
+  ],
+  "job_roles": [
+    {
+      "code": "OPERATOR",
+      "name": "Operator"
+    }
+  ],
+  "skills": [],
+  "shift_blocks": [
+    {
+      "site_code": "MAIN",
+      "code": "AM",
+      "name": "Morning",
+      "window_start": "06:00:00",
+      "window_end": "14:00:00",
+      "sort_order": 1
+    },
+    {
+      "site_code": "MAIN",
+      "code": "PM",
+      "name": "Afternoon",
+      "window_start": "14:00:00",
+      "window_end": "22:00:00",
+      "sort_order": 2
+    },
+    {
+      "site_code": "MAIN",
+      "code": "NIGHT",
+      "name": "Night",
+      "window_start": "22:00:00",
+      "window_end": "06:00:00",
+      "sort_order": 3
+    }
+  ],
+  "shift_templates": [
+    {
+      "site_code": "MAIN",
+      "code": "AM-06-14",
+      "name": "AM 06:00-14:00",
+      "shift_block_code": "AM",
+      "start_time": "06:00:00",
+      "end_time": "14:00:00",
+      "duration_minutes": 480,
+      "break_minutes": 0,
+      "crosses_midnight": false,
+      "required_skill_code": null
+    },
+    {
+      "site_code": "MAIN",
+      "code": "PM-14-22",
+      "name": "PM 14:00-22:00",
+      "shift_block_code": "PM",
+      "start_time": "14:00:00",
+      "end_time": "22:00:00",
+      "duration_minutes": 480,
+      "break_minutes": 0,
+      "crosses_midnight": false,
+      "required_skill_code": null
+    },
+    {
+      "site_code": "MAIN",
+      "code": "NIGHT-22-06",
+      "name": "Night 22:00-06:00",
+      "shift_block_code": "NIGHT",
+      "start_time": "22:00:00",
+      "end_time": "06:00:00",
+      "duration_minutes": 480,
+      "break_minutes": 0,
+      "crosses_midnight": true,
+      "required_skill_code": null
+    }
+  ],
+  "shift_patterns": [
+    {
+      "site_code": "MAIN",
+      "team_code": "OPS",
+      "code": "ROTATION-3W",
+      "name": "3-Week Rotation",
+      "cycle_weeks": 3,
+      "anchor_date": "2026-01-05",
+      "slots": [
+        {
+          "week_index": 0,
+          "weekday": 1,
+          "shift_template_code": "AM-06-14"
+        },
+        {
+          "week_index": 0,
+          "weekday": 2,
+          "shift_template_code": "AM-06-14"
+        },
+        {
+          "week_index": 0,
+          "weekday": 3,
+          "shift_template_code": "AM-06-14"
+        },
+        {
+          "week_index": 0,
+          "weekday": 4,
+          "shift_template_code": "AM-06-14"
+        },
+        {
+          "week_index": 0,
+          "weekday": 5,
+          "shift_template_code": "AM-06-14"
+        },
+        {
+          "week_index": 0,
+          "weekday": 6,
+          "shift_template_code": "AM-06-14"
+        },
+        {
+          "week_index": 0,
+          "weekday": 7,
+          "shift_template_code": "AM-06-14"
+        },
+        {
+          "week_index": 1,
+          "weekday": 1,
+          "shift_template_code": "PM-14-22"
+        },
+        {
+          "week_index": 1,
+          "weekday": 2,
+          "shift_template_code": "PM-14-22"
+        },
+        {
+          "week_index": 1,
+          "weekday": 3,
+          "shift_template_code": "PM-14-22"
+        },
+        {
+          "week_index": 1,
+          "weekday": 4,
+          "shift_template_code": "PM-14-22"
+        },
+        {
+          "week_index": 1,
+          "weekday": 5,
+          "shift_template_code": "PM-14-22"
+        },
+        {
+          "week_index": 1,
+          "weekday": 6,
+          "shift_template_code": "PM-14-22"
+        },
+        {
+          "week_index": 1,
+          "weekday": 7,
+          "shift_template_code": "PM-14-22"
+        },
+        {
+          "week_index": 2,
+          "weekday": 1,
+          "shift_template_code": "NIGHT-22-06"
+        },
+        {
+          "week_index": 2,
+          "weekday": 2,
+          "shift_template_code": "NIGHT-22-06"
+        },
+        {
+          "week_index": 2,
+          "weekday": 3,
+          "shift_template_code": "NIGHT-22-06"
+        },
+        {
+          "week_index": 2,
+          "weekday": 4,
+          "shift_template_code": "NIGHT-22-06"
+        },
+        {
+          "week_index": 2,
+          "weekday": 5,
+          "shift_template_code": "NIGHT-22-06"
+        },
+        {
+          "week_index": 2,
+          "weekday": 6,
+          "shift_template_code": "NIGHT-22-06"
+        },
+        {
+          "week_index": 2,
+          "weekday": 7,
+          "shift_template_code": "NIGHT-22-06"
+        }
+      ]
+    }
+  ],
+  "holidays": []
+}

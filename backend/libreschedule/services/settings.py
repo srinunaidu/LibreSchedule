@@ -31,6 +31,8 @@ class OrgSettings(StrictModel):
     name: str = Field(default="LibreSchedule", min_length=1, max_length=255)
     default_timezone: str | None = Field(default=None, min_length=1, max_length=64)
     brand_name: str | None = Field(default=None, min_length=1, max_length=255)
+    setup_completed: bool = False
+    setup_completed_at: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class WorkweekSettings(StrictModel):

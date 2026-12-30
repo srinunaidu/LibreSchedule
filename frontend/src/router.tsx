@@ -33,6 +33,7 @@ import { AssociatesPage } from "./pages/workforce/AssociatesPage";
 import { AssociateDetailPage } from "./pages/workforce/AssociateDetailPage";
 import { HolidaysPage } from "./pages/HolidaysPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SetupWizardPage } from "./pages/SetupWizardPage";
 
 function RoleRedirect() {
   const { user } = useAuth();
@@ -129,6 +130,7 @@ export const router = createBrowserRouter([
           { path: "/users/new", element: <CreateUserPage /> },
           { path: "/users/:userId", element: <EditUserPage /> },
           { path: "/admin/signup-requests", element: <AdminSignupRequestsPage /> },
+          { path: "/setup", element: <SetupWizardPage /> },
         ],
       },
     ],

@@ -13,6 +13,7 @@ from libreschedule.api.v1 import (
     jobs,
     org,
     settings,
+    setup,
     signup,
     time_off,
     users,
@@ -31,3 +32,5 @@ api_router.include_router(holidays.router)
 api_router.include_router(settings.router)
 api_router.include_router(availability.router)
 api_router.include_router(time_off.router)
+api_router.include_router(setup.router)
+api_router.include_router(setup.config_router)

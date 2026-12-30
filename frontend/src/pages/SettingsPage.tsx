@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 
 import { asRoleCode } from "../api";
 import { settingsApi, type SettingRow } from "../api/settings";
+import { setupApi } from "../api/setup";
 import { useAuth } from "../auth/AuthProvider";
 import { strings } from "../i18n/strings";
+import { Link } from "react-router";
 
 type KeyName =
   | "org"
@@ -351,6 +353,67 @@ export function SettingsPage() {
       {!loading && !forbidden && ordered.map((row) => (
         <SectionCard key={row.key} row={row} isAdmin={isAdmin} onSaved={onSaved} />
       ))}
+
+      {isAdmin && !forbidden && <ConfigSection />}
+    </div>
+  );
+}
+
+function ConfigSection() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onExport() {
+    setErr(null); setMsg(null);
+    const r = await setupApi.exportConfig();
+    if (!r.ok) { setErr(r.error.detail ?? r.error.code); return; }
+    const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "libreschedule-config.v1.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setMsg("Config exported.");
+  }
+
+  async function onImport(e: React.ChangeEvent<HTMLInputElement>, dryRun: boolean) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErr(null); setMsg(null); setBusy(true);
+    try {
+      const text = await file.text();
+      const doc = JSON.parse(text);
+      const r = dryRun ? await setupApi.validateConfig(doc) : await setupApi.applyConfig(doc, false);
+      if (!r.ok) { setErr(r.error.detail ?? r.error.code); return; }
+      const s = r.data;
+      setMsg(`${dryRun ? "Dry-run" : "Apply"}: created=${s.created} updated=${s.updated} skipped=${s.skipped} errors=${(s.errors||[]).length}`);
+    } catch (ex: any) {
+      setErr(ex?.message ?? "Invalid JSON file");
+    } finally {
+      setBusy(false);
+      e.target.value = "";
+    }
+  }
+
+  return (
+    <div className="card" style={{ marginBottom: 16, padding: 16 }}>
+      <h2>Setup & config</h2>
+      <p className="muted">Export or import declarative config (JSON v1). Apply is idempotent.</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <Link className="btn" to="/setup">Open setup wizard</Link>
+        <button className="btn" type="button" onClick={onExport}>Export config</button>
+        <label className="btn" style={{ cursor: "pointer" }}>
+          {busy ? "Working..." : "Import (dry-run)"}
+          <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={(e) => void onImport(e, true)} disabled={busy} />
+        </label>
+        <label className="btn" style={{ cursor: "pointer" }}>
+          {busy ? "Working..." : "Import (apply)"}
+          <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={(e) => void onImport(e, false)} disabled={busy} />
+        </label>
+      </div>
+      {err && <div className="error" role="alert">{err}</div>}
+      {msg && <div className="notice" role="status">{msg}</div>}
     </div>
   );
 }

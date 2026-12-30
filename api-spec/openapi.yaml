@@ -17,6 +17,44 @@ components:
       - password
       title: AcceptTokenRequest
       type: object
+    ApplyOut:
+      properties:
+        created:
+          title: Created
+          type: integer
+        dry_run:
+          default: false
+          title: Dry Run
+          type: boolean
+        errors:
+          items:
+            additionalProperties: true
+            type: object
+          title: Errors
+          type: array
+        sha256:
+          title: Sha256
+          type: string
+        skipped:
+          title: Skipped
+          type: integer
+        updated:
+          title: Updated
+          type: integer
+        warnings:
+          items:
+            additionalProperties: true
+            type: object
+          title: Warnings
+          type: array
+      required:
+      - created
+      - updated
+      - skipped
+      - errors
+      - sha256
+      title: ApplyOut
+      type: object
     AuditEntry:
       description: Audit row shape (already redacted server-side).
       properties:
@@ -291,6 +329,15 @@ components:
       - current_password
       - new_password
       title: ChangePasswordRequest
+      type: object
+    CompleteOut:
+      properties:
+        setup_completed:
+          title: Setup Completed
+          type: boolean
+      required:
+      - setup_completed
+      title: CompleteOut
       type: object
     CreateUserRequest:
       properties:
@@ -1111,6 +1158,39 @@ components:
       - shift_template_id
       title: PatternSlotOut
       type: object
+    PresetMetaOut:
+      properties:
+        code:
+          title: Code
+          type: string
+        description:
+          default: ''
+          title: Description
+          type: string
+        name:
+          title: Name
+          type: string
+        version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version
+      required:
+      - code
+      - name
+      title: PresetMetaOut
+      type: object
+    PresetsOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PresetMetaOut'
+          title: Items
+          type: array
+      required:
+      - items
+      title: PresetsOut
+      type: object
     ProblemDocument:
       description: RFC 7807 problem document shape (for OpenAPI responses).
       properties:
@@ -1200,6 +1280,23 @@ components:
       required:
       - items
       title: SettingsListOut
+      type: object
+    SetupStatusOut:
+      properties:
+        configured:
+          title: Configured
+          type: boolean
+        has_sites:
+          title: Has Sites
+          type: boolean
+        setup_completed:
+          title: Setup Completed
+          type: boolean
+      required:
+      - configured
+      - setup_completed
+      - has_sites
+      title: SetupStatusOut
       type: object
     ShiftBlockIn:
       properties:
@@ -2240,6 +2337,82 @@ components:
       - type
       title: ValidationError
       type: object
+    WizardIn:
+      additionalProperties: true
+      properties:
+        admin_profile:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Admin Profile
+        holidays:
+          items:
+            additionalProperties: true
+            type: object
+          title: Holidays
+          type: array
+        job_roles:
+          items:
+            additionalProperties: true
+            type: object
+          title: Job Roles
+          type: array
+        org:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Org
+        preset_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Preset Code
+        settings:
+          additionalProperties:
+            additionalProperties: true
+            type: object
+          title: Settings
+          type: object
+        shift_blocks:
+          items:
+            additionalProperties: true
+            type: object
+          title: Shift Blocks
+          type: array
+        shift_patterns:
+          items:
+            additionalProperties: true
+            type: object
+          title: Shift Patterns
+          type: array
+        shift_templates:
+          items:
+            additionalProperties: true
+            type: object
+          title: Shift Templates
+          type: array
+        site:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Site
+        skills:
+          items:
+            additionalProperties: true
+            type: object
+          title: Skills
+          type: array
+        teams:
+          items:
+            additionalProperties: true
+            type: object
+          title: Teams
+          type: array
+      title: WizardIn
+      type: object
 info:
   description: Self-hosted workforce scheduling API.
   title: LibreSchedule API
@@ -2763,6 +2936,115 @@ paths:
       summary: Check signup request status by opaque id (public)
       tags:
       - signup
+  /api/v1/config/apply:
+    post:
+      operationId: config_apply
+      parameters:
+      - in: query
+        name: dry_run
+        required: false
+        schema:
+          default: false
+          title: Dry Run
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Apply config (idempotent upsert)
+      tags:
+      - config
+      x-permission: config.apply
+  /api/v1/config/export:
+    get:
+      operationId: config_export
+      parameters:
+      - in: query
+        name: format
+        required: false
+        schema:
+          default: json
+          title: Format
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export org config (declarative JSON v1)
+      tags:
+      - config
+      x-permission: config.export
+  /api/v1/config/presets:
+    get:
+      operationId: config_presets_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresetsOut'
+          description: Successful Response
+      summary: List built-in config presets
+      tags:
+      - config
+      x-permission: setup.read
+  /api/v1/config/presets/{code}:
+    get:
+      operationId: config_preset_get
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          title: Code
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a built-in config preset
+      tags:
+      - config
+      x-permission: setup.read
+  /api/v1/config/validate:
+    post:
+      operationId: config_validate
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyOut'
+          description: Successful Response
+      summary: Validate config (dry-run, no mutation)
+      tags:
+      - config
+      x-permission: config.apply
   /api/v1/employees:
     get:
       operationId: employees_list
@@ -5638,6 +5920,169 @@ paths:
       tags:
       - settings
       x-permission: settings.update
+  /api/v1/setup/apply:
+    post:
+      operationId: setup_apply
+      parameters:
+      - in: query
+        name: dry_run
+        required: false
+        schema:
+          default: false
+          title: Dry Run
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Validate/apply declarative config (dry_run supported)
+      tags:
+      - setup
+      x-permission: config.apply
+  /api/v1/setup/complete:
+    post:
+      operationId: setup_complete
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompleteOut'
+          description: Successful Response
+      summary: Mark setup as completed
+      tags:
+      - setup
+      x-permission: setup.write
+  /api/v1/setup/export:
+    get:
+      operationId: setup_export
+      parameters:
+      - in: query
+        name: format
+        required: false
+        schema:
+          default: json
+          title: Format
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export org config (declarative JSON v1)
+      tags:
+      - setup
+      x-permission: config.export
+  /api/v1/setup/presets:
+    get:
+      operationId: setup_presets_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresetsOut'
+          description: Successful Response
+      summary: List built-in setup presets
+      tags:
+      - setup
+      x-permission: setup.read
+  /api/v1/setup/presets/{code}:
+    get:
+      operationId: setup_preset_get
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          title: Code
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a built-in setup preset document
+      tags:
+      - setup
+      x-permission: setup.read
+  /api/v1/setup/status:
+    get:
+      operationId: setup_status
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStatusOut'
+          description: Successful Response
+      summary: Get setup status
+      tags:
+      - setup
+      x-permission: setup.read
+  /api/v1/setup/validate:
+    post:
+      operationId: setup_validate
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyOut'
+          description: Successful Response
+      summary: Validate declarative config (dry-run, no mutation)
+      tags:
+      - setup
+      x-permission: config.apply
+  /api/v1/setup/wizard:
+    post:
+      operationId: setup_wizard_apply
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WizardIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Apply setup wizard (atomic, idempotent)
+      tags:
+      - setup
+      x-permission: setup.write
   /api/v1/time-off-requests:
     get:
       operationId: time_off_requests_list

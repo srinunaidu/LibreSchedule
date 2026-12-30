@@ -115,6 +115,11 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "time_off.read_self": frozenset({ADMIN, ANALYST, ESS}),
     "time_off.create_self": frozenset({ADMIN, ANALYST, ESS}),
     "time_off.cancel_self": frozenset({ADMIN, ANALYST, ESS}),
+    # setup / config (B10) - Admin only
+    "setup.read": frozenset({ADMIN}),
+    "setup.write": frozenset({ADMIN}),
+    "config.export": frozenset({ADMIN}),
+    "config.apply": frozenset({ADMIN}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

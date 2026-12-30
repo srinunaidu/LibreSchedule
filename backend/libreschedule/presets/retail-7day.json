@@ -1,0 +1,158 @@
+{
+  "version": "libreschedule-config.v1",
+  "org": {
+    "name": "LibreSchedule",
+    "default_timezone": "UTC",
+    "brand_name": null
+  },
+  "settings": {
+    "org": {
+      "name": "LibreSchedule",
+      "default_timezone": "UTC",
+      "brand_name": null,
+      "setup_completed": false,
+      "setup_completed_at": null
+    },
+    "workweek": {
+      "week_start": "mon",
+      "workdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    "schedule.defaults": {
+      "horizon_weeks": 4,
+      "publish_lead_days": 7,
+      "solver_time_cap_seconds": 60
+    },
+    "forecast.defaults": {
+      "horizon_weeks": 4,
+      "method": "dow_trend"
+    },
+    "overtime.rules": {
+      "weekly_hours_threshold": "contracted",
+      "fixed_hours": null,
+      "daily_hours": null,
+      "seventh_day": false
+    }
+  },
+  "sites": [
+    {
+      "code": "MAIN",
+      "name": "Main Site",
+      "timezone": "UTC",
+      "address": null
+    }
+  ],
+  "teams": [
+    {
+      "site_code": "MAIN",
+      "code": "FLOOR",
+      "name": "Store Floor"
+    }
+  ],
+  "job_roles": [
+    {
+      "code": "ASSOCIATE",
+      "name": "Associate"
+    }
+  ],
+  "skills": [],
+  "shift_blocks": [
+    {
+      "site_code": "MAIN",
+      "code": "DAY",
+      "name": "Day",
+      "window_start": "09:00:00",
+      "window_end": "17:00:00",
+      "sort_order": 1
+    },
+    {
+      "site_code": "MAIN",
+      "code": "EVE",
+      "name": "Evening",
+      "window_start": "13:00:00",
+      "window_end": "21:00:00",
+      "sort_order": 2
+    }
+  ],
+  "shift_templates": [
+    {
+      "site_code": "MAIN",
+      "code": "DAY-09-17",
+      "name": "Day 09:00-17:00",
+      "shift_block_code": "DAY",
+      "start_time": "09:00:00",
+      "end_time": "17:00:00",
+      "duration_minutes": 480,
+      "break_minutes": 0,
+      "crosses_midnight": false,
+      "required_skill_code": null
+    },
+    {
+      "site_code": "MAIN",
+      "code": "EVE-13-21",
+      "name": "Evening 13:00-21:00",
+      "shift_block_code": "EVE",
+      "start_time": "13:00:00",
+      "end_time": "21:00:00",
+      "duration_minutes": 480,
+      "break_minutes": 0,
+      "crosses_midnight": false,
+      "required_skill_code": null
+    }
+  ],
+  "shift_patterns": [
+    {
+      "site_code": "MAIN",
+      "team_code": "FLOOR",
+      "code": "RETAIL-WEEK",
+      "name": "Retail Week",
+      "cycle_weeks": 1,
+      "anchor_date": "2026-01-05",
+      "slots": [
+        {
+          "week_index": 0,
+          "weekday": 1,
+          "shift_template_code": "DAY-09-17"
+        },
+        {
+          "week_index": 0,
+          "weekday": 2,
+          "shift_template_code": "DAY-09-17"
+        },
+        {
+          "week_index": 0,
+          "weekday": 3,
+          "shift_template_code": "DAY-09-17"
+        },
+        {
+          "week_index": 0,
+          "weekday": 4,
+          "shift_template_code": "EVE-13-21"
+        },
+        {
+          "week_index": 0,
+          "weekday": 5,
+          "shift_template_code": "EVE-13-21"
+        },
+        {
+          "week_index": 0,
+          "weekday": 6,
+          "shift_template_code": "DAY-09-17"
+        },
+        {
+          "week_index": 0,
+          "weekday": 7,
+          "shift_template_code": "EVE-13-21"
+        }
+      ]
+    }
+  ],
+  "holidays": []
+}
