@@ -10,7 +10,7 @@ function HeroIllustration() {
   return (
     <svg
       className="ls-landing-hero__art"
-      viewBox="0 0 480 360"
+      viewBox="0 0 560 400"
       aria-hidden="true"
       focusable="false"
     >
@@ -20,30 +20,33 @@ function HeroIllustration() {
           <stop offset="100%" stopColor="#f4f8ff" />
         </linearGradient>
         <linearGradient id="ls-hero-accent" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2f7ce0" stopOpacity="0.35" />
+          <stop offset="0%" stopColor="#2f7ce0" stopOpacity="0.28" />
           <stop offset="100%" stopColor="#2f7ce0" stopOpacity="0.02" />
+        </linearGradient>
+        <linearGradient id="ls-hero-actual" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1a7f37" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#1a7f37" stopOpacity="0.01" />
         </linearGradient>
       </defs>
 
-      {/* background panel */}
-      <rect x="0" y="0" width="480" height="360" rx="20" fill="url(#ls-hero-bg)" />
-      <rect x="24" y="28" width="432" height="304" rx="14" fill="#ffffff" stroke="#d5dbe1" />
+      <rect x="0" y="0" width="560" height="400" rx="20" fill="url(#ls-hero-bg)" />
+      <rect x="20" y="20" width="520" height="360" rx="14" fill="#ffffff" stroke="#d5dbe1" />
 
       {/* window chrome */}
-      <rect x="24" y="28" width="432" height="40" rx="14" fill="#f4f6f8" />
-      <rect x="24" y="54" width="432" height="14" fill="#f4f6f8" />
-      <line x1="24" y1="68" x2="456" y2="68" stroke="#d5dbe1" />
-      <circle cx="44" cy="48" r="5" fill="#e07a6a" />
-      <circle cx="60" cy="48" r="5" fill="#f0c36a" />
-      <circle cx="76" cy="48" r="5" fill="#7bc67e" />
-      <text x="240" y="52" textAnchor="middle" fontSize="11" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Weekly schedule"}</text>
+      <rect x="20" y="20" width="520" height="40" rx="14" fill="#f4f6f8" />
+      <rect x="20" y="46" width="520" height="14" fill="#f4f6f8" />
+      <line x1="20" y1="60" x2="540" y2="60" stroke="#d5dbe1" />
+      <circle cx="40" cy="40" r="5" fill="#e07a6a" />
+      <circle cx="56" cy="40" r="5" fill="#f0c36a" />
+      <circle cx="72" cy="40" r="5" fill="#7bc67e" />
+      <text x="280" y="44" textAnchor="middle" fontSize="11" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Weekly schedule"}</text>
 
       {/* day headers */}
       {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, i) => (
         <text
           key={day}
-          x={118 + i * 46}
-          y={92}
+          x={148 + i * 54}
+          y={86}
           textAnchor="middle"
           fontSize="10"
           fill="#5b6675"
@@ -55,72 +58,93 @@ function HeroIllustration() {
 
       {/* row labels (people) */}
       {[
-        { y: 118, label: "A. Lee" },
-        { y: 154, label: "M. Patel" },
-        { y: 190, label: "J. Kim" },
-        { y: 226, label: "S. Rivera" },
+        { y: 112, label: "A. Lee" },
+        { y: 148, label: "M. Patel" },
+        { y: 184, label: "J. Kim" },
+        { y: 220, label: "S. Rivera" },
       ].map((row) => (
         <g key={row.label}>
-          <circle cx="52" cy={row.y - 4} r="10" fill="#e8eef7" stroke="#c7d7ee" />
-          <circle cx="52" cy={row.y - 7} r="3.5" fill="#9bb6de" />
-          <path d={`M45 ${row.y + 2}c0-4 14-4 14 0`} fill="#9bb6de" />
-          <text x="68" y={row.y} fontSize="10" fill="#1b2430" fontFamily="system-ui, -apple-system, sans-serif">
+          <circle cx="44" cy={row.y - 4} r="10" fill="#e8eef7" stroke="#c7d7ee" />
+          <circle cx="44" cy={row.y - 7} r="3.5" fill="#9bb6de" />
+          <path d={`M37 ${row.y + 2}c0-4 14-4 14 0`} fill="#9bb6de" />
+          <text x="60" y={row.y} fontSize="10" fill="#1b2430" fontFamily="system-ui, -apple-system, sans-serif">
             {row.label}
           </text>
         </g>
       ))}
 
       {/* grid lines */}
-      {[104, 140, 176, 212, 248].map((y) => (
-        <line key={y} x1="96" y1={y} x2="442" y2={y} stroke="#eef1f4" />
+      {[98, 134, 170, 206, 242].map((y) => (
+        <line key={y} x1={122} y1={y} x2={522} y2={y} stroke="#eef1f4" />
       ))}
-      {[96, 142, 188, 234, 280, 326, 372, 418].map((x) => (
-        <line key={x} x1={x} y1="100" x2={x} y2="248" stroke="#eef1f4" />
+      {[122, 176, 230, 284, 338, 392, 446, 500].map((x) => (
+        <line key={x} x1={x} y1={94} x2={x} y2={242} stroke="#eef1f4" />
       ))}
 
       {/* shift blocks */}
-      <rect x="100" y="108" width="82" height="22" rx="5" fill="#dbeafe" stroke="#93baf5" />
-      <text x="141" y="123" textAnchor="middle" fontSize="9" fill="#1f5fbf" fontFamily="system-ui, -apple-system, sans-serif">{"06:00–14:00"}</text>
+      <rect x="126" y="102" width="98" height="22" rx="5" fill="#dbeafe" stroke="#93baf5" />
+      <text x="175" y="117" textAnchor="middle" fontSize="9" fill="#1f5fbf" fontFamily="system-ui, -apple-system, sans-serif">{"06:00–14:00"}</text>
 
-      <rect x="284" y="108" width="82" height="22" rx="5" fill="#dbeafe" stroke="#93baf5" />
-      <text x="325" y="123" textAnchor="middle" fontSize="9" fill="#1f5fbf" fontFamily="system-ui, -apple-system, sans-serif">{"06:00–14:00"}</text>
+      <rect x="342" y="102" width="98" height="22" rx="5" fill="#dbeafe" stroke="#93baf5" />
+      <text x="391" y="117" textAnchor="middle" fontSize="9" fill="#1f5fbf" fontFamily="system-ui, -apple-system, sans-serif">{"06:00–14:00"}</text>
 
-      <rect x="146" y="144" width="82" height="22" rx="5" fill="#dcf3e3" stroke="#8fd0a6" />
-      <text x="187" y="159" textAnchor="middle" fontSize="9" fill="#1a7f37" fontFamily="system-ui, -apple-system, sans-serif">{"09:00–17:00"}</text>
+      <rect x="180" y="138" width="98" height="22" rx="5" fill="#dcf3e3" stroke="#8fd0a6" />
+      <text x="229" y="153" textAnchor="middle" fontSize="9" fill="#1a7f37" fontFamily="system-ui, -apple-system, sans-serif">{"09:00–17:00"}</text>
 
-      <rect x="330" y="144" width="82" height="22" rx="5" fill="#dcf3e3" stroke="#8fd0a6" />
-      <text x="371" y="159" textAnchor="middle" fontSize="9" fill="#1a7f37" fontFamily="system-ui, -apple-system, sans-serif">{"09:00–17:00"}</text>
+      <rect x="396" y="138" width="98" height="22" rx="5" fill="#dcf3e3" stroke="#8fd0a6" />
+      <text x="445" y="153" textAnchor="middle" fontSize="9" fill="#1a7f37" fontFamily="system-ui, -apple-system, sans-serif">{"09:00–17:00"}</text>
 
-      <rect x="100" y="180" width="128" height="22" rx="5" fill="#fff1d6" stroke="#f0c36a" />
-      <text x="164" y="195" textAnchor="middle" fontSize="9" fill="#a15c07" fontFamily="system-ui, -apple-system, sans-serif">{"14:00–22:00"}</text>
+      <rect x="126" y="174" width="152" height="22" rx="5" fill="#fff1d6" stroke="#f0c36a" />
+      <text x="202" y="189" textAnchor="middle" fontSize="9" fill="#a15c07" fontFamily="system-ui, -apple-system, sans-serif">{"14:00–22:00"}</text>
 
-      <rect x="284" y="180" width="82" height="22" rx="5" fill="#fff1d6" stroke="#f0c36a" />
-      <text x="325" y="195" textAnchor="middle" fontSize="9" fill="#a15c07" fontFamily="system-ui, -apple-system, sans-serif">{"14:00–22:00"}</text>
+      <rect x="342" y="174" width="98" height="22" rx="5" fill="#fff1d6" stroke="#f0c36a" />
+      <text x="391" y="189" textAnchor="middle" fontSize="9" fill="#a15c07" fontFamily="system-ui, -apple-system, sans-serif">{"14:00–22:00"}</text>
 
-      <rect x="192" y="216" width="82" height="22" rx="5" fill="#e8defc" stroke="#c4b0ef" />
-      <text x="233" y="231" textAnchor="middle" fontSize="9" fill="#6b4fb3" fontFamily="system-ui, -apple-system, sans-serif">{"10:00–18:00"}</text>
+      <rect x="234" y="210" width="98" height="22" rx="5" fill="#e8defc" stroke="#c4b0ef" />
+      <text x="283" y="225" textAnchor="middle" fontSize="9" fill="#6b4fb3" fontFamily="system-ui, -apple-system, sans-serif">{"10:00–18:00"}</text>
 
-      <rect x="376" y="216" width="56" height="22" rx="5" fill="#fde8e6" stroke="#f2b8b1" />
-      <text x="404" y="231" textAnchor="middle" fontSize="9" fill="#b42318" fontFamily="system-ui, -apple-system, sans-serif">{"Open"}</text>
+      <rect x="450" y="210" width="60" height="22" rx="5" fill="#fde8e6" stroke="#f2b8b1" />
+      <text x="480" y="225" textAnchor="middle" fontSize="9" fill="#b42318" fontFamily="system-ui, -apple-system, sans-serif">{"Open"}</text>
 
       {/* coverage chart */}
-      <text x="44" y="276" fontSize="10" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Coverage"}</text>
-      <rect x="44" y="286" width="200" height="36" rx="6" fill="#f8fafc" stroke="#e6ebf1" />
-      <path d="M52 314 L72 308 L92 312 L112 300 L132 296 L152 292 L172 298 L192 288 L212 290 L232 286" fill="none" stroke="#1f5fbf" strokeWidth="2" strokeLinecap="round" />
-      <path d="M52 314 L72 308 L92 312 L112 300 L132 296 L152 292 L172 298 L192 288 L212 290 L232 286 L232 318 L52 318 Z" fill="url(#ls-hero-accent)" />
-      {[[52,314],[72,308],[92,312],[112,300],[132,296],[152,292],[172,298],[192,288],[212,290],[232,286]].map(([cx, cy], i) => (
+      <text x="40" y="274" fontSize="10" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Coverage"}</text>
+      <rect x="40" y="284" width="240" height="72" rx="8" fill="#f8fafc" stroke="#e6ebf1" />
+      {/* bars */}
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const heights = [30, 38, 34, 46, 42, 28, 24];
+        const h = heights[i];
+        return (
+          <rect
+            key={i}
+            x={56 + i * 30}
+            y={344 - h}
+            width="16"
+            height={h}
+            rx="3"
+            fill="#cfe0f7"
+          />
+        );
+      })}
+      {/* coverage line */}
+      <path d="M64 330 L94 322 L124 326 L154 308 L184 304 L214 314 L244 318" fill="none" stroke="#1f5fbf" strokeWidth="2" strokeLinecap="round" />
+      <path d="M64 330 L94 322 L124 326 L154 308 L184 304 L214 314 L244 318 L244 346 L64 346 Z" fill="url(#ls-hero-accent)" />
+      {[ [64,330],[94,322],[124,326],[154,308],[184,304],[214,314],[244,318] ].map(([cx, cy], i) => (
         <circle key={i} cx={cx} cy={cy} r="2.5" fill="#1f5fbf" />
       ))}
 
-      {/* small stat card */}
-      <rect x="264" y="278" width="172" height="44" rx="8" fill="#f8fafc" stroke="#e6ebf1" />
-      <circle cx="286" cy="300" r="14" fill="#e6f4ea" />
-      <path d="M280 300 l4 4 8-9" fill="none" stroke="#1a7f37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <text x="308" y="296" fontSize="10" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Coverage on track"}</text>
-      <text x="308" y="312" fontSize="14" fontWeight="600" fill="#1b2430" fontFamily="system-ui, -apple-system, sans-serif">{"98%"}</text>
+      {/* forecast vs actual mini chart */}
+      <text x="300" y="274" fontSize="10" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Forecast vs actual"}</text>
+      <rect x="300" y="284" width="220" height="72" rx="8" fill="#f8fafc" stroke="#e6ebf1" />
+      <path d="M316 334 L346 326 L376 320 L406 314 L436 308 L466 302 L496 298" fill="none" stroke="#1f5fbf" strokeWidth="2" strokeLinecap="round" />
+      <path d="M316 338 L346 330 L376 316 L406 320 L436 306 L466 308 L496 300" fill="none" stroke="#1a7f37" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 3" />
+      <circle cx="340" cy="302" r="3" fill="#1f5fbf" />
+      <text x="348" y="305" fontSize="8" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Forecast"}</text>
+      <circle cx="400" cy="302" r="3" fill="#1a7f37" />
+      <text x="408" y="305" fontSize="8" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Actual"}</text>
     </svg>
   );
 }
+
 function FeatureIcon({ kind }: { kind: "forecast" | "schedule" | "ess" | "reports" | "import" | "admin" }) {
   const common = {
     width: 28,
@@ -187,55 +211,127 @@ function FeatureIcon({ kind }: { kind: "forecast" | "schedule" | "ess" | "report
   }
 }
 
+function TrustIcon({ kind }: { kind: "selfHosted" | "offline" | "data" | "openSource" | "noPayroll" }) {
+  const common = {
+    width: 24,
+    height: 24,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+    focusable: "false" as const,
+  };
+  switch (kind) {
+    case "selfHosted":
+      return (
+        <svg {...common}>
+          <rect x="3" y="4" width="18" height="6" rx="2" />
+          <rect x="3" y="14" width="18" height="6" rx="2" />
+          <path d="M7 7h.01M7 17h.01" />
+        </svg>
+      );
+    case "offline":
+      return (
+        <svg {...common}>
+          <path d="M2 2l20 20" />
+          <path d="M8.5 8.5A6 6 0 0 0 6 18h11a4 4 0 0 0 1-7.874" />
+          <path d="M10 5.1A6 6 0 0 1 18 10c.34 0 .67.03 1 .08" />
+        </svg>
+      );
+    case "data":
+      return (
+        <svg {...common}>
+          <path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" />
+          <path d="M9 12l2 2 4-5" />
+        </svg>
+      );
+    case "openSource":
+      return (
+        <svg {...common}>
+          <path d="M8 9l-3 3 3 3" />
+          <path d="M16 9l3 3-3 3" />
+          <path d="M13 7l-2 10" />
+        </svg>
+      );
+    case "noPayroll":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="8" />
+          <path d="M8 12h8" />
+        </svg>
+      );
+  }
+}
+
 const featureCards = [
   {
     kind: "forecast" as const,
     title: () => strings.home.featureForecastTitle,
     body: () => strings.home.featureForecastBody,
+    bullets: () => [strings.home.featureForecastBullet1, strings.home.featureForecastBullet2],
   },
   {
     kind: "schedule" as const,
     title: () => strings.home.featureScheduleTitle,
     body: () => strings.home.featureScheduleBody,
+    bullets: () => [strings.home.featureScheduleBullet1, strings.home.featureScheduleBullet2],
   },
   {
     kind: "ess" as const,
     title: () => strings.home.featureEssTitle,
     body: () => strings.home.featureEssBody,
+    bullets: () => [strings.home.featureEssBullet1, strings.home.featureEssBullet2],
   },
   {
     kind: "reports" as const,
     title: () => strings.home.featureReportsTitle,
     body: () => strings.home.featureReportsBody,
+    bullets: () => [strings.home.featureReportsBullet1, strings.home.featureReportsBullet2],
   },
   {
     kind: "import" as const,
     title: () => strings.home.featureImportTitle,
     body: () => strings.home.featureImportBody,
+    bullets: () => [strings.home.featureImportBullet1, strings.home.featureImportBullet2],
   },
   {
     kind: "admin" as const,
     title: () => strings.home.featureAdminTitle,
     body: () => strings.home.featureAdminBody,
+    bullets: () => [strings.home.featureAdminBullet1, strings.home.featureAdminBullet2],
   },
 ];
 
+const trustCards = [
+  { kind: "selfHosted" as const, title: () => strings.landing.trustSelfHostedTitle, body: () => strings.landing.trustSelfHostedBody },
+  { kind: "offline" as const, title: () => strings.landing.trustOfflineTitle, body: () => strings.landing.trustOfflineBody },
+  { kind: "data" as const, title: () => strings.landing.trustDataTitle, body: () => strings.landing.trustDataBody },
+  { kind: "openSource" as const, title: () => strings.landing.trustOpenSourceTitle, body: () => strings.landing.trustOpenSourceBody },
+  { kind: "noPayroll" as const, title: () => strings.landing.trustNoPayrollTitle, body: () => strings.landing.trustNoPayrollBody },
+];
+
+const stats = [
+  { value: () => strings.landing.statStaffValue, label: () => strings.landing.statStaffLabel },
+  { value: () => strings.landing.statInstallValue, label: () => strings.landing.statInstallLabel },
+  { value: () => strings.landing.statRolesValue, label: () => strings.landing.statRolesLabel },
+  { value: () => strings.landing.statOpenSourceValue, label: () => strings.landing.statOpenSourceLabel },
+];
+
 const howSteps = [
-  {
-    number: "1",
-    title: () => strings.landing.howStep1Title,
-    body: () => strings.landing.howStep1Body,
-  },
-  {
-    number: "2",
-    title: () => strings.landing.howStep2Title,
-    body: () => strings.landing.howStep2Body,
-  },
-  {
-    number: "3",
-    title: () => strings.landing.howStep3Title,
-    body: () => strings.landing.howStep3Body,
-  },
+  { number: "1", title: () => strings.landing.howStep1Title, body: () => strings.landing.howStep1Body },
+  { number: "2", title: () => strings.landing.howStep2Title, body: () => strings.landing.howStep2Body },
+  { number: "3", title: () => strings.landing.howStep3Title, body: () => strings.landing.howStep3Body },
+];
+
+const faqItems = [
+  { q: () => strings.landing.faq1Q, a: () => strings.landing.faq1A },
+  { q: () => strings.landing.faq2Q, a: () => strings.landing.faq2A },
+  { q: () => strings.landing.faq3Q, a: () => strings.landing.faq3A },
+  { q: () => strings.landing.faq4Q, a: () => strings.landing.faq4A },
+  { q: () => strings.landing.faq5Q, a: () => strings.landing.faq5A },
 ];
 
 export function HomePage() {
@@ -284,6 +380,12 @@ export function HomePage() {
             <a className="ls-landing-nav__link" href="#how-it-works">
               {strings.landing.navHowItWorks}
             </a>
+            <a className="ls-landing-nav__link" href="#trust">
+              {strings.landing.navTrust}
+            </a>
+            <a className="ls-landing-nav__link" href="#faq">
+              {strings.landing.navFaq}
+            </a>
           </nav>
 
           <div className="ls-landing-nav__actions">
@@ -314,7 +416,7 @@ export function HomePage() {
                   {strings.landing.heroSecondaryCta}
                 </Link>
               </div>
-              <p className="ls-landing-hero__note">{strings.home.trustData}</p>
+              <p className="ls-landing-hero__note">{strings.landing.heroNote}</p>
             </div>
             <div className="ls-landing-hero__visual">
               <HeroIllustration />
@@ -322,22 +424,14 @@ export function HomePage() {
           </div>
         </section>
 
-        <section className="ls-landing-trust" aria-label={strings.landing.trustLabel}>
-          <div className="ls-landing-trust__inner">
-            <ul className="ls-landing-trust__list">
-              {[
-                strings.home.trustSelfHosted,
-                strings.home.trustOpenSource,
-                strings.home.trustSingleTenant,
-                strings.home.trustData,
-                strings.home.trustNoPayroll,
-              ].map((item) => (
-                <li key={item} className="ls-landing-pill">
-                  <span className="ls-landing-pill__dot" aria-hidden="true" />
-                  {item}
-                </li>
-              ))}
-            </ul>
+        <section className="ls-landing-stats" aria-label={strings.landing.statsLabel}>
+          <div className="ls-landing-stats__inner">
+            {stats.map((stat) => (
+              <div className="ls-landing-stat" key={stat.label()}>
+                <p className="ls-landing-stat__value">{stat.value()}</p>
+                <p className="ls-landing-stat__label">{stat.label()}</p>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -358,17 +452,62 @@ export function HomePage() {
                   </div>
                   <h3 className="ls-landing-feature__title">{feature.title()}</h3>
                   <p className="ls-landing-feature__body">{feature.body()}</p>
+                  <ul className="ls-landing-feature__bullets">
+                    {feature.bullets().map((bullet) => (
+                      <li key={bullet} className="ls-landing-feature__bullet">
+                        <span className="ls-landing-feature__bullet-mark" aria-hidden="true">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                            <path d="M20 6 9 17l-5-5" />
+                          </svg>
+                        </span>
+                        <span>{bullet}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        <section
-          className="ls-landing-section ls-landing-section--alt"
-          id="how-it-works"
-          aria-labelledby="how-title"
-        >
+        <section className="ls-landing-section ls-landing-section--alt" id="trust" aria-labelledby="trust-title">
+          <div className="ls-landing-section__inner">
+            <div className="ls-landing-section__header">
+              <p className="ls-landing-eyebrow">{strings.landing.trustEyebrow}</p>
+              <h2 className="ls-landing-section__title" id="trust-title">
+                {strings.landing.trustTitle}
+              </h2>
+              <p className="ls-landing-section__lead">{strings.landing.trustLead}</p>
+            </div>
+            <div className="ls-landing-trust-grid">
+              {trustCards.map((card) => (
+                <article className="ls-landing-trust-card" key={card.kind}>
+                  <div className="ls-landing-trust-card__icon">
+                    <TrustIcon kind={card.kind} />
+                  </div>
+                  <h3 className="ls-landing-trust-card__title">{card.title()}</h3>
+                  <p className="ls-landing-trust-card__body">{card.body()}</p>
+                </article>
+              ))}
+            </div>
+            <ul className="ls-landing-trust__list ls-landing-trust__list--section" aria-label={strings.landing.trustLabel}>
+              {[
+                strings.home.trustSelfHosted,
+                strings.home.trustOpenSource,
+                strings.home.trustSingleTenant,
+                strings.home.trustData,
+                strings.home.trustNoPayroll,
+              ].map((item) => (
+                <li key={item} className="ls-landing-pill">
+                  <span className="ls-landing-pill__dot" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="ls-landing-section" id="how-it-works" aria-labelledby="how-title">
           <div className="ls-landing-section__inner">
             <div className="ls-landing-section__header">
               <p className="ls-landing-eyebrow">{strings.landing.howEyebrow}</p>
@@ -378,10 +517,11 @@ export function HomePage() {
               <p className="ls-landing-section__lead">{strings.landing.howLead}</p>
             </div>
             <ol className="ls-landing-steps">
-              {howSteps.map((step) => (
+              {howSteps.map((step, index) => (
                 <li className="ls-landing-step" key={step.number}>
-                  <div className="ls-landing-step__number" aria-hidden="true">
-                    {step.number}
+                  <div className="ls-landing-step__marker" aria-hidden="true">
+                    <span className="ls-landing-step__number">{step.number}</span>
+                    {index < howSteps.length - 1 && <span className="ls-landing-step__line" />}
                   </div>
                   <div className="ls-landing-step__content">
                     <h3 className="ls-landing-step__title">{step.title()}</h3>
@@ -390,6 +530,35 @@ export function HomePage() {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        <section className="ls-landing-section ls-landing-section--alt" id="faq" aria-labelledby="faq-title">
+          <div className="ls-landing-section__inner">
+            <div className="ls-landing-section__header">
+              <p className="ls-landing-eyebrow">{strings.landing.faqEyebrow}</p>
+              <h2 className="ls-landing-section__title" id="faq-title">
+                {strings.landing.faqTitle}
+              </h2>
+              <p className="ls-landing-section__lead">{strings.landing.faqLead}</p>
+            </div>
+            <div className="ls-landing-faq">
+              {faqItems.map((item) => (
+                <details className="ls-landing-faq__item" key={item.q()}>
+                  <summary className="ls-landing-faq__question">
+                    <span>{item.q()}</span>
+                    <span className="ls-landing-faq__chevron" aria-hidden="true">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </span>
+                  </summary>
+                  <div className="ls-landing-faq__answer">
+                    <p>{item.a()}</p>
+                  </div>
+                </details>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -405,10 +574,7 @@ export function HomePage() {
               <Link className="ls-button ls-landing-button--lg" to="/signup">
                 {strings.landing.ctaPrimary}
               </Link>
-              <Link
-                className="ls-button ls-button--secondary ls-landing-button--lg"
-                to="/signin"
-              >
+              <Link className="ls-button ls-button--secondary ls-landing-button--lg" to="/signin">
                 {strings.landing.ctaSecondary}
               </Link>
             </div>
@@ -421,7 +587,7 @@ export function HomePage() {
           <div className="ls-landing-footer__brand">
             <span className="ls-landing-footer__name">{strings.app.name}</span>
             <span className="ls-landing-footer__sep" aria-hidden="true">
-              ·
+              {"·"}
             </span>
             <span className="ls-landing-footer__license">{strings.landing.footerLicense}</span>
           </div>

@@ -61,7 +61,7 @@ describe("HomePage (B03a)", () => {
     );
   });
 
-  it("renders hero, trust strip, features, how-it-works, CTA band, and footer", async () => {
+  it("renders hero, stats, features, trust, how-it-works, FAQ, CTA band, and footer", async () => {
     renderWithRouter(
       <Routes>
         <Route path="/" element={<HomePage />} />
@@ -72,7 +72,18 @@ describe("HomePage (B03a)", () => {
     await screen.findByText(strings.home.headline);
     expect(screen.getByText(strings.home.intro)).toBeInTheDocument();
 
-    // Trust strip
+    // Stats strip
+    for (const label of [
+      strings.landing.statStaffValue,
+      strings.landing.statInstallValue,
+      strings.landing.statRolesValue,
+      strings.landing.statOpenSourceValue,
+    ]) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
+
+    // Trust / operations section
+    expect(screen.getByText(strings.landing.trustTitle)).toBeInTheDocument();
     for (const label of [
       strings.home.trustSelfHosted,
       strings.home.trustOpenSource,
@@ -100,6 +111,11 @@ describe("HomePage (B03a)", () => {
     expect(screen.getByText(strings.landing.howStep1Title)).toBeInTheDocument();
     expect(screen.getByText(strings.landing.howStep2Title)).toBeInTheDocument();
     expect(screen.getByText(strings.landing.howStep3Title)).toBeInTheDocument();
+
+    // FAQ
+    expect(screen.getByText(strings.landing.faqTitle)).toBeInTheDocument();
+    expect(screen.getByText(strings.landing.faq1Q)).toBeInTheDocument();
+    expect(screen.getByText(strings.landing.faq5Q)).toBeInTheDocument();
 
     // Bottom CTA
     expect(screen.getByText(strings.landing.ctaTitle)).toBeInTheDocument();
@@ -144,7 +160,9 @@ describe("HomePage (B03a)", () => {
     expect(h1).toBeInTheDocument();
     // section headings
     expect(screen.getByRole("heading", { level: 2, name: strings.landing.featuresTitle })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: strings.landing.trustTitle })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: strings.landing.howTitle })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: strings.landing.faqTitle })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: strings.landing.ctaTitle })).toBeInTheDocument();
   });
 });
