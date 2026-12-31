@@ -7171,12 +7171,12 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UpdateCheckStatusOut"];
+                    "application/json": components["schemas"]["JobOut"];
                 };
             };
         };

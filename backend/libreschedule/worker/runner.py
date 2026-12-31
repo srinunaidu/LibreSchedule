@@ -107,9 +107,29 @@ class Worker:
             listen_conn = None
             listen_raw = None
 
+        last_daily_update_check_day: str | None = None
+
+        def _maybe_schedule_daily_update_check() -> None:
+            nonlocal last_daily_update_check_day
+            day = datetime.now(UTC).strftime("%Y-%m-%d")
+            if last_daily_update_check_day == day:
+                return
+            try:
+                from libreschedule.services.system_ops import enqueue_daily_update_check
+
+                with OrmSession(engine) as db:
+                    enqueue_daily_update_check(db)
+                    db.commit()
+                last_daily_update_check_day = day
+            except Exception:
+                logger.warning("worker_daily_update_check_schedule_failed", exc_info=True)
+
+        _maybe_schedule_daily_update_check()
+
         try:
             while not self.stop_requested:
                 self.note_heartbeat()
+                _maybe_schedule_daily_update_check()
                 # Reclaim stale on each cycle.
                 try:
                     with OrmSession(engine) as db:

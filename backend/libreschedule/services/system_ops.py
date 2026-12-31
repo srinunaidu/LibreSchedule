@@ -24,6 +24,7 @@ from libreschedule.services.settings import default_for, validate_value
 
 UPDATE_CHECK_KIND = "update_check"
 UPDATE_CHECK_SCOPE = "system:update_check"
+UPDATE_CHECK_SCOPE_MANUAL = "update_check:manual"
 
 
 def _utcnow_iso() -> str:
@@ -137,6 +138,49 @@ def get_update_check_summary(db: OrmSession) -> dict[str, Any]:
         cfg["status"] = "disabled"
         cfg["enabled"] = False
     return cfg
+
+
+def daily_update_check_scope_key(*, now: datetime | None = None) -> str:
+    now = now or datetime.now(UTC)
+    day = now.strftime("%Y-%m-%d")
+    return f"update_check:daily:{day}"
+
+
+def enqueue_update_check(
+    db: OrmSession,
+    *,
+    created_by: int | None,
+    manual: bool = True,
+    now: datetime | None = None,
+) -> Job:
+    """Enqueue an update_check job. Manual runs use a stable scope to avoid spam."""
+    from libreschedule.core.jobs import enqueue_job, register_builtin_handlers
+
+    register_builtin_handlers()
+    if manual:
+        scope = UPDATE_CHECK_SCOPE_MANUAL
+        idempotency_key = None
+        # Allow a fresh manual run when no active one exists; scope_key enforces that.
+        # Use a unique idempotency_key per request is not desired; scope gives active dedupe.
+        # But enqueue_job returns existing on active scope conflict, which is fine.
+        payload: dict[str, Any] = {"trigger": "manual"}
+    else:
+        scope = daily_update_check_scope_key(now=now)
+        idempotency_key = scope
+        payload = {"trigger": "daily"}
+    return enqueue_job(
+        db,
+        kind=UPDATE_CHECK_KIND,
+        payload=payload,
+        scope_key=scope,
+        idempotency_key=idempotency_key,
+        created_by=created_by,
+    )
+
+
+def enqueue_daily_update_check(db: OrmSession, *, now: datetime | None = None) -> Job | None:
+    """Enqueue once-per-day update check (idempotent)."""
+    return enqueue_update_check(db, created_by=None, manual=False, now=now)
 
 
 def run_backup_job(ctx: JobContext, job: Job) -> dict[str, Any]:

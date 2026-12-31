@@ -210,9 +210,32 @@ def test_update_check_disabled_no_outbound_and_rbac(
     _login(client, "admin@example.com")
     csrf = _csrf(client)
     r = client.post("/api/v1/system/update-check", headers={"X-CSRF-Token": csrf})
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["status"] == "disabled"
+    assert r.status_code == 202, r.text
+    job = r.json()
+    assert job["kind"] == "update_check"
+    assert job["status"] == "queued"
+
+    # run the queued job (handler must not make outbound call when disabled)
+    from libreschedule.core.jobs import claim_next_job, register_builtin_handlers
+    from libreschedule.db import get_engine
+    from libreschedule.worker.runner import Worker
+    from sqlalchemy.orm import Session as OrmSession
+
+    register_builtin_handlers()
+    engine = get_engine()
+    worker = Worker(
+        worker_id="test-worker",
+        poll_seconds=0.1,
+        heartbeat_seconds=1.0,
+        stale_seconds=120.0,
+    )
+    with OrmSession(engine) as db:
+        claimed = claim_next_job(db, worker_id=worker.worker_id)
+        if claimed is not None:
+            jid = claimed.id
+            db.commit()
+            worker._execute_job(engine, jid)
+
     assert called["n"] == 0
 
     # analyst can read summary
@@ -276,17 +299,40 @@ def test_update_check_mocked_success(client: TestClient, monkeypatch: pytest.Mon
     assert r.status_code == 200, r.text
 
     r = client.post("/api/v1/system/update-check", headers={"X-CSRF-Token": _csrf(client)})
-    assert r.status_code == 200, r.text
+    assert r.status_code == 202, r.text
+    job = r.json()
+    assert job["kind"] == "update_check"
+    assert job["status"] == "queued"
+
+    # Execute the queued job (mocked outbound).
+    from libreschedule.core.jobs import claim_next_job, register_builtin_handlers
+    from libreschedule.db import get_engine
+    from libreschedule.worker.runner import Worker
+    from sqlalchemy.orm import Session as OrmSession
+
+    register_builtin_handlers()
+    engine = get_engine()
+    worker = Worker(
+        worker_id="test-worker",
+        poll_seconds=0.1,
+        heartbeat_seconds=1.0,
+        stale_seconds=120.0,
+    )
+    with OrmSession(engine) as db:
+        claimed = claim_next_job(db, worker_id=worker.worker_id)
+        if claimed is not None:
+            jid = claimed.id
+            db.commit()
+            worker._execute_job(engine, jid)
+
+    # cached GET
+    r = client.get("/api/v1/system/update-check")
+    assert r.status_code == 200
     body = r.json()
     assert body["status"] == "ok"
     assert body["latest"] == "v9.9.9"
     assert body["compare_url"].endswith("/v9.9.9")
     assert body["checked_at"]
-
-    # cached GET
-    r = client.get("/api/v1/system/update-check")
-    assert r.status_code == 200
-    assert r.json()["latest"] == "v9.9.9"
     get_settings.cache_clear()
 
 
@@ -372,3 +418,40 @@ def test_audit_filters_and_analyst_scope(client: TestClient) -> None:
     # analyst cannot export
     r = client.get("/api/v1/audit/export")
     assert r.status_code == 403
+
+
+@requires_live_db
+def test_update_check_daily_schedule_idempotent(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = client  # ensure DB/migrations are set up
+    monkeypatch.setenv("UPDATE_CHECK_ENABLED", "false")
+    from libreschedule.config import get_settings
+
+    get_settings.cache_clear()
+
+    from libreschedule.core.jobs import register_builtin_handlers
+    from libreschedule.db import get_engine
+    from libreschedule.services.system_ops import (
+        daily_update_check_scope_key,
+        enqueue_daily_update_check,
+    )
+    from sqlalchemy.orm import Session as OrmSession
+
+    register_builtin_handlers()
+    engine = get_engine()
+    with OrmSession(engine) as db:
+        j1 = enqueue_daily_update_check(db)
+        db.commit()
+        assert j1 is not None
+        j1_id = j1.id
+        assert j1.kind == "update_check"
+        assert j1.scope_key == daily_update_check_scope_key()
+
+    with OrmSession(engine) as db:
+        j2 = enqueue_daily_update_check(db)
+        db.commit()
+        assert j2 is not None
+        assert j2.id == j1_id  # same day => idempotent
+
+    get_settings.cache_clear()

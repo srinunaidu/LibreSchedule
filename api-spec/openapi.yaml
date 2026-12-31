@@ -6430,11 +6430,11 @@ paths:
     post:
       operationId: update_check_run
       responses:
-        '200':
+        '202':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UpdateCheckStatusOut'
+                $ref: '#/components/schemas/JobOut'
           description: Successful Response
       summary: Trigger update check (Admin only)
       tags:

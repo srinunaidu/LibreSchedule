@@ -14,12 +14,12 @@ from libreschedule.api.v1.deps_auth import (
     request_id,
 )
 from libreschedule.api.v1.deps_rbac import require_csrf, require_permission
-from libreschedule.api.v1.schemas import SystemStatusOut, UpdateCheckStatusOut
+from libreschedule.api.v1.schemas import JobOut, SystemStatusOut, UpdateCheckStatusOut
 from libreschedule.core.audit import write_audit
 from libreschedule.services.system_ops import (
+    enqueue_update_check,
     get_system_status,
     get_update_check_summary,
-    perform_update_check,
 )
 
 router = APIRouter(prefix="/system", tags=["system"])
@@ -56,7 +56,8 @@ def update_check_get(
 @router.post(
     "/update-check",
     operation_id="update_check_run",
-    response_model=UpdateCheckStatusOut,
+    response_model=JobOut,
+    status_code=202,
     summary="Trigger update check (Admin only)",
     dependencies=[Depends(require_csrf)],
     openapi_extra={"x-permission": "update_check.run"},
@@ -65,23 +66,24 @@ def update_check_run(
     request: Request,
     ctx: AuthContext = Depends(require_permission("update_check.run")),
     db: OrmSession = Depends(get_db),
-) -> UpdateCheckStatusOut:
+) -> JobOut:
     before = get_update_check_summary(db)
-    result = perform_update_check(db, actor_user_id=ctx.user.id)
+    job = enqueue_update_check(db, created_by=ctx.user.id, manual=True)
     write_audit(
         db,
         action="update_check.run",
-        resource_type="setting",
-        resource_id=None,
+        resource_type="job",
+        resource_id=job.id,
         before={
             "key": "update_check",
             "status": before.get("status"),
             "latest": before.get("latest"),
         },
         after={
-            "key": "update_check",
-            "status": result.get("status"),
-            "latest": result.get("latest"),
+            "job_id": job.id,
+            "kind": job.kind,
+            "status": job.status,
+            "scope_key": job.scope_key,
         },
         actor_user_id=ctx.user.id,
         actor_role=ctx.user.role_code,
@@ -90,4 +92,4 @@ def update_check_run(
         request_id=request_id(request),
     )
     db.flush()
-    return UpdateCheckStatusOut.model_validate(result)
+    return JobOut.model_validate(job)

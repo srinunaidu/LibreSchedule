@@ -43,7 +43,7 @@ export const systemApi = {
   async updateCheck(): Promise<ApiResult<UpdateCheck>> {
     return toResult((await raw("GET", "/api/v1/system/update-check")) as any) as any;
   },
-  runUpdateCheck(): Promise<ApiResult<UpdateCheck>> {
+  runUpdateCheck(): Promise<ApiResult<{ id: number; status: string; kind: string }>> {
     return withCsrf(async (token) => toResult((await raw("POST", "/api/v1/system/update-check", undefined, token)) as any) as any);
   },
 };
