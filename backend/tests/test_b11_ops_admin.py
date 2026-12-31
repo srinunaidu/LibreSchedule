@@ -201,7 +201,7 @@ def test_update_check_disabled_no_outbound_and_rbac(
 
     called = {"n": 0}
 
-    def _boom(*args, **kwargs):
+    def _boom(*_args: object, **_kwargs: object) -> None:
         called["n"] += 1
         raise AssertionError("outbound call must not happen when disabled")
 
@@ -246,13 +246,13 @@ def test_update_check_mocked_success(client: TestClient, monkeypatch: pytest.Mon
     get_settings.cache_clear()
 
     class _Resp:
-        def __enter__(self):
+        def __enter__(self) -> _Resp:
             return self
 
-        def __exit__(self, *a):
-            return False
+        def __exit__(self, *_a: object) -> None:
+            return None
 
-        def read(self, n=-1):
+        def read(self, _n: int = -1) -> bytes:
             return json.dumps(
                 {
                     "tag_name": "v9.9.9",
@@ -260,7 +260,10 @@ def test_update_check_mocked_success(client: TestClient, monkeypatch: pytest.Mon
                 }
             ).encode()
 
-    monkeypatch.setattr("libreschedule.services.system_ops.urlopen", lambda *a, **k: _Resp())
+    def _fake_urlopen(*_a: object, **_k: object) -> _Resp:
+        return _Resp()
+
+    monkeypatch.setattr("libreschedule.services.system_ops.urlopen", _fake_urlopen)
     # enable setting
     _login(client, "admin@example.com")
     csrf = _csrf(client)
