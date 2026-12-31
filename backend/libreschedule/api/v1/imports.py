@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 from typing import Any
@@ -673,10 +674,16 @@ def download_invites_csv(
     if not isinstance(invites, dict) or not invites.get("count"):
         raise ProblemError(status=404, code="not_found", detail="No invite CSV for this batch.")
     if invites.get("downloaded_at"):
-        raise ProblemError(status=410, code="invite_csv_already_downloaded", detail="Invite CSV was already downloaded.")
+        raise ProblemError(
+            status=410,
+            code="invite_csv_already_downloaded",
+            detail="Invite CSV was already downloaded.",
+        )
     p = invite_csv_path(batch.id)
     if not p.exists():
-        raise ProblemError(status=404, code="not_found", detail="Invite CSV is no longer available.")
+        raise ProblemError(
+            status=404, code="not_found", detail="Invite CSV is no longer available."
+        )
     data = p.read_bytes()
     _audit(
         db,
@@ -687,18 +694,18 @@ def download_invites_csv(
         after={"kind": "invites_csv", "count": invites.get("count")},
     )
     # one-time: remove file and mark downloaded
-    try:
+    with contextlib.suppress(Exception):
         p.unlink()
-    except Exception:
-        pass
     marker = p.with_suffix(".downloaded")
-    try:
+    with contextlib.suppress(Exception):
         marker.write_text("downloaded")
-    except Exception:
-        pass
     from datetime import UTC, datetime
 
-    invites2 = {**invites, "downloaded_at": datetime.now(UTC).isoformat(), "downloaded_by": ctx.user.id}
+    invites2 = {
+        **invites,
+        "downloaded_at": datetime.now(UTC).isoformat(),
+        "downloaded_by": ctx.user.id,
+    }
     batch.result = {**result, "invites": invites2}
     batch.updated_at = datetime.now(UTC)
     db.commit()

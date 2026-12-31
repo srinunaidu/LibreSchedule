@@ -5,11 +5,10 @@ import time
 from typing import Any
 
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session as OrmSession
-
 from libreschedule.core.security import hash_password
 from libreschedule.db import get_engine
 from libreschedule.models import User
+from sqlalchemy.orm import Session as OrmSession
 
 PASSWORD = "CorrectHorseBatteryStaple"
 
@@ -26,21 +25,51 @@ def bootstrap_admin(email: str = "admin@example.com") -> User:
 def login(client: TestClient, email: str, password: str = PASSWORD) -> None:
     r = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert r.status_code == 200, r.text
+    csrf_r = client.get("/api/v1/auth/csrf")
+    assert csrf_r.status_code == 200, csrf_r.text
+
+
+def csrf_headers(client: TestClient) -> dict[str, str]:
+    r = client.get("/api/v1/auth/csrf")
+    assert r.status_code == 200, r.text
+    token = str(r.json()["csrf_token"])
+    return {"X-CSRF-Token": token}
 
 
 def login_admin(client: TestClient, email: str = "admin@example.com") -> dict[str, str]:
     bootstrap_admin(email)
     login(client, email)
-    token = client.cookies.get("ls_csrf") or ""
-    return {"X-CSRF-Token": token}
+    return csrf_headers(client)
 
 
 def poll_job(client: TestClient, job_id: int, timeout: float = 15.0) -> dict[str, Any]:
+    # Execute handler inline for deterministic tests (no background worker).
+    from libreschedule.core.jobs import JobContext, get_handler
+    from libreschedule.models import Job
+
+    with OrmSession(get_engine()) as db:
+        job = db.get(Job, job_id)
+        if job is not None and job.status in {"queued", "running"}:
+            handler = get_handler(job.kind)
+            if handler is not None:
+                ctx = JobContext(db=db, job=job, worker_id="test")
+                try:
+                    result = handler(ctx, job)
+                    job.status = "succeeded"
+                    job.result = result
+                    job.finished_at = job.finished_at or __import__("datetime").datetime.now(
+                        __import__("datetime").UTC
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    job.status = "failed"
+                    job.error_message = str(exc)
+                db.commit()
+
     deadline = time.time() + timeout
     while time.time() < deadline:
         r = client.get(f"/api/v1/jobs/{job_id}")
         if r.status_code == 200:
-            data = r.json()
+            data: dict[str, Any] = r.json()
             if data["status"] in {"succeeded", "failed", "cancelled"}:
                 return data
         time.sleep(0.1)
@@ -56,7 +85,8 @@ def upload_csv(
         headers=headers,
     )
     assert r.status_code == 200, r.text
-    return r.json()["batch"]
+    data: dict[str, Any] = r.json()["batch"]
+    return data
 
 
 def run_import(
@@ -98,17 +128,17 @@ def run_import(
         headers={**headers, "Idempotency-Key": f"test-{bid}-{import_type}-{time.time()}"},
     )
     if expect_commit != 200:
-        return {
-            "status_code": r.status_code,
-            "body": r.json()
-            if r.headers.get("content-type", "").startswith("application/json")
-            else r.text,
-            "batch_id": bid,
-        }
+        body: dict[str, Any] | str
+        if r.headers.get("content-type", "").startswith("application/json"):
+            body = r.json()
+        else:
+            body = r.text
+        return {"status_code": r.status_code, "body": body, "batch_id": bid}
     assert r.status_code == 200, r.text
     batch = r.json()
     if batch.get("commit_job_id"):
         poll_job(client, batch["commit_job_id"])
     r = client.get(f"/api/v1/imports/{bid}")
     assert r.status_code == 200, r.text
-    return r.json()
+    result: dict[str, Any] = r.json()
+    return result

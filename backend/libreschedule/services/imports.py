@@ -52,6 +52,10 @@ from libreschedule.models import (
 )
 from libreschedule.services.auth import issue_user_token
 
+ResolveResult = tuple[Any, dict[str, Any] | None]
+RowResult = tuple[str, dict[str, Any] | None, dict[str, Any] | None]
+ApplyResult = tuple[str, dict[str, Any]]
+
 ALLOWED_EXTS = {".csv", ".xlsx"}
 IMPORT_KINDS_VALIDATE = "import.validate"
 IMPORT_KINDS_DRY_RUN = "import.dry_run"
@@ -591,7 +595,7 @@ def _validate_type_fields(
         wi = _norm_int(n.get("week_index"))
         if n.get("week_index") and wi is None:
             errors.append(_row_error("week_index", "bad_number", "Must be an integer"))
-        wd, werr = _parse_weekday(n.get("weekday"), "weekday")
+        _, werr = _parse_weekday(n.get("weekday"), "weekday")
         if n.get("weekday") and werr:
             errors.append(werr)
     if import_type == "employee_skills" and n.get("level") and _norm_int(n.get("level")) is None:
@@ -1274,7 +1278,7 @@ class ShiftBlocksAdapter(ImportAdapter):
     import_type = "shift_blocks"
     key_fields = ("site_code", "block_code")
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         site_code = str(n.get("site_code") or "").strip()
         code = str(n.get("block_code") or "").strip()
         name = str(n.get("name") or "").strip()
@@ -1305,7 +1309,7 @@ class ShiftBlocksAdapter(ImportAdapter):
             "window_end": et,
         }, None
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -1328,7 +1332,7 @@ class ShiftBlocksAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -1365,7 +1369,7 @@ class ShiftTemplatesAdapter(ImportAdapter):
     import_type = "shift_templates"
     key_fields = ("site_code", "template_code")
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         site_code = str(n.get("site_code") or "").strip()
         code = str(n.get("template_code") or "").strip()
         name = str(n.get("name") or "").strip()
@@ -1425,7 +1429,7 @@ class ShiftTemplatesAdapter(ImportAdapter):
             "required_skill_id": skill.id if skill else None,
         }, None
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -1436,7 +1440,7 @@ class ShiftTemplatesAdapter(ImportAdapter):
         )
         if existing is None:
             return "create", {"template_code": r["code"]}, None
-        changes = {}
+        changes: dict[str, dict[str, Any]] = {}
         for f in (
             "name",
             "start_time",
@@ -1458,7 +1462,7 @@ class ShiftTemplatesAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -1511,7 +1515,7 @@ class ShiftPatternsAdapter(ImportAdapter):
     import_type = "shift_patterns"
     key_fields = ("site_code", "pattern_code")
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         site_code = str(n.get("site_code") or "").strip()
         code = str(n.get("pattern_code") or "").strip()
         name = str(n.get("name") or "").strip()
@@ -1543,7 +1547,7 @@ class ShiftPatternsAdapter(ImportAdapter):
             )
         return {"site": site, "team": team, "code": code, "name": name, "cycle_weeks": cw}, None
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -1570,7 +1574,7 @@ class ShiftPatternsAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -1615,7 +1619,7 @@ class PatternSlotsAdapter(ImportAdapter):
     import_type = "pattern_slots"
     key_fields = ("pattern_code", "week_index", "weekday")
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         pattern_code = str(n.get("pattern_code") or "").strip()
         if not pattern_code:
             return None, _row_error("pattern_code", "missing_required", "pattern_code is required")
@@ -1656,10 +1660,10 @@ class PatternSlotsAdapter(ImportAdapter):
                 )
         return {"pattern": pattern, "week_index": wi, "weekday": wd, "template": template}, None
 
-    def _key(self, r):
+    def _key(self, r: dict[str, Any]) -> str:
         return f"{r['pattern'].code}:{r['week_index']}:{r['weekday']}"
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -1692,7 +1696,7 @@ class PatternSlotsAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -1727,7 +1731,7 @@ class EmployeesAdapter(ImportAdapter):
     key_fields = ("employee_number",)
     supports_deactivate_missing = True
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         emp_no = str(n.get("employee_number") or "").strip()
         first = str(n.get("first_name") or "").strip()
         last = str(n.get("last_name") or "").strip()
@@ -1838,7 +1842,7 @@ class EmployeesAdapter(ImportAdapter):
             }
         return changes
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -1950,7 +1954,7 @@ class EmployeesAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -2017,7 +2021,7 @@ class EmployeeSkillsAdapter(ImportAdapter):
     import_type = "employee_skills"
     key_fields = ("employee_number", "skill_code")
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         emp_no = str(n.get("employee_number") or "").strip()
         skill_code = str(n.get("skill_code") or "").strip()
         if not emp_no:
@@ -2041,7 +2045,7 @@ class EmployeeSkillsAdapter(ImportAdapter):
             return None, _row_error("level", "bad_number", "level must be an integer")
         return {"employee": emp, "skill": skill, "level": level}, None
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -2070,7 +2074,7 @@ class EmployeeSkillsAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -2094,7 +2098,7 @@ class PatternAssignmentsAdapter(ImportAdapter):
     import_type = "pattern_assignments"
     key_fields = ("employee_number", "pattern_code", "effective_from")
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         emp_no = str(n.get("employee_number") or "").strip()
         pat_code = str(n.get("pattern_code") or "").strip()
         if not emp_no:
@@ -2146,7 +2150,7 @@ class PatternAssignmentsAdapter(ImportAdapter):
                 )
         return {"employee": emp, "pattern": pat, "effective_from": ef, "effective_to": et}, None
 
-    def _find(self, db: OrmSession, r: dict[str, Any]):
+    def _find(self, db: OrmSession, r: dict[str, Any]) -> Any:
         return db.scalar(
             select(PatternAssignment).where(
                 PatternAssignment.employee_id == r["employee"].id,
@@ -2155,7 +2159,7 @@ class PatternAssignmentsAdapter(ImportAdapter):
             )
         )
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -2187,7 +2191,7 @@ class PatternAssignmentsAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -2215,7 +2219,7 @@ class AvailabilityAdapter(ImportAdapter):
     import_type = "availability"
     key_fields = ("employee_number", "weekday", "kind", "start_time", "end_time")
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         emp_no = str(n.get("employee_number") or "").strip()
         if not emp_no:
             return None, _row_error(
@@ -2259,7 +2263,7 @@ class AvailabilityAdapter(ImportAdapter):
             "end_time": et,
         }, None
 
-    def _find(self, db: OrmSession, r: dict[str, Any]):
+    def _find(self, db: OrmSession, r: dict[str, Any]) -> Any:
         q = select(AvailabilityRule).where(
             AvailabilityRule.employee_id == r["employee"].id,
             AvailabilityRule.weekday == r["weekday"],
@@ -2274,7 +2278,7 @@ class AvailabilityAdapter(ImportAdapter):
             )
         return db.scalar(q)
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -2297,7 +2301,7 @@ class AvailabilityAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -2321,7 +2325,7 @@ class TimeOffAdapter(ImportAdapter):
     import_type = "time_off"
     key_fields = ("employee_number", "type_code", "start_date", "end_date", "partial_day")
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         emp_no = str(n.get("employee_number") or "").strip()
         type_code = str(n.get("type_code") or "").strip()
         if not emp_no:
@@ -2369,7 +2373,7 @@ class TimeOffAdapter(ImportAdapter):
             "partial_day": PartialDay(pd_s),
         }, None
 
-    def _find(self, db: OrmSession, r: dict[str, Any]):
+    def _find(self, db: OrmSession, r: dict[str, Any]) -> Any:
         return db.scalar(
             select(TimeOffRequest).where(
                 TimeOffRequest.employee_id == r["employee"].id,
@@ -2380,7 +2384,7 @@ class TimeOffAdapter(ImportAdapter):
             )
         )
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -2402,7 +2406,7 @@ class TimeOffAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -2439,7 +2443,7 @@ class UsersAdapter(ImportAdapter):
     import_type = "users"
     key_fields = ("email",)
 
-    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
         email = _norm_email(n.get("email"))
         role_code = str(n.get("role_code") or "").strip().lower()
         if not email:
@@ -2465,7 +2469,7 @@ class UsersAdapter(ImportAdapter):
             "display_name": display_name,
         }, None
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         r, err = self._resolve(db, normalized)
         if err:
             return "error", None, err
@@ -2488,7 +2492,7 @@ class UsersAdapter(ImportAdapter):
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         r, err = self._resolve(db, normalized)
         if err:
             raise ValueError(err["message"])
@@ -2529,12 +2533,12 @@ class _UnsupportedAdapter(ImportAdapter):
         self._message = message
         self._code = code
 
-    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
         return "error", None, _row_error(None, self._code, self._message)
 
     def apply_row(
         self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
-    ):
+    ) -> ApplyResult:
         raise ValueError(self._message)
 
 

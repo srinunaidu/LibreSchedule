@@ -6,11 +6,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
-from sqlalchemy.orm import Session as OrmSession
-
 from libreschedule.db import get_engine
 from libreschedule.models import TokenKind, User, UserToken
+from sqlalchemy import select
+from sqlalchemy.orm import Session as OrmSession
 
 from .helpers import login_admin, run_import
 

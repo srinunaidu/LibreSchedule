@@ -65,10 +65,9 @@ def test_b13_templates_round_trip_clean(client: TestClient) -> None:
         assert r.status_code == 200
 
     # time_off needs a type in DB
-    from sqlalchemy.orm import Session as OrmSession
-
     from libreschedule.db import get_engine
     from libreschedule.models import TimeOffType
+    from sqlalchemy.orm import Session as OrmSession
 
     with OrmSession(get_engine()) as db:
         db.add(TimeOffType(code="VAC", name="Vacation", counts_as_absence=True))

@@ -2,7 +2,6 @@
 from pathlib import Path
 
 import pytest
-
 from libreschedule.errors import ProblemError
 from libreschedule.services.imports import parse_file
 

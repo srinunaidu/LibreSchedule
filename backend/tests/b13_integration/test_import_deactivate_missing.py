@@ -5,11 +5,10 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
-from sqlalchemy.orm import Session as OrmSession
-
 from libreschedule.db import get_engine
 from libreschedule.models import Employee, EmploymentStatus
+from sqlalchemy import select
+from sqlalchemy.orm import Session as OrmSession
 
 from .helpers import login_admin, run_import
 
