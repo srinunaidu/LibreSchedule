@@ -9,7 +9,7 @@ import io
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,18 +18,39 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as OrmSession
 
 from libreschedule.config import get_settings
+from libreschedule.core.audit import write_audit
 from libreschedule.core.jobs import JobContext, enqueue_job, register_builtin_handlers
+from libreschedule.core.security import generate_token, hash_password
 from libreschedule.errors import ProblemError
 from libreschedule.models import (
+    AvailabilityRule,
+    Employee,
+    EmployeeSkill,
+    EmploymentStatus,
     ImportBatch,
     ImportRow,
     ImportStatus,
     JobRole,
+    PartialDay,
+    PatternAssignment,
+    Role,
+    RuleKind,
     Setting,
+    ShiftBlock,
+    ShiftPattern,
+    ShiftPatternSlot,
+    ShiftTemplate,
     Site,
     Skill,
     Team,
+    TimeOffDay,
+    TimeOffRequest,
+    TimeOffStatus,
+    TimeOffType,
+    TokenKind,
+    User,
 )
+from libreschedule.services.auth import issue_user_token
 
 ALLOWED_EXTS = {".csv", ".xlsx"}
 IMPORT_KINDS_VALIDATE = "import.validate"
@@ -95,6 +116,22 @@ def upload_dir() -> Path:
     p = _data_dir() / "uploads"
     p.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def _imports_dir() -> Path:
+    p = _data_dir() / "imports"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def invite_csv_path(batch_id: int) -> Path:
+    p = _imports_dir() / "invites"
+    p.mkdir(parents=True, exist_ok=True)
+    return p / f"batch-{batch_id}-invites.csv"
+
+
+def invite_csv_downloaded_marker(batch_id: int) -> Path:
+    return invite_csv_path(batch_id).with_suffix(".downloaded")
 
 
 def _safe_ext(filename: str) -> str:
@@ -429,8 +466,44 @@ def _natural_key(import_type: str, n: dict[str, Any]) -> str | None:
         return f"skill:{g('skill_code')}" if g("skill_code") else None
     if import_type == "shift_blocks":
         return f"block:{g('site_code')}:{g('block_code')}" if g("block_code") else None
+    if import_type == "shift_templates":
+        return (
+            f"shift_template:{g('site_code')}:{g('template_code')}" if g("template_code") else None
+        )
+    if import_type == "shift_patterns":
+        return f"shift_pattern:{g('site_code')}:{g('pattern_code')}" if g("pattern_code") else None
+    if import_type == "pattern_slots":
+        if g("pattern_code") and g("week_index") and g("weekday"):
+            return f"pattern_slot:{g('pattern_code')}:{g('week_index')}:{g('weekday')}"
+        return None
     if import_type == "employees":
         return f"employee:{g('employee_number')}" if g("employee_number") else None
+    if import_type == "employee_skills":
+        if g("employee_number") and g("skill_code"):
+            return f"employee_skill:{g('employee_number')}:{g('skill_code')}"
+        return None
+    if import_type == "pattern_assignments":
+        if g("employee_number") and g("pattern_code") and g("effective_from"):
+            return (
+                f"pattern_assignment:{g('employee_number')}:"
+                f"{g('pattern_code')}:{g('effective_from')}"
+            )
+        return None
+    if import_type == "availability":
+        if g("employee_number") and g("weekday") and g("kind"):
+            return (
+                f"availability:{g('employee_number')}:{g('weekday')}:{g('kind')}:"
+                f"{g('start_time')}:{g('end_time')}"
+            )
+        return None
+    if import_type == "time_off":
+        if g("employee_number") and g("type_code") and g("start_date") and g("end_date"):
+            pd = g('partial_day') or 'full'
+            return (
+                f"time_off:{g('employee_number')}:{g('type_code')}:"
+                f"{g('start_date')}:{g('end_date')}:{pd}"
+            )
+        return None
     if import_type == "users":
         return f"user:{g('email')}" if g("email") else None
     # generic fallback: no within-file dup enforcement
@@ -496,6 +569,50 @@ def _validate_type_fields(
         rh = _norm_int(n.get("required_headcount"))
         if n.get("required_headcount") and rh is None:
             errors.append(_row_error("required_headcount", "bad_number", "Must be an integer"))
+    if import_type == "shift_blocks":
+        for col in ("start_time", "end_time"):
+            if n.get(col) and _parse_time(n.get(col), col)[1]:
+                errors.append(_row_error(col, "bad_time", "Expected HH:MM"))
+    if import_type == "shift_templates":
+        for col in ("start_time", "end_time"):
+            if n.get(col) and _parse_time(n.get(col), col)[1]:
+                errors.append(_row_error(col, "bad_time", "Expected HH:MM"))
+        if n.get("break_minutes") and _norm_int(n.get("break_minutes")) is None:
+            errors.append(_row_error("break_minutes", "bad_number", "Must be an integer"))
+    if import_type == "shift_patterns":
+        cw = _norm_int(n.get("cycle_weeks"))
+        if n.get("cycle_weeks") and cw is None:
+            errors.append(_row_error("cycle_weeks", "bad_number", "Must be an integer"))
+        if cw is not None and (cw < 1 or cw > 8):
+            errors.append(
+                _row_error("cycle_weeks", "contract_violation", "cycle_weeks must be 1-8")
+            )
+    if import_type == "pattern_slots":
+        wi = _norm_int(n.get("week_index"))
+        if n.get("week_index") and wi is None:
+            errors.append(_row_error("week_index", "bad_number", "Must be an integer"))
+        wd, werr = _parse_weekday(n.get("weekday"), "weekday")
+        if n.get("weekday") and werr:
+            errors.append(werr)
+    if import_type == "employee_skills" and n.get("level") and _norm_int(n.get("level")) is None:
+        errors.append(_row_error("level", "bad_number", "Must be an integer"))
+    if import_type == "pattern_assignments":
+        for col in ("effective_from", "effective_to"):
+            if n.get(col) and not _is_iso_date(n.get(col)):
+                errors.append(_row_error(col, "bad_date", "Expected YYYY-MM-DD"))
+        if (
+            _is_iso_date(n.get("effective_from"))
+            and _is_iso_date(n.get("effective_to"))
+            and str(n.get("effective_to")) < str(n.get("effective_from"))
+        ):
+            errors.append(
+                _row_error(
+                    "effective_to", "contract_violation", "effective_to must be >= effective_from"
+                )
+            )
+    if import_type == "users":
+        # email required already handled; role validated at resolve
+        pass
     if import_type == "holidays":
         pass
 
@@ -789,9 +906,119 @@ def run_dry_run(
     return out
 
 
+@dataclass
+class CommitContext:
+    actor_user_id: int | None = None
+    deactivate_missing: bool = False
+    seen_keys: set[str] = None  # type: ignore[assignment]
+    invites: list[dict[str, str]] = None  # type: ignore[assignment]
+    provisioned_user_ids: list[int] = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.seen_keys is None:
+            self.seen_keys = set()
+        if self.invites is None:
+            self.invites = []
+        if self.provisioned_user_ids is None:
+            self.provisioned_user_ids = []
+
+
+def _parse_date(v: Any, field: str) -> tuple[date | None, dict[str, str] | None]:
+    if _is_blank(v):
+        return None, None
+    s = str(v).strip()
+    try:
+        return datetime.strptime(s, "%Y-%m-%d").date(), None
+    except Exception:
+        return None, _row_error(field, "bad_date", "Expected YYYY-MM-DD")
+
+
+def _parse_time(v: Any, field: str) -> tuple[time | None, dict[str, str] | None]:
+    if _is_blank(v):
+        return None, None
+    s = str(v).strip()
+    for fmt in ("%H:%M", "%H:%M:%S"):
+        try:
+            return datetime.strptime(s, fmt).time(), None
+        except Exception:
+            pass
+    return None, _row_error(field, "bad_time", "Expected HH:MM")
+
+
+WEEKDAY_MAP = {
+    "mon": 1,
+    "monday": 1,
+    "tue": 2,
+    "tues": 2,
+    "tuesday": 2,
+    "wed": 3,
+    "wednesday": 3,
+    "thu": 4,
+    "thur": 4,
+    "thurs": 4,
+    "thursday": 4,
+    "fri": 5,
+    "friday": 5,
+    "sat": 6,
+    "saturday": 6,
+    "sun": 7,
+    "sunday": 7,
+}
+WEEKDAY_NAMES = {1: "mon", 2: "tue", 3: "wed", 4: "thu", 5: "fri", 6: "sat", 7: "sun"}
+
+
+def _parse_weekday(v: Any, field: str) -> tuple[int | None, dict[str, str] | None]:
+    if _is_blank(v):
+        return None, None
+    s = str(v).strip().lower()
+    if s in WEEKDAY_MAP:
+        return WEEKDAY_MAP[s], None
+    if s.isdigit() and 1 <= int(s) <= 7:
+        return int(s), None
+    return None, _row_error(field, "bad_enum", "Invalid weekday")
+
+
+def _compute_duration(
+    start_t: time, end_t: time, break_minutes: int
+) -> tuple[int, bool, dict[str, str] | None]:
+    sm = start_t.hour * 60 + start_t.minute
+    em = end_t.hour * 60 + end_t.minute
+    if em > sm:
+        span = em - sm
+        crosses = False
+    else:
+        span = (24 * 60 - sm) + em
+        crosses = True
+    if span <= 0 or span > 1440:
+        return 0, crosses, _row_error("duration_minutes", "invalid_duration", "Invalid shift span")
+    if break_minutes < 0 or break_minutes >= span:
+        return (
+            0,
+            crosses,
+            _row_error(
+                "break_minutes", "contract_violation", "break_minutes must be >= 0 and < shift span"
+            ),
+        )
+    dur = span - break_minutes
+    if dur <= 0 or dur > 1440:
+        return 0, crosses, _row_error("duration_minutes", "invalid_duration", "Invalid duration")
+    return dur, crosses, None
+
+
+def _norm_email(v: Any) -> str | None:
+    s = _norm_str(v)
+    return s.lower() if s else None
+
+
+def _is_true(v: Any) -> bool:
+    b = _norm_bool(v)
+    return b is True
+
+
 class ImportAdapter:
     import_type: str
     key_fields: tuple[str, ...] = ()
+    supports_deactivate_missing: bool = False
 
     def dry_run_row(
         self, db: OrmSession, normalized: dict[str, Any]
@@ -799,9 +1026,23 @@ class ImportAdapter:
         raise NotImplementedError
 
     def apply_row(
-        self, db: OrmSession, normalized: dict[str, Any]
+        self,
+        db: OrmSession,
+        normalized: dict[str, Any],
+        *,
+        context: CommitContext | None = None,
     ) -> tuple[str, dict[str, Any] | None]:
         raise NotImplementedError
+
+    def collect_seen_key(self, normalized: dict[str, Any]) -> str | None:
+        return _natural_key(self.import_type, normalized)
+
+    def deactivate_missing(self, db: OrmSession, *, seen_keys: set[str]) -> int:
+        raise ProblemError(
+            status=400,
+            code="deactivate_missing_unsupported",
+            detail=f"deactivate_missing is not supported for {self.import_type}.",
+        )
 
 
 class _SimpleCodeNameAdapter(ImportAdapter):
@@ -858,7 +1099,11 @@ class _SimpleCodeNameAdapter(ImportAdapter):
         return "skip", {"code": code}, None
 
     def apply_row(
-        self, db: OrmSession, normalized: dict[str, Any]
+        self,
+        db: OrmSession,
+        normalized: dict[str, Any],
+        *,
+        context: CommitContext | None = None,
     ) -> tuple[str, dict[str, Any] | None]:
         code = self._code(normalized)
         name = self._name(normalized)
@@ -909,17 +1154,22 @@ class SitesAdapter(_SimpleCodeNameAdapter):
         return super().dry_run_row(db, normalized)
 
     def apply_row(
-        self, db: OrmSession, normalized: dict[str, Any]
+        self,
+        db: OrmSession,
+        normalized: dict[str, Any],
+        *,
+        context: CommitContext | None = None,
     ) -> tuple[str, dict[str, Any] | None]:
         tz = _norm_str(normalized.get("timezone"))
         if not tz:
             raise ValueError("timezone is required")
-        return super().apply_row(db, normalized)
+        return super().apply_row(db, normalized, context=context)
 
 
 class TeamsAdapter(ImportAdapter):
     import_type = "teams"
     key_fields = ("team_code", "site_code")
+    supports_deactivate_missing = True
 
     def _resolve(
         self, db: OrmSession, n: dict[str, Any]
@@ -945,6 +1195,14 @@ class TeamsAdapter(ImportAdapter):
             )
         return code, name, site, None
 
+    def _seen(self, n: dict[str, Any]) -> str | None:
+        site_code = str(n.get("site_code") or "").strip().lower()
+        code = str(n.get("team_code") or "").strip().lower()
+        return f"team:{site_code}:{code}" if site_code and code else None
+
+    def collect_seen_key(self, normalized: dict[str, Any]) -> str | None:
+        return self._seen(normalized)
+
     def dry_run_row(
         self, db: OrmSession, normalized: dict[str, Any]
     ) -> tuple[str, dict[str, Any] | None, dict[str, str] | None]:
@@ -954,16 +1212,17 @@ class TeamsAdapter(ImportAdapter):
         existing = db.scalar(select(Team).where(Team.site_id == site.id, Team.code == code))
         if existing is None:
             return "create", {"team_code": code, "site_code": site.code}, None
+        changes: dict[str, Any] = {}
         if existing.name != name:
-            return (
-                "update",
-                {"team_code": code, "changes": {"name": {"from": existing.name, "to": name}}},
-                None,
-            )
+            changes["name"] = {"from": existing.name, "to": name}
+        if existing.archived_at is not None:
+            changes["archived_at"] = {"from": "archived", "to": None}
+        if changes:
+            return "update", {"team_code": code, "changes": changes}, None
         return "skip", {"team_code": code}, None
 
     def apply_row(
-        self, db: OrmSession, normalized: dict[str, Any]
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
     ) -> tuple[str, dict[str, Any] | None]:
         code, name, site, err = self._resolve(db, normalized)
         if err or site is None:
@@ -973,12 +1232,32 @@ class TeamsAdapter(ImportAdapter):
             db.add(Team(site_id=site.id, code=code, name=name))
             db.flush()
             return "create", {"team_code": code}
+        changed = False
         if existing.name != name:
             existing.name = name
+            changed = True
+        if existing.archived_at is not None:
+            existing.archived_at = None
+            changed = True
+        if changed:
             existing.updated_at = utcnow()
             db.flush()
             return "update", {"team_code": code}
         return "skip", {"team_code": code}
+
+    def deactivate_missing(self, db: OrmSession, *, seen_keys: set[str]) -> int:
+        teams = list(db.scalars(select(Team).where(Team.archived_at.is_(None))))
+        n = 0
+        for t in teams:
+            site = db.get(Site, t.site_id)
+            key = f"team:{(site.code if site else '').lower()}:{t.code.lower()}"
+            if key not in seen_keys:
+                t.archived_at = utcnow()
+                t.updated_at = utcnow()
+                n += 1
+        if n:
+            db.flush()
+        return n
 
 
 class JobRolesAdapter(_SimpleCodeNameAdapter):
@@ -991,12 +1270,1316 @@ class SkillsAdapter(_SimpleCodeNameAdapter):
         super().__init__("skills", Skill, "skill_code", "name")
 
 
+class ShiftBlocksAdapter(ImportAdapter):
+    import_type = "shift_blocks"
+    key_fields = ("site_code", "block_code")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        site_code = str(n.get("site_code") or "").strip()
+        code = str(n.get("block_code") or "").strip()
+        name = str(n.get("name") or "").strip()
+        if not site_code or not code or not name:
+            missing = "site_code" if not site_code else ("block_code" if not code else "name")
+            return None, _row_error(missing, "missing_required", f"{missing} is required")
+        site = db.scalar(select(Site).where(Site.code == site_code))
+        if site is None:
+            return None, _row_error("site_code", "unknown_site", f"Unknown site_code '{site_code}'")
+        st, err = _parse_time(n.get("start_time"), "start_time")
+        et, err2 = _parse_time(n.get("end_time"), "end_time")
+        err = err or err2
+        if not _is_blank(n.get("start_time")) and st is None and err is None:
+            err = _row_error("start_time", "bad_time", "Expected HH:MM")
+        if not _is_blank(n.get("end_time")) and et is None and err is None:
+            err = _row_error("end_time", "bad_time", "Expected HH:MM")
+        if st is None:
+            err = err or _row_error("start_time", "missing_required", "start_time is required")
+        if et is None:
+            err = err or _row_error("end_time", "missing_required", "end_time is required")
+        if err:
+            return None, err
+        return {
+            "site": site,
+            "code": code,
+            "name": name,
+            "window_start": st,
+            "window_end": et,
+        }, None
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = db.scalar(
+            select(ShiftBlock).where(
+                ShiftBlock.site_id == r["site"].id, ShiftBlock.code == r["code"]
+            )
+        )
+        if existing is None:
+            return "create", {"block_code": r["code"]}, None
+        changes = {}
+        for f in ("name", "window_start", "window_end"):
+            if getattr(existing, f) != r[f]:
+                changes[f] = {"from": str(getattr(existing, f)), "to": str(r[f])}
+        return (
+            ("update", {"block_code": r["code"], "changes": changes}, None)
+            if changes
+            else ("skip", {"block_code": r["code"]}, None)
+        )
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = db.scalar(
+            select(ShiftBlock).where(
+                ShiftBlock.site_id == r["site"].id, ShiftBlock.code == r["code"]
+            )
+        )
+        if existing is None:
+            db.add(
+                ShiftBlock(
+                    site_id=r["site"].id,
+                    code=r["code"],
+                    name=r["name"],
+                    window_start=r["window_start"],
+                    window_end=r["window_end"],
+                )
+            )
+            db.flush()
+            return "create", {"block_code": r["code"]}
+        changed = False
+        for f in ("name", "window_start", "window_end"):
+            if getattr(existing, f) != r[f]:
+                setattr(existing, f, r[f])
+                changed = True
+        if changed:
+            existing.updated_at = utcnow()
+            db.flush()
+            return "update", {"block_code": r["code"]}
+        return "skip", {"block_code": r["code"]}
+
+
+class ShiftTemplatesAdapter(ImportAdapter):
+    import_type = "shift_templates"
+    key_fields = ("site_code", "template_code")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        site_code = str(n.get("site_code") or "").strip()
+        code = str(n.get("template_code") or "").strip()
+        name = str(n.get("name") or "").strip()
+        block_code = str(n.get("block_code") or "").strip()
+        if not site_code or not code or not name or not block_code:
+            for k in ("site_code", "template_code", "name", "block_code"):
+                if not str(n.get(k) or "").strip():
+                    return None, _row_error(k, "missing_required", f"{k} is required")
+        site = db.scalar(select(Site).where(Site.code == site_code))
+        if site is None:
+            return None, _row_error("site_code", "unknown_site", f"Unknown site_code '{site_code}'")
+        block = db.scalar(
+            select(ShiftBlock).where(ShiftBlock.site_id == site.id, ShiftBlock.code == block_code)
+        )
+        if block is None:
+            return None, _row_error(
+                "block_code", "unknown_shift_block", f"Unknown block_code '{block_code}' for site"
+            )
+        st, e1 = _parse_time(n.get("start_time"), "start_time")
+        et, e2 = _parse_time(n.get("end_time"), "end_time")
+        err = e1 or e2
+        if st is None:
+            err = err or _row_error("start_time", "missing_required", "start_time is required")
+        if et is None:
+            err = err or _row_error("end_time", "missing_required", "end_time is required")
+        bm = _norm_int(n.get("break_minutes"))
+        if _is_blank(n.get("break_minutes")) or bm is None:
+            err = err or _row_error(
+                "break_minutes",
+                "missing_required" if _is_blank(n.get("break_minutes")) else "bad_number",
+                "break_minutes is required",
+            )
+        if err:
+            return None, err
+        assert st and et and bm is not None
+        dur, crosses, derr = _compute_duration(st, et, bm)
+        if derr:
+            return None, derr
+        skill = None
+        skill_code = _norm_str(n.get("required_skill_code"))
+        if skill_code:
+            skill = db.scalar(select(Skill).where(Skill.code == skill_code))
+            if skill is None:
+                return None, _row_error(
+                    "required_skill_code", "unknown_skill", f"Unknown skill_code '{skill_code}'"
+                )
+        return {
+            "site": site,
+            "code": code,
+            "name": name,
+            "block": block,
+            "start_time": st,
+            "end_time": et,
+            "break_minutes": bm,
+            "duration_minutes": dur,
+            "crosses_midnight": crosses,
+            "required_skill_id": skill.id if skill else None,
+        }, None
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = db.scalar(
+            select(ShiftTemplate).where(
+                ShiftTemplate.site_id == r["site"].id, ShiftTemplate.code == r["code"]
+            )
+        )
+        if existing is None:
+            return "create", {"template_code": r["code"]}, None
+        changes = {}
+        for f in (
+            "name",
+            "start_time",
+            "end_time",
+            "break_minutes",
+            "duration_minutes",
+            "crosses_midnight",
+            "required_skill_id",
+        ):
+            if getattr(existing, f) != r[f]:
+                changes[f] = {"from": str(getattr(existing, f)), "to": str(r[f])}
+        if existing.shift_block_id != r["block"].id:
+            changes["shift_block_id"] = {"from": existing.shift_block_id, "to": r["block"].id}
+        return (
+            ("update", {"template_code": r["code"], "changes": changes}, None)
+            if changes
+            else ("skip", {"template_code": r["code"]}, None)
+        )
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = db.scalar(
+            select(ShiftTemplate).where(
+                ShiftTemplate.site_id == r["site"].id, ShiftTemplate.code == r["code"]
+            )
+        )
+        if existing is None:
+            db.add(
+                ShiftTemplate(
+                    site_id=r["site"].id,
+                    shift_block_id=r["block"].id,
+                    code=r["code"],
+                    name=r["name"],
+                    start_time=r["start_time"],
+                    end_time=r["end_time"],
+                    duration_minutes=r["duration_minutes"],
+                    break_minutes=r["break_minutes"],
+                    crosses_midnight=r["crosses_midnight"],
+                    required_skill_id=r["required_skill_id"],
+                )
+            )
+            db.flush()
+            return "create", {"template_code": r["code"]}
+        changed = False
+        if existing.shift_block_id != r["block"].id:
+            existing.shift_block_id = r["block"].id
+            changed = True
+        for f in (
+            "name",
+            "start_time",
+            "end_time",
+            "break_minutes",
+            "duration_minutes",
+            "crosses_midnight",
+            "required_skill_id",
+        ):
+            if getattr(existing, f) != r[f]:
+                setattr(existing, f, r[f])
+                changed = True
+        if changed:
+            existing.updated_at = utcnow()
+            db.flush()
+            return "update", {"template_code": r["code"]}
+        return "skip", {"template_code": r["code"]}
+
+
+class ShiftPatternsAdapter(ImportAdapter):
+    import_type = "shift_patterns"
+    key_fields = ("site_code", "pattern_code")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        site_code = str(n.get("site_code") or "").strip()
+        code = str(n.get("pattern_code") or "").strip()
+        name = str(n.get("name") or "").strip()
+        if not site_code or not code or not name:
+            for k in ("site_code", "pattern_code", "name"):
+                if not str(n.get(k) or "").strip():
+                    return None, _row_error(k, "missing_required", f"{k} is required")
+        site = db.scalar(select(Site).where(Site.code == site_code))
+        if site is None:
+            return None, _row_error("site_code", "unknown_site", f"Unknown site_code '{site_code}'")
+        team = None
+        team_code = _norm_str(n.get("team_code"))
+        if team_code:
+            team = db.scalar(select(Team).where(Team.site_id == site.id, Team.code == team_code))
+            if team is None:
+                return None, _row_error(
+                    "team_code", "unknown_team", f"Unknown team_code '{team_code}' for site"
+                )
+        cw = _norm_int(n.get("cycle_weeks"))
+        if cw is None:
+            return None, _row_error(
+                "cycle_weeks",
+                "bad_number" if not _is_blank(n.get("cycle_weeks")) else "missing_required",
+                "cycle_weeks must be an integer 1-8",
+            )
+        if cw < 1 or cw > 8:
+            return None, _row_error(
+                "cycle_weeks", "contract_violation", "cycle_weeks must be between 1 and 8"
+            )
+        return {"site": site, "team": team, "code": code, "name": name, "cycle_weeks": cw}, None
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = db.scalar(
+            select(ShiftPattern).where(
+                ShiftPattern.site_id == r["site"].id, ShiftPattern.code == r["code"]
+            )
+        )
+        if existing is None:
+            return "create", {"pattern_code": r["code"]}, None
+        changes = {}
+        if existing.name != r["name"]:
+            changes["name"] = {"from": existing.name, "to": r["name"]}
+        if existing.cycle_weeks != r["cycle_weeks"]:
+            changes["cycle_weeks"] = {"from": existing.cycle_weeks, "to": r["cycle_weeks"]}
+        new_team_id = r["team"].id if r["team"] else None
+        if existing.team_id != new_team_id:
+            changes["team_id"] = {"from": existing.team_id, "to": new_team_id}
+        return (
+            ("update", {"pattern_code": r["code"], "changes": changes}, None)
+            if changes
+            else ("skip", {"pattern_code": r["code"]}, None)
+        )
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = db.scalar(
+            select(ShiftPattern).where(
+                ShiftPattern.site_id == r["site"].id, ShiftPattern.code == r["code"]
+            )
+        )
+        team_id = r["team"].id if r["team"] else None
+        if existing is None:
+            # anchor_date default to today (required by model); import doesn't carry it
+            db.add(
+                ShiftPattern(
+                    site_id=r["site"].id,
+                    team_id=team_id,
+                    code=r["code"],
+                    name=r["name"],
+                    cycle_weeks=r["cycle_weeks"],
+                    anchor_date=date.today(),
+                )
+            )
+            db.flush()
+            return "create", {"pattern_code": r["code"]}
+        changed = False
+        if existing.name != r["name"]:
+            existing.name = r["name"]
+            changed = True
+        if existing.cycle_weeks != r["cycle_weeks"]:
+            existing.cycle_weeks = r["cycle_weeks"]
+            changed = True
+        if existing.team_id != team_id:
+            existing.team_id = team_id
+            changed = True
+        if changed:
+            existing.updated_at = utcnow()
+            db.flush()
+            return "update", {"pattern_code": r["code"]}
+        return "skip", {"pattern_code": r["code"]}
+
+
+class PatternSlotsAdapter(ImportAdapter):
+    import_type = "pattern_slots"
+    key_fields = ("pattern_code", "week_index", "weekday")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        pattern_code = str(n.get("pattern_code") or "").strip()
+        if not pattern_code:
+            return None, _row_error("pattern_code", "missing_required", "pattern_code is required")
+        pattern = db.scalar(select(ShiftPattern).where(ShiftPattern.code == pattern_code))
+        if pattern is None:
+            return None, _row_error(
+                "pattern_code", "unknown_shift_pattern", f"Unknown pattern_code '{pattern_code}'"
+            )
+        wi = _norm_int(n.get("week_index"))
+        if wi is None:
+            return None, _row_error(
+                "week_index",
+                "bad_number" if not _is_blank(n.get("week_index")) else "missing_required",
+                "week_index is required",
+            )
+        if wi < 0 or wi >= pattern.cycle_weeks:
+            return None, _row_error(
+                "week_index",
+                "contract_violation",
+                f"week_index must be 0..{pattern.cycle_weeks - 1}",
+            )
+        wd, werr = _parse_weekday(n.get("weekday"), "weekday")
+        if werr or wd is None:
+            return None, werr or _row_error("weekday", "missing_required", "weekday is required")
+        template = None
+        template_code = _norm_str(n.get("template_code"))
+        if template_code:
+            template = db.scalar(
+                select(ShiftTemplate).where(
+                    ShiftTemplate.site_id == pattern.site_id, ShiftTemplate.code == template_code
+                )
+            )
+            if template is None:
+                return None, _row_error(
+                    "template_code",
+                    "unknown_shift_template",
+                    f"Unknown template_code '{template_code}' for pattern site",
+                )
+        return {"pattern": pattern, "week_index": wi, "weekday": wd, "template": template}, None
+
+    def _key(self, r):
+        return f"{r['pattern'].code}:{r['week_index']}:{r['weekday']}"
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = db.scalar(
+            select(ShiftPatternSlot).where(
+                ShiftPatternSlot.pattern_id == r["pattern"].id,
+                ShiftPatternSlot.week_index == r["week_index"],
+                ShiftPatternSlot.weekday == r["weekday"],
+            )
+        )
+        tid = r["template"].id if r["template"] else None
+        if existing is None:
+            return (
+                "create",
+                {"slot": self._key(r), "template": (r["template"].code if r["template"] else None)},
+                None,
+            )
+        if existing.shift_template_id != tid:
+            return (
+                "update",
+                {
+                    "slot": self._key(r),
+                    "changes": {
+                        "shift_template_id": {"from": existing.shift_template_id, "to": tid}
+                    },
+                },
+                None,
+            )
+        return "skip", {"slot": self._key(r)}, None
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        tid = r["template"].id if r["template"] else None
+        existing = db.scalar(
+            select(ShiftPatternSlot).where(
+                ShiftPatternSlot.pattern_id == r["pattern"].id,
+                ShiftPatternSlot.week_index == r["week_index"],
+                ShiftPatternSlot.weekday == r["weekday"],
+            )
+        )
+        if existing is None:
+            db.add(
+                ShiftPatternSlot(
+                    pattern_id=r["pattern"].id,
+                    week_index=r["week_index"],
+                    weekday=r["weekday"],
+                    shift_template_id=tid,
+                )
+            )
+            db.flush()
+            return "create", {"slot": self._key(r)}
+        if existing.shift_template_id != tid:
+            existing.shift_template_id = tid
+            db.flush()
+            return "update", {"slot": self._key(r)}
+        return "skip", {"slot": self._key(r)}
+
+
+class EmployeesAdapter(ImportAdapter):
+    import_type = "employees"
+    key_fields = ("employee_number",)
+    supports_deactivate_missing = True
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        emp_no = str(n.get("employee_number") or "").strip()
+        first = str(n.get("first_name") or "").strip()
+        last = str(n.get("last_name") or "").strip()
+        site_code = str(n.get("site_code") or "").strip()
+        team_code = str(n.get("team_code") or "").strip()
+        role_code = str(n.get("role_code") or "").strip()
+        if not emp_no or not first or not last or not site_code or not team_code or not role_code:
+            for k in (
+                "employee_number",
+                "first_name",
+                "last_name",
+                "site_code",
+                "team_code",
+                "role_code",
+            ):
+                if not str(n.get(k) or "").strip():
+                    return None, _row_error(k, "missing_required", f"{k} is required")
+        site = db.scalar(select(Site).where(Site.code == site_code))
+        if site is None:
+            return None, _row_error("site_code", "unknown_site", f"Unknown site_code '{site_code}'")
+        team = db.scalar(select(Team).where(Team.site_id == site.id, Team.code == team_code))
+        if team is None:
+            return None, _row_error(
+                "team_code", "unknown_team", f"Unknown team_code '{team_code}' for site"
+            )
+        role = db.scalar(select(JobRole).where(JobRole.code == role_code))
+        if role is None:
+            return None, _row_error("role_code", "unknown_role", f"Unknown role_code '{role_code}'")
+        ch = _norm_float(n.get("contracted_hours_per_week"))
+        mh = _norm_float(n.get("max_hours_per_week"))
+        if ch is None:
+            return None, _row_error(
+                "contracted_hours_per_week",
+                "bad_number"
+                if not _is_blank(n.get("contracted_hours_per_week"))
+                else "missing_required",
+                "contracted_hours_per_week is required",
+            )
+        if mh is None:
+            return None, _row_error(
+                "max_hours_per_week",
+                "bad_number" if not _is_blank(n.get("max_hours_per_week")) else "missing_required",
+                "max_hours_per_week is required",
+            )
+        if not (ch > 0 and ch <= mh and mh <= 168):
+            return None, _row_error(
+                "max_hours_per_week",
+                "contract_violation",
+                "Hours must satisfy 0 < contracted <= max <= 168",
+            )
+        status_s = (_norm_str(n.get("employment_status")) or "active").lower()
+        if status_s not in {"active", "leave", "inactive", "terminated"}:
+            return None, _row_error("employment_status", "bad_enum", "Invalid employment_status")
+        sd, sd_err = _parse_date(n.get("seniority_date"), "seniority_date")
+        if sd_err:
+            return None, sd_err
+        email = _norm_email(n.get("email"))
+        create_ess = _norm_bool(n.get("create_ess_account"))
+        if not _is_blank(n.get("create_ess_account")) and create_ess is None:
+            return None, _row_error("create_ess_account", "bad_bool", "Expected true/false")
+        return {
+            "employee_number": emp_no,
+            "first_name": first,
+            "last_name": last,
+            "email": email,
+            "site": site,
+            "team": team,
+            "job_role": role,
+            "employment_status": EmploymentStatus(status_s),
+            "contracted_hours_per_week": ch,
+            "max_hours_per_week": mh,
+            "seniority_date": sd,
+            "create_ess_account": bool(create_ess),
+        }, None
+
+    def _diff(self, existing: Employee, r: dict[str, Any]) -> dict[str, Any]:
+        changes = {}
+        for f in ("first_name", "last_name", "email"):
+            old = getattr(existing, f)
+            new = r[f]
+            if (old or None) != (new or None):
+                changes[f] = {"from": old, "to": new}
+        if existing.site_id != r["site"].id:
+            changes["site_id"] = {"from": existing.site_id, "to": r["site"].id}
+        if existing.team_id != r["team"].id:
+            changes["team_id"] = {"from": existing.team_id, "to": r["team"].id}
+        if existing.job_role_id != r["job_role"].id:
+            changes["job_role_id"] = {"from": existing.job_role_id, "to": r["job_role"].id}
+        if existing.employment_status != r["employment_status"]:
+            changes["employment_status"] = {
+                "from": existing.employment_status.value,
+                "to": r["employment_status"].value,
+            }
+        if float(existing.contracted_hours_per_week) != float(r["contracted_hours_per_week"]):
+            changes["contracted_hours_per_week"] = {
+                "from": str(existing.contracted_hours_per_week),
+                "to": str(r["contracted_hours_per_week"]),
+            }
+        if float(existing.max_hours_per_week) != float(r["max_hours_per_week"]):
+            changes["max_hours_per_week"] = {
+                "from": str(existing.max_hours_per_week),
+                "to": str(r["max_hours_per_week"]),
+            }
+        if existing.seniority_date != r["seniority_date"]:
+            changes["seniority_date"] = {
+                "from": str(existing.seniority_date) if existing.seniority_date else None,
+                "to": str(r["seniority_date"]) if r["seniority_date"] else None,
+            }
+        return changes
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = db.scalar(
+            select(Employee).where(Employee.employee_number == r["employee_number"])
+        )
+        if existing is None:
+            return "create", {"employee_number": r["employee_number"]}, None
+        changes = self._diff(existing, r)
+        # note provisioning in dry-run diff if would create
+        if r["create_ess_account"] and r["email"]:
+            linked = db.scalar(
+                select(User).where(User.employee_id == existing.id, User.role_code == "ess")
+            )
+            by_email = db.scalar(select(User).where(User.email == r["email"]))
+            if not linked and not by_email:
+                changes["provision_ess"] = {"from": None, "to": "invite"}
+        return (
+            ("update", {"employee_number": r["employee_number"], "changes": changes}, None)
+            if changes
+            else ("skip", {"employee_number": r["employee_number"]}, None)
+        )
+
+    def _maybe_provision(
+        self,
+        db: OrmSession,
+        *,
+        employee: Employee,
+        r: dict[str, Any],
+        context: CommitContext | None,
+    ) -> str | None:
+        if not r["create_ess_account"] or not r["email"] or context is None:
+            return None
+        # existing linked ESS user
+        linked = db.scalar(
+            select(User).where(User.employee_id == employee.id, User.role_code == "ess")
+        )
+        if linked is not None:
+            return "existing_linked_account"
+        by_email = db.scalar(select(User).where(User.email == r["email"]))
+        if by_email is not None:
+            # link if same person? don't create second account
+            if by_email.employee_id is None and by_email.role_code == "ess":
+                by_email.employee_id = employee.id
+                by_email.updated_at = utcnow()
+                db.flush()
+                return "linked_existing_user"
+            return "email_already_has_account"
+        # create ESS user
+        user = User(
+            email=r["email"],
+            display_name=f"{r['first_name']} {r['last_name']}".strip(),
+            role_code="ess",
+            employee_id=employee.id,
+            active=True,
+            must_change_password=True,
+            password_hash=hash_password(generate_token()),
+        )
+        db.add(user)
+        db.flush()
+        token = issue_user_token(db, user, TokenKind.INVITE, 24 * 7)
+        context.invites.append(
+            {
+                "employee_number": r["employee_number"],
+                "email": r["email"],
+                "user_id": str(user.id),
+                "token": token,
+            }
+        )
+        context.provisioned_user_ids.append(user.id)
+        # audit without token
+        write_audit(
+            db,
+            action="user.invite",
+            resource_type="user",
+            resource_id=user.id,
+            before=None,
+            after={
+                "email": r["email"],
+                "employee_id": employee.id,
+                "source": "import",
+                "role": "ess",
+            },
+            actor_user_id=context.actor_user_id,
+            actor_role=None,
+            ip=None,
+            user_agent=None,
+            request_id=None,
+        )
+        write_audit(
+            db,
+            action="user.create",
+            resource_type="user",
+            resource_id=user.id,
+            before=None,
+            after={
+                "email": r["email"],
+                "employee_id": employee.id,
+                "source": "import",
+                "role": "ess",
+            },
+            actor_user_id=context.actor_user_id,
+            actor_role=None,
+            ip=None,
+            user_agent=None,
+            request_id=None,
+        )
+        return "invited"
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = db.scalar(
+            select(Employee).where(Employee.employee_number == r["employee_number"])
+        )
+        if existing is None:
+            emp = Employee(
+                employee_number=r["employee_number"],
+                first_name=r["first_name"],
+                last_name=r["last_name"],
+                email=r["email"],
+                site_id=r["site"].id,
+                team_id=r["team"].id,
+                job_role_id=r["job_role"].id,
+                employment_status=r["employment_status"],
+                contracted_hours_per_week=r["contracted_hours_per_week"],
+                max_hours_per_week=r["max_hours_per_week"],
+                seniority_date=r["seniority_date"],
+            )
+            db.add(emp)
+            db.flush()
+            prov = self._maybe_provision(db, employee=emp, r=r, context=context)
+            return "create", {"employee_number": r["employee_number"], "provisioning": prov}
+        changes = self._diff(existing, r)
+        for f in ("first_name", "last_name", "email", "seniority_date"):
+            setattr(existing, f, r[f])
+        existing.site_id = r["site"].id
+        existing.team_id = r["team"].id
+        existing.job_role_id = r["job_role"].id
+        existing.employment_status = r["employment_status"]
+        existing.contracted_hours_per_week = r["contracted_hours_per_week"]
+        existing.max_hours_per_week = r["max_hours_per_week"]
+        if changes:
+            existing.updated_at = utcnow()
+        db.flush()
+        prov = self._maybe_provision(db, employee=existing, r=r, context=context)
+        if prov in {"invited", "linked_existing_user"}:
+            return "update", {"employee_number": r["employee_number"], "provisioning": prov}
+        if changes:
+            return "update", {"employee_number": r["employee_number"], "provisioning": prov}
+        return "skip", {"employee_number": r["employee_number"], "provisioning": prov}
+
+    def collect_seen_key(self, normalized: dict[str, Any]) -> str | None:
+        v = str(normalized.get("employee_number") or "").strip().lower()
+        return f"employee:{v}" if v else None
+
+    def deactivate_missing(self, db: OrmSession, *, seen_keys: set[str]) -> int:
+        emps = list(db.scalars(select(Employee).where(Employee.archived_at.is_(None))))
+        n = 0
+        for e in emps:
+            key = f"employee:{e.employee_number.lower()}"
+            if key not in seen_keys:
+                e.archived_at = utcnow()
+                e.employment_status = EmploymentStatus.INACTIVE
+                e.updated_at = utcnow()
+                n += 1
+        if n:
+            db.flush()
+        return n
+
+
+class EmployeeSkillsAdapter(ImportAdapter):
+    import_type = "employee_skills"
+    key_fields = ("employee_number", "skill_code")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        emp_no = str(n.get("employee_number") or "").strip()
+        skill_code = str(n.get("skill_code") or "").strip()
+        if not emp_no:
+            return None, _row_error(
+                "employee_number", "missing_required", "employee_number is required"
+            )
+        if not skill_code:
+            return None, _row_error("skill_code", "missing_required", "skill_code is required")
+        emp = db.scalar(select(Employee).where(Employee.employee_number == emp_no))
+        if emp is None:
+            return None, _row_error(
+                "employee_number", "unknown_employee", f"Unknown employee_number '{emp_no}'"
+            )
+        skill = db.scalar(select(Skill).where(Skill.code == skill_code))
+        if skill is None:
+            return None, _row_error(
+                "skill_code", "unknown_skill", f"Unknown skill_code '{skill_code}'"
+            )
+        level = _norm_int(n.get("level"))
+        if not _is_blank(n.get("level")) and level is None:
+            return None, _row_error("level", "bad_number", "level must be an integer")
+        return {"employee": emp, "skill": skill, "level": level}, None
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = db.get(EmployeeSkill, (r["employee"].id, r["skill"].id))
+        if existing is None:
+            return (
+                "create",
+                {"employee_number": r["employee"].employee_number, "skill_code": r["skill"].code},
+                None,
+            )
+        if existing.level != r["level"]:
+            return (
+                "update",
+                {
+                    "employee_number": r["employee"].employee_number,
+                    "skill_code": r["skill"].code,
+                    "changes": {"level": {"from": existing.level, "to": r["level"]}},
+                },
+                None,
+            )
+        return (
+            "skip",
+            {"employee_number": r["employee"].employee_number, "skill_code": r["skill"].code},
+            None,
+        )
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = db.get(EmployeeSkill, (r["employee"].id, r["skill"].id))
+        if existing is None:
+            db.add(
+                EmployeeSkill(
+                    employee_id=r["employee"].id, skill_id=r["skill"].id, level=r["level"]
+                )
+            )
+            db.flush()
+            return "create", {"employee_number": r["employee"].employee_number}
+        if existing.level != r["level"]:
+            existing.level = r["level"]
+            db.flush()
+            return "update", {"employee_number": r["employee"].employee_number}
+        return "skip", {"employee_number": r["employee"].employee_number}
+
+
+class PatternAssignmentsAdapter(ImportAdapter):
+    import_type = "pattern_assignments"
+    key_fields = ("employee_number", "pattern_code", "effective_from")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        emp_no = str(n.get("employee_number") or "").strip()
+        pat_code = str(n.get("pattern_code") or "").strip()
+        if not emp_no:
+            return None, _row_error(
+                "employee_number", "missing_required", "employee_number is required"
+            )
+        if not pat_code:
+            return None, _row_error("pattern_code", "missing_required", "pattern_code is required")
+        emp = db.scalar(select(Employee).where(Employee.employee_number == emp_no))
+        if emp is None:
+            return None, _row_error(
+                "employee_number", "unknown_employee", f"Unknown employee_number '{emp_no}'"
+            )
+        pat = db.scalar(select(ShiftPattern).where(ShiftPattern.code == pat_code))
+        if pat is None:
+            return None, _row_error(
+                "pattern_code", "unknown_shift_pattern", f"Unknown pattern_code '{pat_code}'"
+            )
+        ef, e1 = _parse_date(n.get("effective_from"), "effective_from")
+        et, e2 = _parse_date(n.get("effective_to"), "effective_to")
+        err = e1 or e2
+        if ef is None:
+            err = err or _row_error(
+                "effective_from", "missing_required", "effective_from is required"
+            )
+        if err:
+            return None, err
+        assert ef is not None
+        if et is not None and et < ef:
+            return None, _row_error(
+                "effective_to", "contract_violation", "effective_to must be >= effective_from"
+            )
+        # overlap check against existing other rows
+        q = select(PatternAssignment).where(PatternAssignment.employee_id == emp.id)
+        for other in db.scalars(q):
+            # same natural key is update/skip, not overlap
+            if other.pattern_id == pat.id and other.effective_from == ef:
+                continue
+            o_start = other.effective_from
+            o_end = other.effective_to
+            n_start = ef
+            n_end = et
+            # overlap if ranges intersect (open end = infinite)
+            o_end_cmp = o_end or date.max
+            n_end_cmp = n_end or date.max
+            if n_start <= o_end_cmp and o_start <= n_end_cmp:
+                return None, _row_error(
+                    None, "overlap", "Overlapping pattern assignment for employee"
+                )
+        return {"employee": emp, "pattern": pat, "effective_from": ef, "effective_to": et}, None
+
+    def _find(self, db: OrmSession, r: dict[str, Any]):
+        return db.scalar(
+            select(PatternAssignment).where(
+                PatternAssignment.employee_id == r["employee"].id,
+                PatternAssignment.pattern_id == r["pattern"].id,
+                PatternAssignment.effective_from == r["effective_from"],
+            )
+        )
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = self._find(db, r)
+        if existing is None:
+            return (
+                "create",
+                {
+                    "employee_number": r["employee"].employee_number,
+                    "pattern_code": r["pattern"].code,
+                },
+                None,
+            )
+        if existing.effective_to != r["effective_to"]:
+            return (
+                "update",
+                {
+                    "employee_number": r["employee"].employee_number,
+                    "changes": {
+                        "effective_to": {
+                            "from": str(existing.effective_to),
+                            "to": str(r["effective_to"]),
+                        }
+                    },
+                },
+                None,
+            )
+        return "skip", {"employee_number": r["employee"].employee_number}, None
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = self._find(db, r)
+        if existing is None:
+            db.add(
+                PatternAssignment(
+                    employee_id=r["employee"].id,
+                    pattern_id=r["pattern"].id,
+                    effective_from=r["effective_from"],
+                    effective_to=r["effective_to"],
+                    created_by=(context.actor_user_id if context else None),
+                )
+            )
+            db.flush()
+            return "create", {"employee_number": r["employee"].employee_number}
+        if existing.effective_to != r["effective_to"]:
+            existing.effective_to = r["effective_to"]
+            db.flush()
+            return "update", {"employee_number": r["employee"].employee_number}
+        return "skip", {"employee_number": r["employee"].employee_number}
+
+
+class AvailabilityAdapter(ImportAdapter):
+    import_type = "availability"
+    key_fields = ("employee_number", "weekday", "kind", "start_time", "end_time")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        emp_no = str(n.get("employee_number") or "").strip()
+        if not emp_no:
+            return None, _row_error(
+                "employee_number", "missing_required", "employee_number is required"
+            )
+        emp = db.scalar(select(Employee).where(Employee.employee_number == emp_no))
+        if emp is None:
+            return None, _row_error(
+                "employee_number", "unknown_employee", f"Unknown employee_number '{emp_no}'"
+            )
+        wd, werr = _parse_weekday(n.get("weekday"), "weekday")
+        if werr or wd is None:
+            return None, werr or _row_error("weekday", "missing_required", "weekday is required")
+        kind_s = (_norm_str(n.get("kind")) or "").lower()
+        if kind_s not in {"available", "unavailable"}:
+            return None, _row_error(
+                "kind",
+                "bad_enum" if kind_s else "missing_required",
+                "kind must be available|unavailable",
+            )
+        st, e1 = _parse_time(n.get("start_time"), "start_time")
+        et, e2 = _parse_time(n.get("end_time"), "end_time")
+        err = e1 or e2
+        if err:
+            return None, err
+        if (st is None) != (et is None):
+            return None, _row_error(
+                "start_time",
+                "contract_violation",
+                "start_time and end_time must both be set or both empty",
+            )
+        if st is not None and et is not None and st >= et:
+            return None, _row_error(
+                "end_time", "contract_violation", "end_time must be after start_time"
+            )
+        return {
+            "employee": emp,
+            "weekday": wd,
+            "kind": RuleKind(kind_s),
+            "start_time": st,
+            "end_time": et,
+        }, None
+
+    def _find(self, db: OrmSession, r: dict[str, Any]):
+        q = select(AvailabilityRule).where(
+            AvailabilityRule.employee_id == r["employee"].id,
+            AvailabilityRule.weekday == r["weekday"],
+            AvailabilityRule.kind == r["kind"],
+        )
+        if r["start_time"] is None:
+            q = q.where(AvailabilityRule.start_time.is_(None), AvailabilityRule.end_time.is_(None))
+        else:
+            q = q.where(
+                AvailabilityRule.start_time == r["start_time"],
+                AvailabilityRule.end_time == r["end_time"],
+            )
+        return db.scalar(q)
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = self._find(db, r)
+        if existing is None:
+            return (
+                "create",
+                {
+                    "employee_number": r["employee"].employee_number,
+                    "weekday": r["weekday"],
+                    "kind": r["kind"].value,
+                },
+                None,
+            )
+        return (
+            "skip",
+            {"employee_number": r["employee"].employee_number, "weekday": r["weekday"]},
+            None,
+        )
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = self._find(db, r)
+        if existing is None:
+            db.add(
+                AvailabilityRule(
+                    employee_id=r["employee"].id,
+                    weekday=r["weekday"],
+                    kind=r["kind"],
+                    start_time=r["start_time"],
+                    end_time=r["end_time"],
+                )
+            )
+            db.flush()
+            return "create", {"employee_number": r["employee"].employee_number}
+        return "skip", {"employee_number": r["employee"].employee_number}
+
+
+class TimeOffAdapter(ImportAdapter):
+    import_type = "time_off"
+    key_fields = ("employee_number", "type_code", "start_date", "end_date", "partial_day")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        emp_no = str(n.get("employee_number") or "").strip()
+        type_code = str(n.get("type_code") or "").strip()
+        if not emp_no:
+            return None, _row_error(
+                "employee_number", "missing_required", "employee_number is required"
+            )
+        if not type_code:
+            return None, _row_error("type_code", "missing_required", "type_code is required")
+        emp = db.scalar(select(Employee).where(Employee.employee_number == emp_no))
+        if emp is None:
+            return None, _row_error(
+                "employee_number", "unknown_employee", f"Unknown employee_number '{emp_no}'"
+            )
+        tot = db.scalar(select(TimeOffType).where(TimeOffType.code == type_code))
+        if tot is None:
+            return None, _row_error(
+                "type_code", "unknown_time_off_type", f"Unknown time_off_type '{type_code}'"
+            )
+        sd, e1 = _parse_date(n.get("start_date"), "start_date")
+        ed, e2 = _parse_date(n.get("end_date"), "end_date")
+        err = e1 or e2
+        if sd is None:
+            err = err or _row_error("start_date", "missing_required", "start_date is required")
+        if ed is None:
+            err = err or _row_error("end_date", "missing_required", "end_date is required")
+        if err:
+            return None, err
+        assert sd and ed
+        if ed < sd:
+            return None, _row_error(
+                "end_date", "contract_violation", "end_date must be >= start_date"
+            )
+        pd_s = (_norm_str(n.get("partial_day")) or "full").lower()
+        if pd_s not in {"full", "am", "pm"}:
+            return None, _row_error("partial_day", "bad_enum", "Invalid partial_day")
+        if pd_s != "full" and sd != ed:
+            return None, _row_error(
+                "partial_day", "contract_violation", "partial_day AM/PM requires single-day request"
+            )
+        return {
+            "employee": emp,
+            "type": tot,
+            "start_date": sd,
+            "end_date": ed,
+            "partial_day": PartialDay(pd_s),
+        }, None
+
+    def _find(self, db: OrmSession, r: dict[str, Any]):
+        return db.scalar(
+            select(TimeOffRequest).where(
+                TimeOffRequest.employee_id == r["employee"].id,
+                TimeOffRequest.type_id == r["type"].id,
+                TimeOffRequest.start_date == r["start_date"],
+                TimeOffRequest.end_date == r["end_date"],
+                TimeOffRequest.partial_day == r["partial_day"],
+            )
+        )
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = self._find(db, r)
+        if existing is None:
+            return (
+                "create",
+                {
+                    "employee_number": r["employee"].employee_number,
+                    "start_date": str(r["start_date"]),
+                },
+                None,
+            )
+        return (
+            "skip",
+            {"employee_number": r["employee"].employee_number, "start_date": str(r["start_date"])},
+            None,
+        )
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = self._find(db, r)
+        if existing is not None:
+            return "skip", {"employee_number": r["employee"].employee_number}
+        req = TimeOffRequest(
+            employee_id=r["employee"].id,
+            type_id=r["type"].id,
+            start_date=r["start_date"],
+            end_date=r["end_date"],
+            partial_day=r["partial_day"],
+            status=TimeOffStatus.SUBMITTED,
+        )
+        db.add(req)
+        db.flush()
+        # create day rows (submitted) - approved unique index not triggered
+        d = r["start_date"]
+        while d <= r["end_date"]:
+            db.add(
+                TimeOffDay(
+                    request_id=req.id,
+                    employee_id=r["employee"].id,
+                    date=d,
+                    status=TimeOffStatus.SUBMITTED,
+                )
+            )
+            d = d + timedelta(days=1)
+        db.flush()
+        return "create", {"employee_number": r["employee"].employee_number, "request_id": req.id}
+
+
+class UsersAdapter(ImportAdapter):
+    import_type = "users"
+    key_fields = ("email",)
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]):
+        email = _norm_email(n.get("email"))
+        role_code = str(n.get("role_code") or "").strip().lower()
+        if not email:
+            return None, _row_error("email", "missing_required", "email is required")
+        if not role_code:
+            return None, _row_error("role_code", "missing_required", "role_code is required")
+        role = db.get(Role, role_code)
+        if role is None:
+            return None, _row_error("role_code", "bad_enum", f"Unknown role_code '{role_code}'")
+        emp = None
+        emp_no = _norm_str(n.get("employee_number"))
+        if emp_no:
+            emp = db.scalar(select(Employee).where(Employee.employee_number == emp_no))
+            if emp is None:
+                return None, _row_error(
+                    "employee_number", "unknown_employee", f"Unknown employee_number '{emp_no}'"
+                )
+        display_name = _norm_str(n.get("display_name"))
+        return {
+            "email": email,
+            "role_code": role_code,
+            "employee": emp,
+            "display_name": display_name,
+        }, None
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = db.scalar(select(User).where(User.email == r["email"]))
+        if existing is None:
+            return "create", {"email": r["email"]}, None
+        changes = {}
+        if existing.role_code != r["role_code"]:
+            changes["role_code"] = {"from": existing.role_code, "to": r["role_code"]}
+        new_emp_id = r["employee"].id if r["employee"] else existing.employee_id
+        if r["employee"] and existing.employee_id != new_emp_id:
+            changes["employee_id"] = {"from": existing.employee_id, "to": new_emp_id}
+        if r["display_name"] and existing.display_name != r["display_name"]:
+            changes["display_name"] = {"from": existing.display_name, "to": r["display_name"]}
+        return (
+            ("update", {"email": r["email"], "changes": changes}, None)
+            if changes
+            else ("skip", {"email": r["email"]}, None)
+        )
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = db.scalar(select(User).where(User.email == r["email"]))
+        if existing is None:
+            user = User(
+                email=r["email"],
+                display_name=r["display_name"],
+                role_code=r["role_code"],
+                employee_id=(r["employee"].id if r["employee"] else None),
+                active=True,
+                must_change_password=True,
+                password_hash=hash_password(generate_token()),
+            )
+            db.add(user)
+            db.flush()
+            return "create", {"email": r["email"]}
+        changed = False
+        if existing.role_code != r["role_code"]:
+            existing.role_code = r["role_code"]
+            changed = True
+        if r["employee"] and existing.employee_id != r["employee"].id:
+            existing.employee_id = r["employee"].id
+            changed = True
+        if r["display_name"] and existing.display_name != r["display_name"]:
+            existing.display_name = r["display_name"]
+            changed = True
+        if changed:
+            existing.updated_at = utcnow()
+            db.flush()
+            return "update", {"email": r["email"]}
+        return "skip", {"email": r["email"]}
+
+
+class _UnsupportedAdapter(ImportAdapter):
+    def __init__(self, import_type: str, message: str, code: str = "unsupported_type"):
+        self.import_type = import_type
+        self._message = message
+        self._code = code
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]):
+        return "error", None, _row_error(None, self._code, self._message)
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ):
+        raise ValueError(self._message)
+
+
 ADAPTERS: dict[str, ImportAdapter] = {
     "sites": SitesAdapter(),
     "teams": TeamsAdapter(),
     "job_roles": JobRolesAdapter(),
     "skills": SkillsAdapter(),
+    "shift_blocks": ShiftBlocksAdapter(),
+    "shift_templates": ShiftTemplatesAdapter(),
+    "shift_patterns": ShiftPatternsAdapter(),
+    "pattern_slots": PatternSlotsAdapter(),
+    "employees": EmployeesAdapter(),
+    "employee_skills": EmployeeSkillsAdapter(),
+    "pattern_assignments": PatternAssignmentsAdapter(),
+    "availability": AvailabilityAdapter(),
+    "time_off": TimeOffAdapter(),
+    "users": UsersAdapter(),
+    # explicit out-of-scope types
+    "demand_history": _UnsupportedAdapter(
+        "demand_history",
+        "demand_history import is owned by B14 and is not available in this build.",
+    ),
+    "attendance": _UnsupportedAdapter(
+        "attendance", "attendance import is post-MVP and not supported."
+    ),
 }
+
+
+def _write_invite_csv(batch_id: int, invites: list[dict[str, str]]) -> Path:
+    p = invite_csv_path(batch_id)
+    # one-time file: overwrite if exists (fresh commit context)
+    with p.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["employee_number", "email", "user_id", "invite_token"])
+        for inv in invites:
+            w.writerow(
+                [
+                    inv.get("employee_number", ""),
+                    inv.get("email", ""),
+                    inv.get("user_id", ""),
+                    inv.get("token", ""),
+                ]
+            )
+    return p
 
 
 def run_commit(
@@ -1004,6 +2587,8 @@ def run_commit(
     *,
     batch: ImportBatch,
     allow_partial: bool,
+    deactivate_missing: bool = False,
+    actor_user_id: int | None = None,
     check_cancel: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     import_type = _ensure_type_selected(batch)
@@ -1024,6 +2609,16 @@ def run_commit(
             status=409,
             code="unsupported_type",
             detail=f"Commit not supported for {import_type}: no adapter registered (B13).",
+        )
+
+    if deactivate_missing and not adapter.supports_deactivate_missing:
+        raise ProblemError(
+            status=400,
+            code="deactivate_missing_unsupported",
+            detail=(
+                "deactivate_missing is only supported for employees and teams "
+                f"(not {import_type})."
+            ),
         )
 
     # re-verify file sha256
@@ -1063,18 +2658,27 @@ def run_commit(
     if check_cancel:
         check_cancel()
     batch.status = ImportStatus.COMMITTING.value
-    batch.options = {**(batch.options or {}), "allow_partial": bool(allow_partial)}
+    batch.options = {
+        **(batch.options or {}),
+        "allow_partial": bool(allow_partial),
+        "deactivate_missing": bool(deactivate_missing),
+    }
     batch.updated_at = utcnow()
     db.flush()
 
     counts = {"create": 0, "update": 0, "skip": 0, "error": 0, "committed": 0, "skipped": 0}
+    context = CommitContext(actor_user_id=actor_user_id, deactivate_missing=deactivate_missing)
 
     def _apply_all() -> None:
         for i, r in enumerate(rows, start=1):
             if check_cancel and (i % 200 == 0):
                 check_cancel()
+            # rows present in file (even if errored) count as "seen" for deactivate_missing
+            file_key = adapter.collect_seen_key(r.normalized or {})
             if r.status == "error":
                 if allow_partial:
+                    if file_key:
+                        context.seen_keys.add(file_key)
                     r.status = "skipped"
                     r.action = "skip"
                     counts["skipped"] += 1
@@ -1082,12 +2686,16 @@ def run_commit(
                     continue
                 raise ValueError(f"row {r.row_number} has errors")
             try:
-                action, _diff = adapter.apply_row(db, r.normalized or {})
+                action, _diff = adapter.apply_row(db, r.normalized or {}, context=context)
                 r.status = "committed"
                 r.action = action
                 counts[action] = counts.get(action, 0) + 1
                 counts["committed"] += 1
+                if file_key:
+                    context.seen_keys.add(file_key)
             except Exception as exc:
+                if file_key:
+                    context.seen_keys.add(file_key)
                 if allow_partial:
                     r.status = "skipped"
                     r.action = "error"
@@ -1096,6 +2704,9 @@ def run_commit(
                     counts["error"] += 1
                     continue
                 raise
+        # deactivate missing (only supported types; option validated above)
+        if deactivate_missing:
+            counts["deactivated"] = adapter.deactivate_missing(db, seen_keys=context.seen_keys)
         # injected mid-commit failure for tests
         if (batch.options or {}).get("inject_fail_mid_commit"):
             raise RuntimeError("injected mid-commit failure")
@@ -1125,12 +2736,24 @@ def run_commit(
         assert isinstance(out, dict)
         return out
 
+    # write invite CSV (one-time) after commit success in-memory
+    invites_meta = None
+    if context.invites:
+        _write_invite_csv(batch.id, context.invites)
+        invites_meta = {"count": len(context.invites), "downloaded_at": None}
+
     batch.status = ImportStatus.COMMITTED.value
     batch.committed_at = utcnow()
     batch.error_count = sum(1 for r in rows if r.status == "error")
     batch.result = {
         **(batch.result or {}),
-        "commit": {"ok": True, "counts": counts, "allow_partial": allow_partial},
+        "commit": {
+            "ok": True,
+            "counts": counts,
+            "allow_partial": allow_partial,
+            "deactivate_missing": deactivate_missing,
+        },
+        **({"invites": invites_meta} if invites_meta is not None else {}),
     }
     batch.updated_at = utcnow()
     db.flush()
@@ -1198,9 +2821,19 @@ def handle_import_commit(ctx: JobContext, job: Any) -> dict[str, Any]:
     allow_partial = bool(
         (job.payload or {}).get("allow_partial") or (batch.options or {}).get("allow_partial")
     )
+    deactivate_missing = bool(
+        (job.payload or {}).get("deactivate_missing")
+        or (batch.options or {}).get("deactivate_missing")
+    )
+    actor_user_id = getattr(job, "created_by", None)
     ctx.set_progress(10, "committing")
     result = run_commit(
-        ctx.db, batch=batch, allow_partial=allow_partial, check_cancel=ctx.check_cancel
+        ctx.db,
+        batch=batch,
+        allow_partial=allow_partial,
+        deactivate_missing=deactivate_missing,
+        actor_user_id=actor_user_id,
+        check_cancel=ctx.check_cancel,
     )
     ctx.check_cancel()
     ctx.set_progress(100, "commit complete")

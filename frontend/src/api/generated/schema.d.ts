@@ -799,6 +799,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/{batch_id}/invites.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download one-time invite links CSV (Admin only) */
+        get: operations["imports_invites_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/{batch_id}/mapping": {
         parameters: {
             query?: never;
@@ -2591,6 +2608,11 @@ export interface components {
              * @default false
              */
             confirm: boolean;
+            /**
+             * Deactivate Missing
+             * @default false
+             */
+            deactivate_missing: boolean;
             /** Idempotency Key */
             idempotency_key?: string | null;
         };
@@ -5470,6 +5492,37 @@ export interface operations {
         };
     };
     imports_download_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    imports_invites_csv: {
         parameters: {
             query?: never;
             header?: never;

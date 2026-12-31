@@ -1080,6 +1080,10 @@ components:
           default: false
           title: Confirm
           type: boolean
+        deactivate_missing:
+          default: false
+          title: Deactivate Missing
+          type: boolean
         idempotency_key:
           anyOf:
           - type: string
@@ -4783,6 +4787,32 @@ paths:
       tags:
       - imports
       x-permission: imports.download
+  /api/v1/imports/{batch_id}/invites.csv:
+    get:
+      operationId: imports_invites_csv
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download one-time invite links CSV (Admin only)
+      tags:
+      - imports
+      x-permission: users.invite
   /api/v1/imports/{batch_id}/mapping:
     post:
       operationId: imports_set_mapping

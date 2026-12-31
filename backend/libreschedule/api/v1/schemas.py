@@ -310,6 +310,7 @@ class ImportMappingIn(BaseModel):
 class ImportCommitIn(BaseModel):
     confirm: bool = False
     allow_partial: bool = False
+    deactivate_missing: bool = False
     idempotency_key: str | None = None
 
 

@@ -44,6 +44,7 @@ from libreschedule.services.imports import (
     create_batch,
     enqueue_import_job,
     find_committed_duplicate,
+    invite_csv_path,
     resolve_stored_path,
     set_batch_mapping,
     set_batch_type,
@@ -433,6 +434,12 @@ def commit_batch(
         )
     batch = _batch_or_404(db, batch_id)
     _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    if body.deactivate_missing and batch.type not in {"employees", "teams"}:
+        raise ProblemError(
+            status=400,
+            code="deactivate_missing_unsupported",
+            detail="deactivate_missing is only supported for employees and teams.",
+        )
     if batch.status == ImportStatus.COMMITTED.value:
         return _batch_out(batch)  # no-op
     if batch.validated_at is None or batch.status in {ImportStatus.UPLOADED.value}:
@@ -451,12 +458,18 @@ def commit_batch(
     batch.options = {
         **(batch.options or {}),
         "allow_partial": bool(body.allow_partial),
+        "deactivate_missing": bool(body.deactivate_missing),
         "confirm": True,
     }
-    extra = {"allow_partial": bool(body.allow_partial), "idempotency_key": idem}
+    extra = {
+        "allow_partial": bool(body.allow_partial),
+        "deactivate_missing": bool(body.deactivate_missing),
+        "idempotency_key": idem,
+    }
     before = {
         "status": batch.status,
         "allow_partial": bool((batch.options or {}).get("allow_partial")),
+        "deactivate_missing": bool((batch.options or {}).get("deactivate_missing")),
     }
     job = enqueue_import_job(
         db,
@@ -470,6 +483,7 @@ def commit_batch(
         "status": batch.status,
         "job_id": job.id,
         "allow_partial": body.allow_partial,
+        "deactivate_missing": body.deactivate_missing,
         "idempotency_key": idem,
     }
     _audit(
@@ -636,4 +650,60 @@ def download_original_file(
         content=data,
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="{batch.filename}"'},
+    )
+
+
+@router.get(
+    "/{batch_id}/invites.csv",
+    operation_id="imports_invites_csv",
+    summary="Download one-time invite links CSV (Admin only)",
+    openapi_extra={"x-permission": "users.invite"},
+)
+def download_invites_csv(
+    batch_id: int,
+    request: Request,
+    ctx: AuthContext = Depends(require_permission("users.invite")),
+    db: OrmSession = Depends(get_db),
+) -> Response:
+    batch = _batch_or_404(db, batch_id)
+    if ctx.user.role_code != "admin":
+        raise ProblemError(status=403, code="forbidden", detail="Admin role required.")
+    result = batch.result or {}
+    invites = result.get("invites") if isinstance(result, dict) else None
+    if not isinstance(invites, dict) or not invites.get("count"):
+        raise ProblemError(status=404, code="not_found", detail="No invite CSV for this batch.")
+    if invites.get("downloaded_at"):
+        raise ProblemError(status=410, code="invite_csv_already_downloaded", detail="Invite CSV was already downloaded.")
+    p = invite_csv_path(batch.id)
+    if not p.exists():
+        raise ProblemError(status=404, code="not_found", detail="Invite CSV is no longer available.")
+    data = p.read_bytes()
+    _audit(
+        db,
+        action="import.download",
+        batch=batch,
+        ctx=ctx,
+        request=request,
+        after={"kind": "invites_csv", "count": invites.get("count")},
+    )
+    # one-time: remove file and mark downloaded
+    try:
+        p.unlink()
+    except Exception:
+        pass
+    marker = p.with_suffix(".downloaded")
+    try:
+        marker.write_text("downloaded")
+    except Exception:
+        pass
+    from datetime import UTC, datetime
+
+    invites2 = {**invites, "downloaded_at": datetime.now(UTC).isoformat(), "downloaded_by": ctx.user.id}
+    batch.result = {**result, "invites": invites2}
+    batch.updated_at = datetime.now(UTC)
+    db.commit()
+    return Response(
+        content=data,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="import-{batch.id}-invites.csv"'},
     )

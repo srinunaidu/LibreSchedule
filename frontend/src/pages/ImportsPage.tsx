@@ -30,6 +30,7 @@ export function ImportsPage() {
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [confirmCommit, setConfirmCommit] = useState(false);
   const [allowPartial, setAllowPartial] = useState(false);
+  const [deactivateMissing, setDeactivateMissing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -132,7 +133,7 @@ export function ImportsPage() {
     if (!confirmCommit) { setError("Please confirm commit."); return; }
     setBusy(true); setError(null);
     const idem = `ui-${batch.id}-${Date.now()}`;
-    const res = await importsApi.commit(batch.id, { confirm: true, allow_partial: allowPartial, idempotency_key: idem });
+    const res = await importsApi.commit(batch.id, { confirm: true, allow_partial: allowPartial, deactivate_missing: deactivateMissing, idempotency_key: idem });
     if (res.ok) { setBatch(res.data); setNotice("Commit enqueued."); await watchJob(res.data.commit_job_id); }
     else setError(res.error.detail || "Commit failed");
     setBusy(false);
@@ -216,11 +217,14 @@ export function ImportsPage() {
           )}
 
           <h4>4-6. Validate / Dry-run / Commit</h4>
+          {(type === "attendance") && <p className="muted" role="note">attendance import is not supported (post-MVP).</p>}
+          {(type === "demand_history") && <p className="muted" role="note">demand_history import is deferred (B14).</p>}
           <div className="row-gap" style={{ flexWrap: "wrap" }}>
             <button className="btn" onClick={() => void onValidate()} disabled={busy}>{strings.importsPage.validate}</button>
             <button className="btn" onClick={() => void onDryRun()} disabled={busy}>{strings.importsPage.dryRun}</button>
             <label><input type="checkbox" checked={confirmCommit} onChange={(e) => setConfirmCommit(e.target.checked)} /> {strings.importsPage.confirmCommit}</label>
             <label><input type="checkbox" checked={allowPartial} onChange={(e) => setAllowPartial(e.target.checked)} /> {strings.importsPage.allowPartial}</label>
+            <label><input type="checkbox" checked={deactivateMissing} onChange={(e) => setDeactivateMissing(e.target.checked)} /> {strings.importsPage.deactivateMissing}</label>
             <button className="btn btn-primary" onClick={() => void onCommit()} disabled={busy || !confirmCommit}>{strings.importsPage.commit}</button>
             <button className="btn" onClick={() => void onCancel()} disabled={busy}>{strings.importsPage.cancel}</button>
           </div>
@@ -229,7 +233,13 @@ export function ImportsPage() {
           <div className="row-gap" style={{ flexWrap: "wrap" }}>
             <a className="btn" href={importsApi.errorsCsvUrl(batch.id)}>{strings.importsPage.downloadErrors}</a>
             <a className="btn" href={importsApi.originalUrl(batch.id)}>{strings.importsPage.downloadOriginal}</a>
+            {Boolean((batch.result as any)?.invites?.count) && !((batch.result as any)?.invites?.downloaded_at) && (
+              <a className="btn" href={importsApi.invitesCsvUrl(batch.id)}>{strings.importsPage.downloadInvites}</a>
+            )}
           </div>
+          {Boolean((batch.result as any)?.invites?.count) && (
+            <p className="muted">{strings.importsPage.invitesReady}: {(batch.result as any).invites.count}{(batch.result as any)?.invites?.downloaded_at ? ` (${strings.importsPage.invitesDownloaded})` : ""}</p>
+          )}
           {batch.result && <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(batch.result, null, 2)}</pre>}
           {rows.length > 0 && (
             <table className="table">

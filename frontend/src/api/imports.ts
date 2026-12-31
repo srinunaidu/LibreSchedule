@@ -79,7 +79,7 @@ export const importsApi = {
   },
   commit(
     id: number,
-    body: { confirm: boolean; allow_partial: boolean; idempotency_key: string },
+    body: { confirm: boolean; allow_partial: boolean; deactivate_missing?: boolean; idempotency_key: string },
   ): Promise<ApiResult<ImportBatch>> {
     return mutate((token) =>
       apiClient.POST("/api/v1/imports/{batch_id}/commit", {
@@ -88,6 +88,9 @@ export const importsApi = {
         headers: { ...csrfHeader(token), "Idempotency-Key": body.idempotency_key } as any,
       } as any) as any,
     );
+  },
+  invitesCsvUrl(id: number): string {
+    return `/api/v1/imports/${id}/invites.csv`;
   },
   cancel(id: number): Promise<ApiResult<ImportBatch>> {
     return mutate((token) =>
