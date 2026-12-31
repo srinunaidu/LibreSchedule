@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import io
 import os
+import time
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +16,7 @@ from libreschedule.core.jobs import clear_registry, register_builtin_handlers
 from libreschedule.core.security import hash_password
 from libreschedule.db import get_engine
 from libreschedule.main import create_app
-from libreschedule.models import ImportBatch, Site, User
+from libreschedule.models import Site, User
 from libreschedule.services.imports import (
     parse_file,
     suggest_mapping,
@@ -138,21 +140,23 @@ def _create_user(email: str, role: str = "admin", *, password: str = PASSWORD) -
 def _login(client: TestClient, email: str, password: str = PASSWORD) -> None:
     r = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert r.status_code == 200, r.text
-    csrf = r.json()["csrf_token"]
-    client.headers["X-CSRF-Token"] = csrf
+    csrf = client.get("/api/v1/auth/csrf")
+    assert csrf.status_code == 200, csrf.text
+    client.headers["X-CSRF-Token"] = csrf.json()["csrf_token"]
 
 
 def _upload_csv(
     client: TestClient,
     name: str = "sites.csv",
     content: bytes = b"site_code,name,timezone,address\nS1,Site 1,UTC,\n",
-) -> dict[str, object]:
+) -> dict[str, Any]:
     r = client.post(
         "/api/v1/imports/uploads",
         files={"file": (name, io.BytesIO(content), "text/csv")},
     )
     assert r.status_code == 200, r.text
-    return r.json()
+    data: dict[str, Any] = r.json()
+    return data
 
 
 def _run_job(job_id: int) -> None:
@@ -187,7 +191,10 @@ def test_import_happy_path_sites_and_idempotent_rerun() -> None:
         batch = up["batch"]
         batch_id = int(batch["id"])
 
-        r = client.post(f"/api/v1/imports/{batch_id}/type", json={"type": "sites", "confirm_duplicate": False})
+        r = client.post(
+            f"/api/v1/imports/{batch_id}/type",
+            json={"type": "sites", "confirm_duplicate": False},
+        )
         assert r.status_code == 200, r.text
 
         r = client.post(f"/api/v1/imports/{batch_id}/validate")
@@ -252,7 +259,11 @@ def test_import_bad_file_and_rbac_users_type() -> None:
         assert r.status_code == 400
 
         # upload good file
-        up = _upload_csv(client, name="users.csv", content=b"email,role_code\nx@example.com,admin\n")
+        up = _upload_csv(
+            client,
+            name="users.csv",
+            content=b"email,role_code\nx@example.com,admin\n",
+        )
         batch_id = int(up["batch"]["id"])
 
         # Analyst cannot users type
@@ -260,5 +271,62 @@ def test_import_bad_file_and_rbac_users_type() -> None:
         # login as analyst (new client)
     with TestClient(app, base_url="https://testserver") as analyst:
         _login(analyst, "analyst@example.com")
-        r = analyst.post(f"/api/v1/imports/{batch_id}/type", json={"type": "users", "confirm_duplicate": False})
+        r = analyst.post(
+            f"/api/v1/imports/{batch_id}/type",
+            json={"type": "users", "confirm_duplicate": False},
+        )
         assert r.status_code == 403
+
+
+@pytest.mark.integration
+@requires_live_db
+def test_import_perf_10k_sites_validate_and_commit() -> None:
+    """AC-B12-9: 10k rows validate <=60s, commit <=120s (DB-gated)."""
+    lines = ["site_code,name,timezone,address"]
+    for i in range(10000):
+        lines.append(f"S{i:05d},Site {i},UTC,Addr {i}")
+    content = ("\n".join(lines) + "\n").encode("utf-8")
+
+    app = create_app()
+    with TestClient(app, base_url="https://testserver") as client:
+        _create_user("perf-import@example.com", "admin")
+        _login(client, "perf-import@example.com")
+
+        up = _upload_csv(client, name="sites_10k.csv", content=content)
+        batch_id = int(up["batch"]["id"])
+        r = client.post(
+            f"/api/v1/imports/{batch_id}/type",
+            json={"type": "sites", "confirm_duplicate": False},
+        )
+        assert r.status_code == 200, r.text
+
+        r = client.post(f"/api/v1/imports/{batch_id}/validate")
+        assert r.status_code == 200, r.text
+        t0 = time.monotonic()
+        _run_job(int(r.json()["validate_job_id"]))
+        validate_s = time.monotonic() - t0
+        r = client.get(f"/api/v1/imports/{batch_id}")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "validated"
+        assert body["error_count"] == 0
+        assert validate_s <= 60
+
+        r = client.post(f"/api/v1/imports/{batch_id}/dry-run")
+        assert r.status_code == 200
+        _run_job(int(r.json()["dry_run_job_id"]))
+
+        r = client.post(
+            f"/api/v1/imports/{batch_id}/commit",
+            json={"confirm": True, "allow_partial": False, "idempotency_key": "perf-k1"},
+            headers={"Idempotency-Key": "perf-k1"},
+        )
+        assert r.status_code == 200, r.text
+        t1 = time.monotonic()
+        _run_job(int(r.json()["commit_job_id"]))
+        commit_s = time.monotonic() - t1
+        r = client.get(f"/api/v1/imports/{batch_id}")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "committed"
+        assert commit_s <= 120

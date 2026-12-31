@@ -108,6 +108,7 @@ class Worker:
             listen_raw = None
 
         last_daily_update_check_day: str | None = None
+        last_daily_import_purge_day: str | None = None
 
         def _maybe_schedule_daily_update_check() -> None:
             nonlocal last_daily_update_check_day
@@ -124,12 +125,29 @@ class Worker:
             except Exception:
                 logger.warning("worker_daily_update_check_schedule_failed", exc_info=True)
 
+        def _maybe_schedule_daily_import_purge() -> None:
+            nonlocal last_daily_import_purge_day
+            day = datetime.now(UTC).strftime("%Y-%m-%d")
+            if last_daily_import_purge_day == day:
+                return
+            try:
+                from libreschedule.services.imports import enqueue_daily_import_purge
+
+                with OrmSession(engine) as db:
+                    enqueue_daily_import_purge(db)
+                    db.commit()
+                last_daily_import_purge_day = day
+            except Exception:
+                logger.warning("worker_daily_import_purge_schedule_failed", exc_info=True)
+
         _maybe_schedule_daily_update_check()
+        _maybe_schedule_daily_import_purge()
 
         try:
             while not self.stop_requested:
                 self.note_heartbeat()
                 _maybe_schedule_daily_update_check()
+                _maybe_schedule_daily_import_purge()
                 # Reclaim stale on each cycle.
                 try:
                     with OrmSession(engine) as db:

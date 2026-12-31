@@ -7,6 +7,7 @@ import csv
 import hashlib
 import io
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -356,6 +357,7 @@ def validate_and_normalize_rows(
     headers: list[str],
     rows: list[dict[str, str]],
     mapping: dict[str, str],
+    check_cancel: Callable[[], None] | None = None,
 ) -> list[ParsedRow]:
     required = required_columns(import_type)
     all_cols = all_columns(import_type)
@@ -376,6 +378,8 @@ def validate_and_normalize_rows(
     seen_keys: dict[str, int] = {}
 
     for idx, raw in enumerate(rows, start=2):  # header is row 1
+        if check_cancel and (idx % 200 == 0):
+            check_cancel()
         normalized: dict[str, Any] = {}
         errors: list[dict[str, str]] = []
         warnings: list[dict[str, str]] = []
@@ -615,9 +619,17 @@ def _clear_rows(db: OrmSession, batch_id: int) -> None:
     db.flush()
 
 
-def _stage_rows(db: OrmSession, *, batch: ImportBatch, parsed: list[ParsedRow]) -> None:
+def _stage_rows(
+    db: OrmSession,
+    *,
+    batch: ImportBatch,
+    parsed: list[ParsedRow],
+    check_cancel: Callable[[], None] | None = None,
+) -> None:
     now = utcnow()
-    for r in parsed:
+    for i, r in enumerate(parsed, start=1):
+        if check_cancel and (i % 500 == 0):
+            check_cancel()
         status = "error" if r.errors else ("warning" if r.warnings else "valid")
         errs = r.errors + ([{**w, "severity": "warning"} for w in r.warnings] if r.warnings else [])
         db.add(
@@ -647,18 +659,30 @@ def _load_mapping(batch: ImportBatch) -> dict[str, str]:
     return {str(k): str(v) for k, v in cols.items()}
 
 
-def run_validate(db: OrmSession, *, batch: ImportBatch) -> dict[str, Any]:
+def run_validate(
+    db: OrmSession,
+    *,
+    batch: ImportBatch,
+    check_cancel: Callable[[], None] | None = None,
+) -> dict[str, Any]:
     import_type = _ensure_type_selected(batch)
     headers, rows = parse_file(resolve_stored_path(batch.stored_path))
     mapping = _load_mapping(batch)
     if not mapping:
         mapping = suggest_mapping(headers, import_type)
         batch.mapping = {"columns": mapping, "headers": headers}
+    if check_cancel:
+        check_cancel()
     parsed = validate_and_normalize_rows(
-        db, import_type=import_type, headers=headers, rows=rows, mapping=mapping
+        db,
+        import_type=import_type,
+        headers=headers,
+        rows=rows,
+        mapping=mapping,
+        check_cancel=check_cancel,
     )
     _clear_rows(db, batch.id)
-    _stage_rows(db, batch=batch, parsed=parsed)
+    _stage_rows(db, batch=batch, parsed=parsed, check_cancel=check_cancel)
     unknown = [
         h
         for h in headers
@@ -707,7 +731,12 @@ def _adapter_for(import_type: str) -> ImportAdapter | None:
     return ADAPTERS.get(import_type)
 
 
-def run_dry_run(db: OrmSession, *, batch: ImportBatch) -> dict[str, Any]:
+def run_dry_run(
+    db: OrmSession,
+    *,
+    batch: ImportBatch,
+    check_cancel: Callable[[], None] | None = None,
+) -> dict[str, Any]:
     import_type = _ensure_type_selected(batch)
     _ensure_validated(batch)
     adapter = _adapter_for(import_type)
@@ -718,7 +747,9 @@ def run_dry_run(db: OrmSession, *, batch: ImportBatch) -> dict[str, Any]:
     )
     preview: list[dict[str, Any]] = []
     counts = {"create": 0, "update": 0, "skip": 0, "error": 0}
-    for r in rows:
+    for i, r in enumerate(rows, start=1):
+        if check_cancel and (i % 200 == 0):
+            check_cancel()
         if r.status == "error":
             action = "error"
             diff = None
@@ -968,7 +999,13 @@ ADAPTERS: dict[str, ImportAdapter] = {
 }
 
 
-def run_commit(db: OrmSession, *, batch: ImportBatch, allow_partial: bool) -> dict[str, Any]:
+def run_commit(
+    db: OrmSession,
+    *,
+    batch: ImportBatch,
+    allow_partial: bool,
+    check_cancel: Callable[[], None] | None = None,
+) -> dict[str, Any]:
     import_type = _ensure_type_selected(batch)
     # re-committing same committed batch is a no-op
     if batch.status == ImportStatus.COMMITTED.value:
@@ -1023,6 +1060,8 @@ def run_commit(db: OrmSession, *, batch: ImportBatch, allow_partial: bool) -> di
             status=409, code="row_errors", detail="Batch has row errors; fix or use allow_partial."
         )
 
+    if check_cancel:
+        check_cancel()
     batch.status = ImportStatus.COMMITTING.value
     batch.options = {**(batch.options or {}), "allow_partial": bool(allow_partial)}
     batch.updated_at = utcnow()
@@ -1031,7 +1070,9 @@ def run_commit(db: OrmSession, *, batch: ImportBatch, allow_partial: bool) -> di
     counts = {"create": 0, "update": 0, "skip": 0, "error": 0, "committed": 0, "skipped": 0}
 
     def _apply_all() -> None:
-        for r in rows:
+        for i, r in enumerate(rows, start=1):
+            if check_cancel and (i % 200 == 0):
+                check_cancel()
             if r.status == "error":
                 if allow_partial:
                     r.status = "skipped"
@@ -1128,32 +1169,40 @@ def _load_batch_for_job(db: OrmSession, job_payload: dict[str, Any]) -> ImportBa
 
 def handle_import_validate(ctx: JobContext, job: Any) -> dict[str, Any]:
     batch = _load_batch_for_job(ctx.db, job.payload or {})
+    ctx.check_cancel()
     ctx.set_progress(5, "parsing file")
     # re-validate clears stale staged preview
     _clear_rows(ctx.db, batch.id)
     batch.status = ImportStatus.UPLOADED.value
     ctx.db.flush()
     ctx.set_progress(20, "validating rows")
-    result = run_validate(ctx.db, batch=batch)
+    result = run_validate(ctx.db, batch=batch, check_cancel=ctx.check_cancel)
+    ctx.check_cancel()
     ctx.set_progress(100, "validated")
     return {"batch_id": batch.id, "stage": "validate", **result}
 
 
 def handle_import_dry_run(ctx: JobContext, job: Any) -> dict[str, Any]:
     batch = _load_batch_for_job(ctx.db, job.payload or {})
+    ctx.check_cancel()
     ctx.set_progress(10, "dry-run")
-    result = run_dry_run(ctx.db, batch=batch)
+    result = run_dry_run(ctx.db, batch=batch, check_cancel=ctx.check_cancel)
+    ctx.check_cancel()
     ctx.set_progress(100, "dry-run complete")
     return {"batch_id": batch.id, "stage": "dry_run", **result}
 
 
 def handle_import_commit(ctx: JobContext, job: Any) -> dict[str, Any]:
     batch = _load_batch_for_job(ctx.db, job.payload or {})
+    ctx.check_cancel()
     allow_partial = bool(
         (job.payload or {}).get("allow_partial") or (batch.options or {}).get("allow_partial")
     )
     ctx.set_progress(10, "committing")
-    result = run_commit(ctx.db, batch=batch, allow_partial=allow_partial)
+    result = run_commit(
+        ctx.db, batch=batch, allow_partial=allow_partial, check_cancel=ctx.check_cancel
+    )
+    ctx.check_cancel()
     ctx.set_progress(100, "commit complete")
     return {"batch_id": batch.id, "stage": "commit", **result}
 
@@ -1233,6 +1282,23 @@ def enqueue_import_job(
     batch.updated_at = utcnow()
     db.flush()
     return job
+
+
+def enqueue_daily_import_purge(db: OrmSession, *, now: datetime | None = None) -> Any:
+    """Enqueue once-per-day import upload purge (idempotent)."""
+    register_builtin_handlers()
+    register_import_handlers()
+    now = now or utcnow()
+    day = now.strftime("%Y-%m-%d")
+    scope = f"import.purge:{day}"
+    return enqueue_job(
+        db,
+        kind=IMPORT_KINDS_PURGE,
+        payload={"trigger": "daily"},
+        scope_key=scope,
+        idempotency_key=scope,
+        created_by=None,
+    )
 
 
 def build_error_csv(db: OrmSession, *, batch_id: int) -> str:

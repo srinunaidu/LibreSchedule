@@ -15,11 +15,11 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
-    String,
     Text,
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ENUM as PGEnum
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -62,6 +62,18 @@ class ImportType(enum.StrEnum):
     USERS = "users"
 
 
+IMPORT_TYPE_ENUM = PGEnum(
+    *(e.value for e in ImportType),
+    name="import_type",
+    create_type=False,
+)
+IMPORT_STATUS_ENUM = PGEnum(
+    *(e.value for e in ImportStatus),
+    name="import_status",
+    create_type=False,
+)
+
+
 class ImportBatch(Base):
     __tablename__ = "import_batches"
     __table_args__ = (
@@ -83,9 +95,9 @@ class ImportBatch(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    type: Mapped[str | None] = mapped_column(String(64))
+    type: Mapped[str | None] = mapped_column(IMPORT_TYPE_ENUM, nullable=True)
     status: Mapped[str] = mapped_column(
-        String(32),
+        IMPORT_STATUS_ENUM,
         nullable=False,
         default=ImportStatus.UPLOADED.value,
         server_default=text("'uploaded'"),
