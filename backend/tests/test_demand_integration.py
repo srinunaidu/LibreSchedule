@@ -8,12 +8,11 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.orm import Session as OrmSession
-
 from libreschedule.api.v1 import auth as auth_module
 from libreschedule.core.security import hash_password
 from libreschedule.db import get_engine
+from sqlalchemy import text
+from sqlalchemy.orm import Session as OrmSession
 
 pytestmark = pytest.mark.integration
 requires_live_db = pytest.mark.skipif(
@@ -169,10 +168,12 @@ def test_demand_upsert_idempotent_and_audit(client: TestClient) -> None:
 
     # audit written
     with OrmSession(get_engine()) as db:
-        n = db.execute(
-            text("SELECT count(*) FROM audit_log WHERE action LIKE 'demand_history.%'")
-        ).scalar_one()
-        assert int(n) >= 1
+        n = int(
+            db.execute(
+                text("SELECT count(*) FROM audit_log WHERE action LIKE 'demand_history.%'")
+            ).scalar_one()
+        )
+        assert n >= 1
 
 
 @requires_live_db
@@ -310,9 +311,9 @@ def test_demand_rbac_ess_denied(client: TestClient) -> None:
 
 @requires_live_db
 def test_demand_import_adapter_idempotent() -> None:
-    from libreschedule.services.imports import DemandHistoryAdapter
-
     from datetime import time
+
+    from libreschedule.services.imports import DemandHistoryAdapter
 
     with OrmSession(get_engine()) as db:
         from libreschedule.models import JobRole, ShiftBlock, Site, Team
@@ -354,5 +355,5 @@ def test_demand_import_adapter_idempotent() -> None:
         assert action3 == "skip"
         action4, _ = adapter.apply_row(db, row)
         assert action4 == "skip"
-        n = db.execute(text("SELECT count(*) FROM demand_history")).scalar_one()
-        assert int(n) == 1
+        n = int(db.execute(text("SELECT count(*) FROM demand_history")).scalar_one())
+        assert n == 1

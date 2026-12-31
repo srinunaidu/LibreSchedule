@@ -6,7 +6,6 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
-
 from libreschedule.errors import ProblemError
 from libreschedule.services.demand import (
     DemandGrain,
@@ -29,8 +28,20 @@ def test_validate_headcount_bounds() -> None:
 
 def test_validate_no_duplicate_grains() -> None:
     grains = [
-        DemandGrain(team_id=1, job_role_id=2, shift_block_id=3, date=date(2026, 1, 5), required_headcount=1),
-        DemandGrain(team_id=1, job_role_id=2, shift_block_id=3, date=date(2026, 1, 5), required_headcount=2),
+        DemandGrain(
+            team_id=1,
+            job_role_id=2,
+            shift_block_id=3,
+            date=date(2026, 1, 5),
+            required_headcount=1,
+        ),
+        DemandGrain(
+            team_id=1,
+            job_role_id=2,
+            shift_block_id=3,
+            date=date(2026, 1, 5),
+            required_headcount=2,
+        ),
     ]
     with pytest.raises(ProblemError) as exc:
         validate_no_duplicate_grains(grains)
