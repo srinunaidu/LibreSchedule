@@ -62,7 +62,7 @@ def poll_job(client: TestClient, job_id: int, timeout: float = 15.0) -> dict[str
                     )
                 except Exception as exc:  # noqa: BLE001
                     job.status = "failed"
-                    job.error_message = str(exc)
+                    job.error = str(exc)
                 db.commit()
 
     deadline = time.time() + timeout
