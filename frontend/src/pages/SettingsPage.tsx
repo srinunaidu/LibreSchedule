@@ -7,6 +7,9 @@ import { settingsApi, type SettingRow } from "../api/settings";
 import { setupApi } from "../api/setup";
 import { smtpApi, type SmtpStatus } from "../api/smtp";
 import { useAuth } from "../auth/AuthProvider";
+import { ErrorState } from "../components/ErrorState";
+import { LoadingState } from "../components/LoadingState";
+import { PageHeader } from "../components/PageHeader";
 import { strings } from "../i18n/strings";
 import { Link } from "react-router";
 
@@ -437,18 +440,13 @@ export function SettingsPage() {
   const ordered = KEYS.map((k) => byKey.get(k)).filter((r): r is SettingRow => Boolean(r));
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>{t.title}</h1>
-          <p className="muted">{t.intro}</p>
-          {!isAdmin && <p className="muted" role="status">{t.readOnly}</p>}
-        </div>
-      </div>
+    <div className="page page-stack">
+      <PageHeader title={t.title} description={t.intro} />
+      {!isAdmin && <p className="muted" role="status">{t.readOnly}</p>}
 
-      {loading && <p>{t.loading}</p>}
-      {error && <div className="error" role="alert">{error}</div>}
-      {forbidden && <div className="error" role="alert">{strings.errors.forbiddenTitle}</div>}
+      {loading && <LoadingState label={t.loading} />}
+      {error && <ErrorState message={error} />}
+      {forbidden && <ErrorState message={strings.errors.forbiddenTitle} />}
 
       {!loading && !forbidden && ordered.map((row) => (
         <SectionCard key={row.key} row={row} isAdmin={isAdmin} onSaved={onSaved} />

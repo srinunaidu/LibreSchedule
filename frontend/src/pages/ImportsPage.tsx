@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { IMPORT_TYPES, importsApi, type ImportBatch, type ImportRow } from "../api/imports";
+import { EmptyState } from "../components/EmptyState";
+import { LoadingState } from "../components/LoadingState";
+import { PageHeader } from "../components/PageHeader";
 import { strings } from "../i18n/strings";
 
 type JobState = { id: number; status: string; progress_pct: number; progress_message?: string | null; error?: string | null } | null;
@@ -161,13 +164,15 @@ export function ImportsPage() {
 
   return (
     <div className="page-stack">
-      <div className="page-header">
-        <div>
-          <h2>{strings.importsPage.title}</h2>
-          <p className="muted">{strings.importsPage.intro}</p>
-        </div>
-        <button className="btn" onClick={() => void load()} disabled={loading}>{strings.importsPage.refresh}</button>
-      </div>
+      <PageHeader
+        title={strings.importsPage.title}
+        description={strings.importsPage.intro}
+        actions={
+          <button className="btn" onClick={() => void load()} disabled={loading}>
+            {strings.importsPage.refresh}
+          </button>
+        }
+      />
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {notice && <div className="alert" role="status">{notice}</div>}
@@ -256,7 +261,7 @@ export function ImportsPage() {
 
       <section className="card">
         <h3>{strings.importsPage.importCenter}</h3>
-        {loading ? <p>{strings.importsPage.loading}</p> : items.length === 0 ? <p className="muted">{strings.importsPage.empty}</p> : (
+        {loading ? <LoadingState label={strings.importsPage.loading} rows={3} /> : items.length === 0 ? <EmptyState message={strings.importsPage.empty} /> : (
           <table className="table">
             <thead><tr><th>{strings.importsPage.id}</th><th>{strings.importsPage.type}</th><th>{strings.importsPage.status}</th><th>{strings.importsPage.file}</th><th>{strings.importsPage.rows}</th><th>{strings.importsPage.errors}</th><th>{strings.importsPage.created}</th><th></th></tr></thead>
             <tbody>

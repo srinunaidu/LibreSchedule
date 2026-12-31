@@ -3,6 +3,9 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useAuth } from "../auth/AuthProvider";
 import { auditApi, type AuditRow } from "../api/audit";
+import { EmptyState } from "../components/EmptyState";
+import { LoadingState } from "../components/LoadingState";
+import { PageHeader } from "../components/PageHeader";
 import { strings } from "../i18n/strings";
 
 type Filters = {
@@ -78,15 +81,15 @@ export function AuditLogPage() {
 
   return (
     <div className="page-stack">
-      <div className="page-header">
-        <div>
-          <h2>{strings.auditLogPage.title}</h2>
-          <p className="muted">{strings.auditLogPage.intro}</p>
-        </div>
-        <div className="row-gap">
-          {isAdmin && <button className="btn" onClick={() => void onExport()} disabled={exporting}>{strings.auditLogPage.export}</button>}
-        </div>
-      </div>
+      <PageHeader
+        title={strings.auditLogPage.title}
+        description={strings.auditLogPage.intro}
+        actions={isAdmin ? (
+          <button className="btn" onClick={() => void onExport()} disabled={exporting}>
+            {strings.auditLogPage.export}
+          </button>
+        ) : undefined}
+      />
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}
 
@@ -105,7 +108,7 @@ export function AuditLogPage() {
         </div>
       </form>
 
-      {loading ? <p>{strings.auditLogPage.loading}</p> : items.length === 0 ? <p className="muted">{strings.auditLogPage.empty}</p> : (
+      {loading ? <LoadingState label={strings.auditLogPage.loading} /> : items.length === 0 ? <EmptyState message={strings.auditLogPage.empty} /> : (
         <div className="card">
           <table className="table">
             <thead>

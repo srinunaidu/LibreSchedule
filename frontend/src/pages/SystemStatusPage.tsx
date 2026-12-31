@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "../auth/AuthProvider";
 import { systemApi, type SystemStatus } from "../api/system";
+import { LoadingState } from "../components/LoadingState";
+import { PageHeader } from "../components/PageHeader";
 import { strings } from "../i18n/strings";
 
 export function SystemStatusPage() {
@@ -45,19 +47,26 @@ export function SystemStatusPage() {
     setChecking(false);
   }
 
-  if (loading && !status) return <p>{strings.systemStatusPage.loading}</p>;
+  if (loading && !status) {
+    return (
+      <div className="page-stack">
+        <PageHeader title={strings.systemStatusPage.title} description={strings.systemStatusPage.intro} />
+        <LoadingState label={strings.systemStatusPage.loading} />
+      </div>
+    );
+  }
 
   return (
     <div className="page-stack">
-      <div className="page-header">
-        <div>
-          <h2>{strings.systemStatusPage.title}</h2>
-          <p className="muted">{strings.systemStatusPage.intro}</p>
-        </div>
-        <div className="row-gap">
-          <button className="btn" onClick={() => void load()}>{strings.systemStatusPage.refresh}</button>
-        </div>
-      </div>
+      <PageHeader
+        title={strings.systemStatusPage.title}
+        description={strings.systemStatusPage.intro}
+        actions={
+          <button className="btn" onClick={() => void load()}>
+            {strings.systemStatusPage.refresh}
+          </button>
+        }
+      />
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {notice && <div className="alert alert-error" role="alert">{notice}</div>}

@@ -5,8 +5,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ROLES, type RoleCode, type User } from "../api";
 import { Alert } from "../components/Alert";
+import { EmptyState } from "../components/EmptyState";
+import { ErrorState } from "../components/ErrorState";
 import { LinkPanel } from "../components/LinkPanel";
+import { LoadingState } from "../components/LoadingState";
 import { Modal } from "../components/Modal";
+import { PageHeader } from "../components/PageHeader";
 import { strings, t } from "../i18n/strings";
 import { formatDateTime, tokenLink } from "../lib/link";
 import { roleLabel } from "../lib/roles";
@@ -97,27 +101,29 @@ export function UsersListPage() {
 
   function renderBody() {
     if (listQuery.isPending) {
-      return <div className="ls-empty">{strings.users.loading}</div>;
+      return <LoadingState label={strings.users.loading} />;
     }
     if (listQuery.isError) {
       return (
-        <div className="ls-empty">
-          <p>{strings.users.error}</p>
-          <button
-            className="ls-button ls-button--secondary"
-            type="button"
-            onClick={() => listQuery.refetch()}
-          >
-            {strings.common.retry}
-          </button>
-        </div>
+        <ErrorState
+          message={strings.users.error}
+          action={
+            <button
+              className="ls-button ls-button--secondary"
+              type="button"
+              onClick={() => listQuery.refetch()}
+            >
+              {strings.common.retry}
+            </button>
+          }
+        />
       );
     }
     if (items.length === 0) {
-      return <div className="ls-empty">{strings.users.empty}</div>;
+      return <EmptyState message={strings.users.empty} />;
     }
     if (filtered.length === 0) {
-      return <div className="ls-empty">{strings.users.noMatch}</div>;
+      return <EmptyState message={strings.users.noMatch} />;
     }
 
     const from = (loadedPage - 1) * loadedPageSize + 1;
@@ -212,16 +218,16 @@ export function UsersListPage() {
   }
 
   return (
-    <div>
-      <header className="ls-page-header">
-        <div>
-          <h2 className="ls-page-header__title">{strings.users.title}</h2>
-          <p className="ls-page-header__desc">{strings.users.description}</p>
-        </div>
-        <Link className="ls-button" to="/users/new">
-          {strings.users.inviteUser}
-        </Link>
-      </header>
+    <div className="ls-page">
+      <PageHeader
+        title={strings.users.title}
+        description={strings.users.description}
+        actions={
+          <Link className="ls-button" to="/users/new">
+            {strings.users.inviteUser}
+          </Link>
+        }
+      />
 
       {banner ? <Alert kind="error">{banner}</Alert> : null}
 

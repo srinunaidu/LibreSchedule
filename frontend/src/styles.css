@@ -1634,3 +1634,53 @@ body {
   }
 }
 
+
+/* -------------------------------------------------------------------------
+   Page state blocks (skeleton / empty / error)
+   ------------------------------------------------------------------------- */
+.ls-page-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ls-space-2);
+  flex-shrink: 0;
+}
+
+.ls-empty__message {
+  margin: 0 0 var(--ls-space-3);
+}
+
+.ls-empty__action {
+  margin-top: var(--ls-space-2);
+}
+
+.ls-empty--error .ls-empty__message {
+  color: var(--ls-danger, #b42318);
+}
+
+.ls-skeleton {
+  padding: var(--ls-space-4) 0;
+}
+
+.ls-skeleton__label {
+  margin: 0 0 var(--ls-space-4);
+  color: var(--ls-text-muted);
+  font-size: var(--ls-text-sm);
+}
+
+.ls-skeleton__row {
+  height: 12px;
+  margin-bottom: var(--ls-space-3);
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eef2f6 25%, #f7f9fb 37%, #eef2f6 63%);
+  background-size: 400% 100%;
+  animation: ls-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.ls-skeleton__row:nth-child(3) { width: 92%; }
+.ls-skeleton__row:nth-child(4) { width: 84%; }
+.ls-skeleton__row:nth-child(5) { width: 76%; }
+
+@keyframes ls-skeleton-pulse {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}

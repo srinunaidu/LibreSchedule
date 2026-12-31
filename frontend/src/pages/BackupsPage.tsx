@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { backupsApi, type BackupRow } from "../api/backups";
+import { EmptyState } from "../components/EmptyState";
+import { LoadingState } from "../components/LoadingState";
+import { PageHeader } from "../components/PageHeader";
 import { strings } from "../i18n/strings";
 
 type JobState = { id: number; status: string; progress_pct: number; progress_message?: string | null; error?: string | null } | null;
@@ -59,17 +62,15 @@ export function BackupsPage() {
 
   return (
     <div className="page-stack">
-      <div className="page-header">
-        <div>
-          <h2>{strings.backupsPage.title}</h2>
-          <p className="muted">{strings.backupsPage.intro}</p>
-        </div>
-        <div className="row-gap">
+      <PageHeader
+        title={strings.backupsPage.title}
+        description={strings.backupsPage.intro}
+        actions={
           <button className="btn btn-primary" onClick={() => void onRun()} disabled={running}>
             {running ? strings.backupsPage.running : strings.backupsPage.run}
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {notice && <div className="alert" role="status">{notice}</div>}
@@ -88,7 +89,7 @@ export function BackupsPage() {
         <p className="muted">{strings.backupsPage.restoreForce}</p>
       </section>
 
-      {loading ? <p>{strings.backupsPage.loading}</p> : items.length === 0 ? <p className="muted">{strings.backupsPage.empty}</p> : (
+      {loading ? <LoadingState label={strings.backupsPage.loading} /> : items.length === 0 ? <EmptyState message={strings.backupsPage.empty} /> : (
         <div className="card">
           <table className="table">
             <thead>
