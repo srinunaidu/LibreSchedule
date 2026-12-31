@@ -142,6 +142,13 @@ def register_builtin_handlers() -> None:
         register_import_handlers()
     except Exception:
         logger.debug("b12_import_handlers_not_registered", exc_info=True)
+    # B14 demand handlers.
+    try:
+        from libreschedule.services.demand import register_demand_handlers
+
+        register_demand_handlers()
+    except Exception:
+        logger.debug("b14_demand_handlers_not_registered", exc_info=True)
 
 
 def _handle_test_sleep(ctx: JobContext, job: Job) -> dict[str, Any]:

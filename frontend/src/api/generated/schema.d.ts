@@ -413,6 +413,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List demand history */
+        get: operations["demand_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/bulk-upsert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk upsert demand history rows (atomic) */
+        post: operations["demand_bulk_upsert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/copy-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy demand week to a target ISO week (same site/team) */
+        post: operations["demand_copy_week"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/retention/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Purge demand history older than 3 years (dry-run/count supported) */
+        post: operations["demand_retention_purge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/upsert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upsert demand history row (idempotent grain key) */
+        post: operations["demand_upsert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/{demand_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete demand history row */
+        delete: operations["demand_delete"];
+        options?: never;
+        head?: never;
+        /** Update demand history headcount */
+        patch: operations["demand_update"];
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2296,6 +2399,151 @@ export interface components {
         DecisionIn: {
             /** Decision Note */
             decision_note?: string | null;
+        };
+        /** DemandBulkResult */
+        DemandBulkResult: {
+            /** Created */
+            created: number;
+            /** Skipped */
+            skipped: number;
+            /** Total */
+            total: number;
+            /** Updated */
+            updated: number;
+        };
+        /** DemandBulkUpsertIn */
+        DemandBulkUpsertIn: {
+            /** Items */
+            items: components["schemas"]["DemandUpsertIn"][];
+            /** Site Id */
+            site_id?: number | null;
+        };
+        /** DemandCopyWeekIn */
+        DemandCopyWeekIn: {
+            /** Site Id */
+            site_id: number;
+            /**
+             * Source Week Start
+             * Format: date
+             */
+            source_week_start: string;
+            /**
+             * Target Week Start
+             * Format: date
+             */
+            target_week_start: string;
+            /** Team Id */
+            team_id: number;
+        };
+        /** DemandCopyWeekResult */
+        DemandCopyWeekResult: {
+            /** Created */
+            created: number;
+            /** Skipped */
+            skipped: number;
+            /** Source Week Start */
+            source_week_start: string;
+            /** Target Week Start */
+            target_week_start: string;
+            /** Total */
+            total: number;
+            /** Updated */
+            updated: number;
+        };
+        /** DemandOut */
+        DemandOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Id */
+            id: number;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+            /** Source */
+            source: string;
+            /** Team Id */
+            team_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: number | null;
+        };
+        /** DemandPage */
+        DemandPage: {
+            /** Items */
+            items: components["schemas"]["DemandOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** DemandPatchIn */
+        DemandPatchIn: {
+            /** Required Headcount */
+            required_headcount: number;
+        };
+        /** DemandPurgeIn */
+        DemandPurgeIn: {
+            /**
+             * Batch Size
+             * @default 1000
+             */
+            batch_size: number;
+            /**
+             * Dry Run
+             * @default true
+             */
+            dry_run: boolean;
+        };
+        /** DemandPurgeResult */
+        DemandPurgeResult: {
+            /** Cutoff Date */
+            cutoff_date: string;
+            /** Deleted */
+            deleted: number;
+            /** Dry Run */
+            dry_run: boolean;
+            /** Eligible */
+            eligible: number;
+            /** Ok */
+            ok: boolean;
+        };
+        /** DemandUpsertIn */
+        DemandUpsertIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+            /** Team Id */
+            team_id: number;
+        };
+        /** DemandUpsertResult */
+        DemandUpsertResult: {
+            /** Created */
+            created: boolean;
+            item: components["schemas"]["DemandOut"];
+            /** Skipped */
+            skipped: boolean;
+            /** Updated */
+            updated: boolean;
         };
         /** EmployeeDetailOut */
         EmployeeDetailOut: {
@@ -4386,6 +4634,244 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApplyOut"];
+                };
+            };
+        };
+    };
+    demand_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                site_id?: number | null;
+                team_id?: number | null;
+                job_role_id?: number | null;
+                shift_block_id?: number | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_bulk_upsert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandBulkUpsertIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandBulkResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_copy_week: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandCopyWeekIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandCopyWeekResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_retention_purge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandPurgeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandPurgeResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_upsert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandUpsertIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandUpsertResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                demand_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                demand_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

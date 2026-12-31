@@ -1,0 +1,475 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Demand history endpoints (B14)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from datetime import date as date_type
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session as OrmSession
+
+from libreschedule.api.v1.deps_auth import (
+    AuthContext,
+    client_ip,
+    client_user_agent,
+    get_db,
+    request_id,
+)
+from libreschedule.api.v1.deps_rbac import require_csrf, require_permission
+from libreschedule.core.audit import write_audit
+from libreschedule.core.pagination import page_response, parse_pagination
+from libreschedule.errors import ProblemError
+from libreschedule.models import DemandHistory, Team
+from libreschedule.services.demand import (
+    DemandGrain,
+    purge_demand_history,
+    resolve_and_validate_grain,
+    upsert_rows,
+    validate_headcount,
+)
+from libreschedule.services.demand import copy_week as copy_week_service
+
+router = APIRouter(prefix="/demand", tags=["demand"])
+
+
+class DemandUpsertIn(BaseModel):
+    team_id: int
+    job_role_id: int
+    shift_block_id: int
+    date: date_type
+    required_headcount: int = Field(ge=0, le=1000)
+
+
+class DemandBulkUpsertIn(BaseModel):
+    items: list[DemandUpsertIn] = Field(min_length=1, max_length=5000)
+    site_id: int | None = None
+
+
+class DemandCopyWeekIn(BaseModel):
+    site_id: int
+    team_id: int
+    source_week_start: date_type
+    target_week_start: date_type
+
+
+class DemandPatchIn(BaseModel):
+    required_headcount: int = Field(ge=0, le=1000)
+
+
+class DemandPurgeIn(BaseModel):
+    dry_run: bool = True
+    batch_size: int = Field(default=1000, ge=1, le=5000)
+
+
+class DemandOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    team_id: int
+    job_role_id: int
+    shift_block_id: int
+    date: date_type
+    required_headcount: int
+    source: str
+    updated_by: int | None
+    updated_at: datetime
+
+
+class DemandPage(BaseModel):
+    items: list[DemandOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class DemandUpsertResult(BaseModel):
+    item: DemandOut
+    created: bool
+    updated: bool
+    skipped: bool
+
+
+class DemandBulkResult(BaseModel):
+    created: int
+    updated: int
+    skipped: int
+    total: int
+
+
+class DemandCopyWeekResult(BaseModel):
+    created: int
+    updated: int
+    skipped: int
+    total: int
+    source_week_start: str
+    target_week_start: str
+
+
+class DemandPurgeResult(BaseModel):
+    ok: bool
+    dry_run: bool
+    cutoff_date: str
+    eligible: int
+    deleted: int
+
+
+def _snapshot(row: DemandHistory) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "team_id": row.team_id,
+        "job_role_id": row.job_role_id,
+        "shift_block_id": row.shift_block_id,
+        "date": row.date.isoformat(),
+        "required_headcount": row.required_headcount,
+        "source": row.source,
+        "updated_by": row.updated_by,
+    }
+
+
+def _audit(
+    db: OrmSession,
+    *,
+    ctx: AuthContext,
+    req: Request,
+    action: str,
+    resource_id: int | None,
+    before: dict[str, Any] | None,
+    after: dict[str, Any] | None,
+) -> None:
+    write_audit(
+        db,
+        action=action,
+        resource_type="demand_history",
+        resource_id=resource_id,
+        before=before,
+        after=after,
+        actor_user_id=ctx.user.id,
+        actor_role=ctx.user.role_code,
+        ip=client_ip(req),
+        user_agent=client_user_agent(req),
+        request_id=request_id(req),
+    )
+
+
+def _get_or_404(db: OrmSession, demand_id: int) -> DemandHistory:
+    row = db.get(DemandHistory, demand_id)
+    if row is None:
+        raise ProblemError(status=404, code="not_found", detail="Demand history row not found.")
+    return row
+
+
+def _upsert_one(
+    db: OrmSession,
+    *,
+    payload: DemandUpsertIn,
+    ctx: AuthContext,
+    req: Request,
+    expected_site_id: int | None = None,
+) -> DemandUpsertResult:
+    grain = DemandGrain(
+        team_id=payload.team_id,
+        job_role_id=payload.job_role_id,
+        shift_block_id=payload.shift_block_id,
+        date=payload.date,
+        required_headcount=payload.required_headcount,
+    )
+    # Resolve for site validation (also gives 404/400/422 as needed)
+    resolve_and_validate_grain(
+        db,
+        team_id=grain.team_id,
+        job_role_id=grain.job_role_id,
+        shift_block_id=grain.shift_block_id,
+        demand_date=grain.date,
+        required_headcount=grain.required_headcount,
+        expected_site_id=expected_site_id,
+    )
+    existing = db.scalar(
+        select(DemandHistory).where(
+            DemandHistory.team_id == grain.team_id,
+            DemandHistory.job_role_id == grain.job_role_id,
+            DemandHistory.shift_block_id == grain.shift_block_id,
+            DemandHistory.date == grain.date,
+        )
+    )
+    before = _snapshot(existing) if existing is not None else None
+    result = upsert_rows(
+        db,
+        grains=[grain],
+        source="manual",
+        updated_by=ctx.user.id,
+        expected_site_id=expected_site_id,
+    )
+    row = db.scalar(
+        select(DemandHistory).where(
+            DemandHistory.team_id == grain.team_id,
+            DemandHistory.job_role_id == grain.job_role_id,
+            DemandHistory.shift_block_id == grain.shift_block_id,
+            DemandHistory.date == grain.date,
+        )
+    )
+    assert row is not None
+    action = "demand_history.create" if before is None else "demand_history.update"
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action=action,
+        resource_id=row.id,
+        before=before,
+        after=_snapshot(row),
+    )
+    db.refresh(row)
+    return DemandUpsertResult(
+        item=DemandOut.model_validate(row),
+        created=result["created"] == 1,
+        updated=result["updated"] == 1,
+        skipped=result["skipped"] == 1,
+    )
+
+
+@router.get(
+    "",
+    operation_id="demand_list",
+    summary="List demand history",
+    openapi_extra={"x-permission": "demand_history.read"},
+)
+def list_demand(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=100, ge=1, le=100),
+    site_id: int | None = Query(default=None),
+    team_id: int | None = Query(default=None),
+    job_role_id: int | None = Query(default=None),
+    shift_block_id: int | None = Query(default=None),
+    date_from: date_type | None = Query(default=None),
+    date_to: date_type | None = Query(default=None),
+    _ctx: AuthContext = Depends(require_permission("demand_history.read")),
+    db: OrmSession = Depends(get_db),
+) -> DemandPage:
+    stmt = select(DemandHistory)
+    if site_id is not None:
+        stmt = stmt.join(Team, Team.id == DemandHistory.team_id).where(Team.site_id == site_id)
+    if team_id is not None:
+        stmt = stmt.where(DemandHistory.team_id == team_id)
+    if job_role_id is not None:
+        stmt = stmt.where(DemandHistory.job_role_id == job_role_id)
+    if shift_block_id is not None:
+        stmt = stmt.where(DemandHistory.shift_block_id == shift_block_id)
+    if date_from is not None:
+        stmt = stmt.where(DemandHistory.date >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(DemandHistory.date <= date_to)
+    paging = parse_pagination(page=page, page_size=page_size)
+    total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+    items = list(
+        db.scalars(
+            stmt.order_by(
+                DemandHistory.date,
+                DemandHistory.team_id,
+                DemandHistory.job_role_id,
+                DemandHistory.shift_block_id,
+                DemandHistory.id,
+            )
+            .offset(paging.offset)
+            .limit(paging.page_size)
+        ).all()
+    )
+    return DemandPage(**page_response([DemandOut.model_validate(x) for x in items], total, paging))
+
+
+@router.post(
+    "/upsert",
+    operation_id="demand_upsert",
+    summary="Upsert demand history row (idempotent grain key)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.create"},
+)
+def upsert_demand(
+    payload: DemandUpsertIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.create")),
+    db: OrmSession = Depends(get_db),
+) -> DemandUpsertResult:
+    result = _upsert_one(db, payload=payload, ctx=ctx, req=req)
+    db.flush()
+    return result
+
+
+@router.post(
+    "/bulk-upsert",
+    operation_id="demand_bulk_upsert",
+    summary="Bulk upsert demand history rows (atomic)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.create"},
+)
+def bulk_upsert_demand(
+    payload: DemandBulkUpsertIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.create")),
+    db: OrmSession = Depends(get_db),
+) -> DemandBulkResult:
+    grains = [
+        DemandGrain(
+            team_id=i.team_id,
+            job_role_id=i.job_role_id,
+            shift_block_id=i.shift_block_id,
+            date=i.date,
+            required_headcount=i.required_headcount,
+        )
+        for i in payload.items
+    ]
+    result = upsert_rows(
+        db,
+        grains=grains,
+        source="manual",
+        updated_by=ctx.user.id,
+        expected_site_id=payload.site_id,
+    )
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_history.bulk_upsert",
+        resource_id=None,
+        before=None,
+        after={
+            "site_id": payload.site_id,
+            "count": len(grains),
+            **result,
+        },
+    )
+    return DemandBulkResult(**result)
+
+
+@router.post(
+    "/copy-week",
+    operation_id="demand_copy_week",
+    summary="Copy demand week to a target ISO week (same site/team)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.create"},
+)
+def copy_week(
+    payload: DemandCopyWeekIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.create")),
+    db: OrmSession = Depends(get_db),
+) -> DemandCopyWeekResult:
+    result = copy_week_service(
+        db,
+        site_id=payload.site_id,
+        team_id=payload.team_id,
+        source_week_start=payload.source_week_start,
+        target_week_start=payload.target_week_start,
+        actor_user_id=ctx.user.id,
+    )
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_history.copy_week",
+        resource_id=None,
+        before=None,
+        after={
+            "site_id": payload.site_id,
+            "team_id": payload.team_id,
+            **result,
+        },
+    )
+    return DemandCopyWeekResult(**result)
+
+
+@router.patch(
+    "/{demand_id}",
+    operation_id="demand_update",
+    summary="Update demand history headcount",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.update"},
+)
+def update_demand(
+    demand_id: int,
+    payload: DemandPatchIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.update")),
+    db: OrmSession = Depends(get_db),
+) -> DemandOut:
+    row = _get_or_404(db, demand_id)
+    before = _snapshot(row)
+    validate_headcount(payload.required_headcount)
+    row.required_headcount = payload.required_headcount
+    row.source = "manual"
+    row.updated_by = ctx.user.id
+    row.updated_at = datetime.now(UTC)
+    db.flush()
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_history.update",
+        resource_id=row.id,
+        before=before,
+        after=_snapshot(row),
+    )
+    db.refresh(row)
+    return DemandOut.model_validate(row)
+
+
+@router.delete(
+    "/{demand_id}",
+    operation_id="demand_delete",
+    summary="Delete demand history row",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.delete"},
+)
+def delete_demand(
+    demand_id: int,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.delete")),
+    db: OrmSession = Depends(get_db),
+) -> dict[str, bool]:
+    row = _get_or_404(db, demand_id)
+    before = _snapshot(row)
+    db.delete(row)
+    db.flush()
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_history.delete",
+        resource_id=demand_id,
+        before=before,
+        after=None,
+    )
+    return {"ok": True}
+
+
+@router.post(
+    "/retention/purge",
+    operation_id="demand_retention_purge",
+    summary="Purge demand history older than 3 years (dry-run/count supported)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.delete"},
+)
+def purge_demand_retention(
+    payload: DemandPurgeIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.delete")),
+    db: OrmSession = Depends(get_db),
+) -> DemandPurgeResult:
+    result = purge_demand_history(
+        db,
+        dry_run=payload.dry_run,
+        batch_size=payload.batch_size,
+    )
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_history.purge",
+        resource_id=None,
+        before=None,
+        after=result,
+    )
+    return DemandPurgeResult(**result)

@@ -115,6 +115,11 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "time_off.read_self": frozenset({ADMIN, ANALYST, ESS}),
     "time_off.create_self": frozenset({ADMIN, ANALYST, ESS}),
     "time_off.cancel_self": frozenset({ADMIN, ANALYST, ESS}),
+    # demand history (B14)
+    "demand_history.read": frozenset({ADMIN, ANALYST}),
+    "demand_history.create": frozenset({ADMIN, ANALYST}),
+    "demand_history.update": frozenset({ADMIN, ANALYST}),
+    "demand_history.delete": frozenset({ADMIN, ANALYST}),
     # setup / config (B10) - Admin only
     "setup.read": frozenset({ADMIN}),
     "setup.write": frozenset({ADMIN}),

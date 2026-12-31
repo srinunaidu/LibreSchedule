@@ -489,6 +489,263 @@ components:
           title: Decision Note
       title: DecisionIn
       type: object
+    DemandBulkResult:
+      properties:
+        created:
+          title: Created
+          type: integer
+        skipped:
+          title: Skipped
+          type: integer
+        total:
+          title: Total
+          type: integer
+        updated:
+          title: Updated
+          type: integer
+      required:
+      - created
+      - updated
+      - skipped
+      - total
+      title: DemandBulkResult
+      type: object
+    DemandBulkUpsertIn:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DemandUpsertIn'
+          maxItems: 5000
+          minItems: 1
+          title: Items
+          type: array
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      required:
+      - items
+      title: DemandBulkUpsertIn
+      type: object
+    DemandCopyWeekIn:
+      properties:
+        site_id:
+          title: Site Id
+          type: integer
+        source_week_start:
+          format: date
+          title: Source Week Start
+          type: string
+        target_week_start:
+          format: date
+          title: Target Week Start
+          type: string
+        team_id:
+          title: Team Id
+          type: integer
+      required:
+      - site_id
+      - team_id
+      - source_week_start
+      - target_week_start
+      title: DemandCopyWeekIn
+      type: object
+    DemandCopyWeekResult:
+      properties:
+        created:
+          title: Created
+          type: integer
+        skipped:
+          title: Skipped
+          type: integer
+        source_week_start:
+          title: Source Week Start
+          type: string
+        target_week_start:
+          title: Target Week Start
+          type: string
+        total:
+          title: Total
+          type: integer
+        updated:
+          title: Updated
+          type: integer
+      required:
+      - created
+      - updated
+      - skipped
+      - total
+      - source_week_start
+      - target_week_start
+      title: DemandCopyWeekResult
+      type: object
+    DemandOut:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        id:
+          title: Id
+          type: integer
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        required_headcount:
+          title: Required Headcount
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        source:
+          title: Source
+          type: string
+        team_id:
+          title: Team Id
+          type: integer
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+        updated_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Updated By
+      required:
+      - id
+      - team_id
+      - job_role_id
+      - shift_block_id
+      - date
+      - required_headcount
+      - source
+      - updated_by
+      - updated_at
+      title: DemandOut
+      type: object
+    DemandPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DemandOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: DemandPage
+      type: object
+    DemandPatchIn:
+      properties:
+        required_headcount:
+          maximum: 1000.0
+          minimum: 0.0
+          title: Required Headcount
+          type: integer
+      required:
+      - required_headcount
+      title: DemandPatchIn
+      type: object
+    DemandPurgeIn:
+      properties:
+        batch_size:
+          default: 1000
+          maximum: 5000.0
+          minimum: 1.0
+          title: Batch Size
+          type: integer
+        dry_run:
+          default: true
+          title: Dry Run
+          type: boolean
+      title: DemandPurgeIn
+      type: object
+    DemandPurgeResult:
+      properties:
+        cutoff_date:
+          title: Cutoff Date
+          type: string
+        deleted:
+          title: Deleted
+          type: integer
+        dry_run:
+          title: Dry Run
+          type: boolean
+        eligible:
+          title: Eligible
+          type: integer
+        ok:
+          title: Ok
+          type: boolean
+      required:
+      - ok
+      - dry_run
+      - cutoff_date
+      - eligible
+      - deleted
+      title: DemandPurgeResult
+      type: object
+    DemandUpsertIn:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        required_headcount:
+          maximum: 1000.0
+          minimum: 0.0
+          title: Required Headcount
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+      required:
+      - team_id
+      - job_role_id
+      - shift_block_id
+      - date
+      - required_headcount
+      title: DemandUpsertIn
+      type: object
+    DemandUpsertResult:
+      properties:
+        created:
+          title: Created
+          type: boolean
+        item:
+          $ref: '#/components/schemas/DemandOut'
+        skipped:
+          title: Skipped
+          type: boolean
+        updated:
+          title: Updated
+          type: boolean
+      required:
+      - item
+      - created
+      - updated
+      - skipped
+      title: DemandUpsertResult
+      type: object
     EmployeeDetailOut:
       properties:
         archived_at:
@@ -3637,6 +3894,260 @@ paths:
       tags:
       - config
       x-permission: config.apply
+  /api/v1/demand:
+    get:
+      operationId: demand_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 100
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: job_role_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Role Id
+      - in: query
+        name: shift_block_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Block Id
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List demand history
+      tags:
+      - demand
+      x-permission: demand_history.read
+  /api/v1/demand/bulk-upsert:
+    post:
+      operationId: demand_bulk_upsert
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandBulkUpsertIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandBulkResult'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Bulk upsert demand history rows (atomic)
+      tags:
+      - demand
+      x-permission: demand_history.create
+  /api/v1/demand/copy-week:
+    post:
+      operationId: demand_copy_week
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandCopyWeekIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandCopyWeekResult'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Copy demand week to a target ISO week (same site/team)
+      tags:
+      - demand
+      x-permission: demand_history.create
+  /api/v1/demand/retention/purge:
+    post:
+      operationId: demand_retention_purge
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandPurgeIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandPurgeResult'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Purge demand history older than 3 years (dry-run/count supported)
+      tags:
+      - demand
+      x-permission: demand_history.delete
+  /api/v1/demand/upsert:
+    post:
+      operationId: demand_upsert
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandUpsertIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandUpsertResult'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Upsert demand history row (idempotent grain key)
+      tags:
+      - demand
+      x-permission: demand_history.create
+  /api/v1/demand/{demand_id}:
+    delete:
+      operationId: demand_delete
+      parameters:
+      - in: path
+        name: demand_id
+        required: true
+        schema:
+          title: Demand Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: boolean
+                title: Response Demand Delete
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete demand history row
+      tags:
+      - demand
+      x-permission: demand_history.delete
+    patch:
+      operationId: demand_update
+      parameters:
+      - in: path
+        name: demand_id
+        required: true
+        schema:
+          title: Demand Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandPatchIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update demand history headcount
+      tags:
+      - demand
+      x-permission: demand_history.update
   /api/v1/employees:
     get:
       operationId: employees_list

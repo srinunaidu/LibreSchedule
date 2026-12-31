@@ -24,6 +24,7 @@ from libreschedule.core.security import generate_token, hash_password
 from libreschedule.errors import ProblemError
 from libreschedule.models import (
     AvailabilityRule,
+    DemandHistory,
     Employee,
     EmployeeSkill,
     EmploymentStatus,
@@ -508,6 +509,10 @@ def _natural_key(import_type: str, n: dict[str, Any]) -> str | None:
                 f"{g('start_date')}:{g('end_date')}:{pd}"
             )
         return None
+    if import_type == "demand_history":
+        if g("team_code") and g("role_code") and g("block_code") and g("date"):
+            return f"demand_history:{g('team_code')}:{g('role_code')}:{g('block_code')}:{g('date')}"
+        return None
     if import_type == "users":
         return f"user:{g('email')}" if g("email") else None
     # generic fallback: no within-file dup enforcement
@@ -573,6 +578,14 @@ def _validate_type_fields(
         rh = _norm_int(n.get("required_headcount"))
         if n.get("required_headcount") and rh is None:
             errors.append(_row_error("required_headcount", "bad_number", "Must be an integer"))
+        if rh is not None and (rh < 0 or rh > 1000):
+            errors.append(
+                _row_error(
+                    "required_headcount",
+                    "out_of_range",
+                    "required_headcount must be between 0 and 1000",
+                )
+            )
     if import_type == "shift_blocks":
         for col in ("start_time", "end_time"):
             if n.get(col) and _parse_time(n.get(col), col)[1]:
@@ -2527,6 +2540,150 @@ class UsersAdapter(ImportAdapter):
         return "skip", {"email": r["email"]}
 
 
+class DemandHistoryAdapter(ImportAdapter):
+    import_type = "demand_history"
+    key_fields = ("team_code", "role_code", "block_code", "date")
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
+        team_code = str(n.get("team_code") or "").strip()
+        role_code = str(n.get("role_code") or "").strip()
+        block_code = str(n.get("block_code") or "").strip()
+        date_s = n.get("date")
+        if not team_code:
+            return None, _row_error("team_code", "missing_required", "team_code is required")
+        if not role_code:
+            return None, _row_error("role_code", "missing_required", "role_code is required")
+        if not block_code:
+            return None, _row_error("block_code", "missing_required", "block_code is required")
+        d, derr = _parse_date(date_s, "date")
+        if derr:
+            return None, derr
+        assert d is not None
+        rh = _norm_int(n.get("required_headcount"))
+        if rh is None:
+            return None, _row_error(
+                "required_headcount",
+                "bad_number" if not _is_blank(n.get("required_headcount")) else "missing_required",
+                "required_headcount must be an integer 0-1000",
+            )
+        if rh < 0 or rh > 1000:
+            return None, _row_error(
+                "required_headcount",
+                "out_of_range",
+                "required_headcount must be between 0 and 1000",
+            )
+
+        teams = list(db.scalars(select(Team).where(Team.code == team_code)).all())
+        if not teams:
+            return None, _row_error("team_code", "unknown_team", f"Unknown team_code '{team_code}'")
+        if len(teams) > 1:
+            return None, _row_error(
+                "team_code",
+                "ambiguous_team_code",
+                f"team_code '{team_code}' exists in multiple sites; use a unique team code",
+            )
+        team = teams[0]
+
+        roles = list(db.scalars(select(JobRole).where(JobRole.code == role_code)).all())
+        if not roles:
+            return None, _row_error(
+                "role_code", "unknown_job_role", f"Unknown role_code '{role_code}'"
+            )
+        role = roles[0]
+
+        blocks = list(db.scalars(select(ShiftBlock).where(ShiftBlock.code == block_code)).all())
+        if not blocks:
+            return None, _row_error(
+                "block_code", "unknown_shift_block", f"Unknown block_code '{block_code}'"
+            )
+        # Prefer same-site block; if multiple, require same-site disambiguation.
+        same_site = [b for b in blocks if b.site_id == team.site_id]
+        if len(same_site) == 1:
+            block = same_site[0]
+        elif len(blocks) == 1:
+            block = blocks[0]
+        else:
+            return None, _row_error(
+                "block_code",
+                "ambiguous_shift_block",
+                f"block_code '{block_code}' exists in multiple sites; cannot resolve uniquely",
+            )
+
+        if team.site_id != block.site_id:
+            return None, _row_error(
+                "block_code",
+                "site_mismatch",
+                "team and shift block must belong to the same site",
+            )
+
+        return {
+            "team": team,
+            "job_role": role,
+            "shift_block": block,
+            "date": d,
+            "required_headcount": rh,
+        }, None
+
+    def _find(self, db: OrmSession, r: dict[str, Any]) -> DemandHistory | None:
+        return db.scalar(
+            select(DemandHistory).where(
+                DemandHistory.team_id == r["team"].id,
+                DemandHistory.job_role_id == r["job_role"].id,
+                DemandHistory.shift_block_id == r["shift_block"].id,
+                DemandHistory.date == r["date"],
+            )
+        )
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        existing = self._find(db, r)
+        payload = {
+            "team_code": r["team"].code,
+            "role_code": r["job_role"].code,
+            "block_code": r["shift_block"].code,
+            "date": str(r["date"]),
+            "required_headcount": r["required_headcount"],
+        }
+        if existing is None:
+            return "create", payload, None
+        if existing.required_headcount == r["required_headcount"] and existing.source == "import":
+            return "skip", payload, None
+        return "update", payload, None
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ) -> ApplyResult:
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        existing = self._find(db, r)
+        actor = context.actor_user_id if context is not None else None
+        if existing is None:
+            row = DemandHistory(
+                team_id=r["team"].id,
+                job_role_id=r["job_role"].id,
+                shift_block_id=r["shift_block"].id,
+                date=r["date"],
+                required_headcount=r["required_headcount"],
+                source="import",
+                updated_by=actor,
+                updated_at=utcnow(),
+            )
+            db.add(row)
+            db.flush()
+            return "create", {"id": row.id}
+        if existing.required_headcount == r["required_headcount"] and existing.source == "import":
+            return "skip", {"id": existing.id}
+        existing.required_headcount = r["required_headcount"]
+        existing.source = "import"
+        existing.updated_by = actor
+        existing.updated_at = utcnow()
+        db.flush()
+        return "update", {"id": existing.id}
+
+
 class _UnsupportedAdapter(ImportAdapter):
     def __init__(self, import_type: str, message: str, code: str = "unsupported_type"):
         self.import_type = import_type
@@ -2557,11 +2714,8 @@ ADAPTERS: dict[str, ImportAdapter] = {
     "availability": AvailabilityAdapter(),
     "time_off": TimeOffAdapter(),
     "users": UsersAdapter(),
+    "demand_history": DemandHistoryAdapter(),
     # explicit out-of-scope types
-    "demand_history": _UnsupportedAdapter(
-        "demand_history",
-        "demand_history import is owned by B14 and is not available in this build.",
-    ),
     "attendance": _UnsupportedAdapter(
         "attendance", "attendance import is post-MVP and not supported."
     ),
