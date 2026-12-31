@@ -273,6 +273,77 @@ components:
           title: Weekday
       title: AvailabilityRulePatch
       type: object
+    BackupDetail:
+      properties:
+        app_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: App Version
+        checksum_status:
+          title: Checksum Status
+          type: string
+        created_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created At
+        db_revision:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Db Revision
+        files:
+          items:
+            $ref: '#/components/schemas/BackupFileOut'
+          title: Files
+          type: array
+        id:
+          title: Id
+          type: string
+        row_counts:
+          additionalProperties: true
+          title: Row Counts
+          type: object
+        total_size_bytes:
+          default: 0
+          title: Total Size Bytes
+          type: integer
+      required:
+      - id
+      - checksum_status
+      title: BackupDetail
+      type: object
+    BackupFileOut:
+      properties:
+        name:
+          title: Name
+          type: string
+        sha256:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sha256
+        size_bytes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Size Bytes
+      required:
+      - name
+      title: BackupFileOut
+      type: object
+    BackupListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/BackupDetail'
+          title: Items
+          type: array
+      required:
+      - items
+      title: BackupListOut
+      type: object
     BulkAssignIn:
       properties:
         effective_from:
@@ -372,6 +443,30 @@ components:
       required:
       - csrf_token
       title: CsrfResponse
+      type: object
+    DbStatusOut:
+      properties:
+        at_head:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: At Head
+        migration_current:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Migration Current
+        migration_head:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Migration Head
+        reachable:
+          title: Reachable
+          type: boolean
+      required:
+      - reachable
+      title: DbStatusOut
       type: object
     DecisionIn:
       properties:
@@ -964,6 +1059,25 @@ components:
       - archived_at
       title: JobRoleOut
       type: object
+    LastBackupOut:
+      properties:
+        checksum_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checksum Status
+        created_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created At
+        id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Id
+      title: LastBackupOut
+      type: object
     LoginRequest:
       properties:
         email:
@@ -1221,6 +1335,30 @@ components:
       - code
       - detail
       title: ProblemDocument
+      type: object
+    QueueCountsOut:
+      properties:
+        cancelled:
+          default: 0
+          title: Cancelled
+          type: integer
+        failed:
+          default: 0
+          title: Failed
+          type: integer
+        queued:
+          default: 0
+          title: Queued
+          type: integer
+        running:
+          default: 0
+          title: Running
+          type: integer
+        succeeded:
+          default: 0
+          title: Succeeded
+          type: integer
+      title: QueueCountsOut
       type: object
     ReadinessResponse:
       properties:
@@ -2052,6 +2190,36 @@ components:
       - status
       title: SmtpTestResponse
       type: object
+    SystemStatusOut:
+      properties:
+        db:
+          $ref: '#/components/schemas/DbStatusOut'
+        git_sha:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Git Sha
+        last_backup:
+          anyOf:
+          - $ref: '#/components/schemas/LastBackupOut'
+          - type: 'null'
+        queue:
+          $ref: '#/components/schemas/QueueCountsOut'
+        update_check:
+          $ref: '#/components/schemas/UpdateCheckStatusOut'
+        version:
+          title: Version
+          type: string
+        worker:
+          $ref: '#/components/schemas/WorkerStatusOut'
+      required:
+      - version
+      - db
+      - worker
+      - queue
+      - update_check
+      title: SystemStatusOut
+      type: object
     TeamIn:
       properties:
         code:
@@ -2212,6 +2380,48 @@ components:
           - type: 'null'
           title: Name
       title: TimeOffTypePatch
+      type: object
+    UpdateCheckStatusOut:
+      properties:
+        checked_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checked At
+        compare_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Compare Url
+        current:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Current
+        enabled:
+          default: false
+          title: Enabled
+          type: boolean
+        last_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error
+        latest:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Latest
+        repo:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Repo
+        status:
+          default: never
+          title: Status
+          type: string
+      title: UpdateCheckStatusOut
       type: object
     UpdateUserRequest:
       description: 'PATCH body: all fields optional; role/active changes are Admin-only.'
@@ -2412,6 +2622,24 @@ components:
           title: Teams
           type: array
       title: WizardIn
+      type: object
+    WorkerStatusOut:
+      properties:
+        age_seconds:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Age Seconds
+        healthy:
+          default: false
+          title: Healthy
+          type: boolean
+        last_heartbeat_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Heartbeat At
+      title: WorkerStatusOut
       type: object
 info:
   description: Self-hosted workforce scheduling API.
@@ -2639,23 +2867,23 @@ paths:
           - type: 'null'
           title: Resource Id
       - in: query
-        name: from_at
+        name: from
         required: false
         schema:
           anyOf:
           - format: date-time
             type: string
           - type: 'null'
-          title: From At
+          title: From
       - in: query
-        name: to_at
+        name: to
         required: false
         schema:
           anyOf:
           - format: date-time
             type: string
           - type: 'null'
-          title: To At
+          title: To
       responses:
         '200':
           content:
@@ -2710,23 +2938,23 @@ paths:
           - type: 'null'
           title: Resource Id
       - in: query
-        name: from_at
+        name: from
         required: false
         schema:
           anyOf:
           - format: date-time
             type: string
           - type: 'null'
-          title: From At
+          title: From
       - in: query
-        name: to_at
+        name: to
         required: false
         schema:
           anyOf:
           - format: date-time
             type: string
           - type: 'null'
-          title: To At
+          title: To
       responses:
         '200':
           content:
@@ -2936,6 +3164,94 @@ paths:
       summary: Check signup request status by opaque id (public)
       tags:
       - signup
+  /api/v1/backups:
+    get:
+      operationId: backups_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupListOut'
+          description: Successful Response
+      summary: List backups (Admin only)
+      tags:
+      - backups
+      x-permission: backups.read
+    post:
+      operationId: backups_create
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: Successful Response
+      summary: Enqueue a backup job (Admin only)
+      tags:
+      - backups
+      x-permission: backups.create
+  /api/v1/backups/{backup_id}:
+    get:
+      operationId: backups_get
+      parameters:
+      - in: path
+        name: backup_id
+        required: true
+        schema:
+          title: Backup Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDetail'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get backup details (Admin only)
+      tags:
+      - backups
+      x-permission: backups.read
+  /api/v1/backups/{backup_id}/download:
+    get:
+      operationId: backups_download
+      parameters:
+      - in: path
+        name: backup_id
+        required: true
+        schema:
+          title: Backup Id
+          type: string
+      - description: 'File name: db.dump | uploads.tar.zst | manifest.json'
+        in: query
+        name: file
+        required: true
+        schema:
+          description: 'File name: db.dump | uploads.tar.zst | manifest.json'
+          title: File
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download a backup file (Admin only)
+      tags:
+      - backups
+      x-permission: backups.download
   /api/v1/config/apply:
     post:
       operationId: config_apply
@@ -6083,6 +6399,47 @@ paths:
       tags:
       - setup
       x-permission: setup.write
+  /api/v1/system/status:
+    get:
+      operationId: system_status
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemStatusOut'
+          description: Successful Response
+      summary: System status (Admin/Analyst)
+      tags:
+      - system
+      x-permission: system.read
+  /api/v1/system/update-check:
+    get:
+      operationId: update_check_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateCheckStatusOut'
+          description: Successful Response
+      summary: Get cached update-check status (Admin/Analyst)
+      tags:
+      - system
+      x-permission: update_check.read
+    post:
+      operationId: update_check_run
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateCheckStatusOut'
+          description: Successful Response
+      summary: Trigger update check (Admin only)
+      tags:
+      - system
+      x-permission: update_check.run
   /api/v1/time-off-requests:
     get:
       operationId: time_off_requests_list

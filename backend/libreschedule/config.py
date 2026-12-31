@@ -76,6 +76,15 @@ class Settings(BaseSettings):
     job_cancel_grace_seconds: float = 15.0
     worker_id: str = ""
 
+    # --- Backups / update check (B11) ---
+    backup_dir: str = "backups"
+    backup_retention_days: int = 30
+    update_check_enabled: bool = True
+    update_check_repo: str = "srinunaidu/LibreSchedule"
+    update_check_url: str = ""  # override; empty => derived from repo
+    update_check_timeout_seconds: float = 5.0
+    git_sha: str = ""
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:

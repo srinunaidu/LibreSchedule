@@ -120,6 +120,15 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "setup.write": frozenset({ADMIN}),
     "config.export": frozenset({ADMIN}),
     "config.apply": frozenset({ADMIN}),
+    # backups (B11) - Admin only
+    "backups.read": frozenset({ADMIN}),
+    "backups.create": frozenset({ADMIN}),
+    "backups.download": frozenset({ADMIN}),
+    # update check (B11) - read Admin+Analyst (summary), run Admin only
+    "update_check.read": frozenset({ADMIN, ANALYST}),
+    "update_check.run": frozenset({ADMIN}),
+    # system status (B11) - Admin+Analyst read-only
+    "system.read": frozenset({ADMIN, ANALYST}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

@@ -38,6 +38,13 @@ EXPECTED_PERMISSIONS = {
     ("post", "/api/v1/admin/smtp/test"): "smtp.test",
     ("get", "/api/v1/jobs/{job_id}"): "jobs.read",
     ("post", "/api/v1/jobs/{job_id}/cancel"): "jobs.cancel",
+    ("post", "/api/v1/backups"): "backups.create",
+    ("get", "/api/v1/backups"): "backups.read",
+    ("get", "/api/v1/backups/{backup_id}"): "backups.read",
+    ("get", "/api/v1/backups/{backup_id}/download"): "backups.download",
+    ("get", "/api/v1/system/status"): "system.read",
+    ("get", "/api/v1/system/update-check"): "update_check.read",
+    ("post", "/api/v1/system/update-check"): "update_check.run",
     ("get", "/healthz"): None,
     ("get", "/readyz"): None,
 }

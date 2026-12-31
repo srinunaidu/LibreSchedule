@@ -276,6 +276,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List backups (Admin only) */
+        get: operations["backups_list"];
+        put?: never;
+        /** Enqueue a backup job (Admin only) */
+        post: operations["backups_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{backup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get backup details (Admin only) */
+        get: operations["backups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{backup_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a backup file (Admin only) */
+        get: operations["backups_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/apply": {
         parameters: {
             query?: never;
@@ -1499,6 +1551,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** System status (Admin/Analyst) */
+        get: operations["system_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/update-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get cached update-check status (Admin/Analyst) */
+        get: operations["update_check_get"];
+        put?: never;
+        /** Trigger update check (Admin only) */
+        post: operations["update_check_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/time-off-requests": {
         parameters: {
             query?: never;
@@ -1858,6 +1945,44 @@ export interface components {
             /** Weekday */
             weekday?: number | null;
         };
+        /** BackupDetail */
+        BackupDetail: {
+            /** App Version */
+            app_version?: string | null;
+            /** Checksum Status */
+            checksum_status: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Db Revision */
+            db_revision?: string | null;
+            /** Files */
+            files?: components["schemas"]["BackupFileOut"][];
+            /** Id */
+            id: string;
+            /** Row Counts */
+            row_counts?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Total Size Bytes
+             * @default 0
+             */
+            total_size_bytes: number;
+        };
+        /** BackupFileOut */
+        BackupFileOut: {
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Size Bytes */
+            size_bytes?: number | null;
+        };
+        /** BackupListOut */
+        BackupListOut: {
+            /** Items */
+            items: components["schemas"]["BackupDetail"][];
+        };
         /** BulkAssignIn */
         BulkAssignIn: {
             /**
@@ -1909,6 +2034,17 @@ export interface components {
         CsrfResponse: {
             /** Csrf Token */
             csrf_token: string;
+        };
+        /** DbStatusOut */
+        DbStatusOut: {
+            /** At Head */
+            at_head?: boolean | null;
+            /** Migration Current */
+            migration_current?: string | null;
+            /** Migration Head */
+            migration_head?: string | null;
+            /** Reachable */
+            reachable: boolean;
         };
         /** DecisionIn */
         DecisionIn: {
@@ -2214,6 +2350,15 @@ export interface components {
              */
             updated_at: string;
         };
+        /** LastBackupOut */
+        LastBackupOut: {
+            /** Checksum Status */
+            checksum_status?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Id */
+            id?: string | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -2352,6 +2497,34 @@ export interface components {
             title: string;
             /** Type */
             type: string;
+        };
+        /** QueueCountsOut */
+        QueueCountsOut: {
+            /**
+             * Cancelled
+             * @default 0
+             */
+            cancelled: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Succeeded
+             * @default 0
+             */
+            succeeded: number;
         };
         /** ReadinessResponse */
         ReadinessResponse: {
@@ -2809,6 +2982,18 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** SystemStatusOut */
+        SystemStatusOut: {
+            db: components["schemas"]["DbStatusOut"];
+            /** Git Sha */
+            git_sha?: string | null;
+            last_backup?: components["schemas"]["LastBackupOut"] | null;
+            queue: components["schemas"]["QueueCountsOut"];
+            update_check: components["schemas"]["UpdateCheckStatusOut"];
+            /** Version */
+            version: string;
+            worker: components["schemas"]["WorkerStatusOut"];
+        };
         /** TeamIn */
         TeamIn: {
             /** Code */
@@ -2894,6 +3079,31 @@ export interface components {
             counts_as_absence?: boolean | null;
             /** Name */
             name?: string | null;
+        };
+        /** UpdateCheckStatusOut */
+        UpdateCheckStatusOut: {
+            /** Checked At */
+            checked_at?: string | null;
+            /** Compare Url */
+            compare_url?: string | null;
+            /** Current */
+            current?: string | null;
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /** Last Error */
+            last_error?: string | null;
+            /** Latest */
+            latest?: string | null;
+            /** Repo */
+            repo?: string | null;
+            /**
+             * Status
+             * @default never
+             */
+            status: string;
         };
         /**
          * UpdateUserRequest
@@ -3015,6 +3225,18 @@ export interface components {
             }[];
         } & {
             [key: string]: unknown;
+        };
+        /** WorkerStatusOut */
+        WorkerStatusOut: {
+            /** Age Seconds */
+            age_seconds?: number | null;
+            /**
+             * Healthy
+             * @default false
+             */
+            healthy: boolean;
+            /** Last Heartbeat At */
+            last_heartbeat_at?: string | null;
         };
     };
     responses: never;
@@ -3201,8 +3423,8 @@ export interface operations {
                 action?: string | null;
                 resource_type?: string | null;
                 resource_id?: number | null;
-                from_at?: string | null;
-                to_at?: string | null;
+                from?: string | null;
+                to?: string | null;
             };
             header?: never;
             path?: never;
@@ -3237,8 +3459,8 @@ export interface operations {
                 action?: string | null;
                 resource_type?: string | null;
                 resource_id?: number | null;
-                from_at?: string | null;
-                to_at?: string | null;
+                from?: string | null;
+                to?: string | null;
             };
             header?: never;
             path?: never;
@@ -3509,6 +3731,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignupStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupListOut"];
+                };
+            };
+        };
+    };
+    backups_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+        };
+    };
+    backups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_download: {
+        parameters: {
+            query: {
+                /** @description File name: db.dump | uploads.tar.zst | manifest.json */
+                file: string;
+            };
+            header?: never;
+            path: {
+                backup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -6790,6 +7117,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemStatusOut"];
+                };
+            };
+        };
+    };
+    update_check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateCheckStatusOut"];
+                };
+            };
+        };
+    };
+    update_check_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateCheckStatusOut"];
                 };
             };
         };

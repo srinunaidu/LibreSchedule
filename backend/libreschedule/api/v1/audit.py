@@ -85,8 +85,8 @@ def list_audit(
     action: str | None = Query(default=None),
     resource_type: str | None = Query(default=None),
     resource_id: int | None = Query(default=None),
-    from_at: datetime | None = Query(default=None),
-    to_at: datetime | None = Query(default=None),
+    from_at: datetime | None = Query(default=None, alias="from"),
+    to_at: datetime | None = Query(default=None, alias="to"),
     ctx: AuthContext = Depends(require_permission("audit.read")),
     db: OrmSession = Depends(get_db),
 ) -> AuditPage:
@@ -117,8 +117,8 @@ def export_audit(
     action: str | None = Query(default=None),
     resource_type: str | None = Query(default=None),
     resource_id: int | None = Query(default=None),
-    from_at: datetime | None = Query(default=None),
-    to_at: datetime | None = Query(default=None),
+    from_at: datetime | None = Query(default=None, alias="from"),
+    to_at: datetime | None = Query(default=None, alias="to"),
     ctx: AuthContext = Depends(require_permission("audit.export")),
     db: OrmSession = Depends(get_db),
 ) -> Response:

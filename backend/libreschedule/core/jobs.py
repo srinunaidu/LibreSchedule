@@ -127,6 +127,14 @@ def register_builtin_handlers() -> None:
     """Register built-in handlers (safe/demo). Idempotent."""
     if "test.sleep" not in _REGISTRY:
         register_handler("test.sleep", _handle_test_sleep)
+    # B11 handlers (backup/update_check). Local import avoids cycles.
+    try:
+        from libreschedule.services.system_ops import register_b11_handlers
+
+        register_b11_handlers()
+    except Exception:
+        # Keep core registry usable even if optional deps are missing.
+        logger.debug("b11_handlers_not_registered", exc_info=True)
 
 
 def _handle_test_sleep(ctx: JobContext, job: Job) -> dict[str, Any]:

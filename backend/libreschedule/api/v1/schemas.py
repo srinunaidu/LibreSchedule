@@ -187,3 +187,72 @@ class JobOut(BaseModel):
     cancel_requested: bool
     started_at: datetime | None = None
     finished_at: datetime | None = None
+
+
+class BackupFileOut(BaseModel):
+    name: str
+    size_bytes: int | None = None
+    sha256: str | None = None
+
+
+class BackupDetail(BaseModel):
+    id: str
+    created_at: str | None = None
+    app_version: str | None = None
+    db_revision: str | None = None
+    checksum_status: str
+    total_size_bytes: int = 0
+    files: list[BackupFileOut] = Field(default_factory=list)
+    row_counts: dict[str, Any] = Field(default_factory=dict)
+
+
+class BackupListOut(BaseModel):
+    items: list[BackupDetail]
+
+
+class UpdateCheckStatusOut(BaseModel):
+    enabled: bool = False
+    repo: str | None = None
+    latest: str | None = None
+    current: str | None = None
+    checked_at: str | None = None
+    compare_url: str | None = None
+    status: str = "never"
+    last_error: str | None = None
+
+
+class WorkerStatusOut(BaseModel):
+    last_heartbeat_at: str | None = None
+    age_seconds: float | None = None
+    healthy: bool = False
+
+
+class DbStatusOut(BaseModel):
+    reachable: bool
+    migration_current: str | None = None
+    migration_head: str | None = None
+    at_head: bool | None = None
+
+
+class QueueCountsOut(BaseModel):
+    queued: int = 0
+    running: int = 0
+    failed: int = 0
+    cancelled: int = 0
+    succeeded: int = 0
+
+
+class LastBackupOut(BaseModel):
+    id: str | None = None
+    created_at: str | None = None
+    checksum_status: str | None = None
+
+
+class SystemStatusOut(BaseModel):
+    version: str
+    git_sha: str | None = None
+    db: DbStatusOut
+    worker: WorkerStatusOut
+    queue: QueueCountsOut
+    last_backup: LastBackupOut | None = None
+    update_check: UpdateCheckStatusOut

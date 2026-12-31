@@ -72,6 +72,13 @@ class OvertimeRulesSettings(StrictModel):
 class UpdateCheckSettings(StrictModel):
     enabled: bool = False
     repo: str | None = Field(default=None, min_length=1, max_length=255)
+    # Cached status (written by update-check job/endpoint; B11).
+    latest: str | None = Field(default=None, max_length=128)
+    current: str | None = Field(default=None, max_length=128)
+    checked_at: str | None = Field(default=None, max_length=64)
+    compare_url: str | None = Field(default=None, max_length=1024)
+    status: Literal["never", "ok", "error", "disabled"] = "never"
+    last_error: str | None = Field(default=None, max_length=500)
 
 
 class BackupSettings(StrictModel):

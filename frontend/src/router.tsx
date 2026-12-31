@@ -34,6 +34,9 @@ import { AssociateDetailPage } from "./pages/workforce/AssociateDetailPage";
 import { HolidaysPage } from "./pages/HolidaysPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupWizardPage } from "./pages/SetupWizardPage";
+import { AuditLogPage } from "./pages/AuditLogPage";
+import { BackupsPage } from "./pages/BackupsPage";
+import { SystemStatusPage } from "./pages/SystemStatusPage";
 
 function RoleRedirect() {
   const { user } = useAuth();
@@ -117,6 +120,8 @@ export const router = createBrowserRouter([
           { path: "/holidays", element: <HolidaysPage /> },
           { path: "/settings", element: <SettingsPage /> },
           { path: "/time-off", element: <TimeOffReviewPage /> },
+          { path: "/audit-log", element: <AuditLogPage /> },
+          { path: "/system-status", element: <SystemStatusPage /> },
         ],
       },
       {
@@ -131,6 +136,7 @@ export const router = createBrowserRouter([
           { path: "/users/:userId", element: <EditUserPage /> },
           { path: "/admin/signup-requests", element: <AdminSignupRequestsPage /> },
           { path: "/setup", element: <SetupWizardPage /> },
+          { path: "/backups", element: <BackupsPage /> },
         ],
       },
     ],

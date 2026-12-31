@@ -16,6 +16,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from libreschedule.api.v1.router import api_router
 from libreschedule.config import get_settings
+from libreschedule.core.jobs import register_builtin_handlers
 from libreschedule.errors import install_error_handlers
 from libreschedule.logging import configure_logging, request_id_var
 from libreschedule.readiness import require_ready
@@ -84,6 +85,7 @@ def create_app() -> FastAPI:
     """Build the FastAPI application (no DB connection at construction)."""
     settings = get_settings()
     configure_logging(settings.log_level)
+    register_builtin_handlers()
 
     app = FastAPI(
         title="LibreSchedule API",
