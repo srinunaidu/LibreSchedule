@@ -135,6 +135,13 @@ def register_builtin_handlers() -> None:
     except Exception:
         # Keep core registry usable even if optional deps are missing.
         logger.debug("b11_handlers_not_registered", exc_info=True)
+    # B12 import handlers.
+    try:
+        from libreschedule.services.imports import register_import_handlers
+
+        register_import_handlers()
+    except Exception:
+        logger.debug("b12_import_handlers_not_registered", exc_info=True)
 
 
 def _handle_test_sleep(ctx: JobContext, job: Job) -> dict[str, Any]:

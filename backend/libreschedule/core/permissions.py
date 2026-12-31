@@ -129,6 +129,13 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "update_check.run": frozenset({ADMIN}),
     # system status (B11) - Admin+Analyst read-only
     "system.read": frozenset({ADMIN, ANALYST}),
+    # imports (B12) - Admin full; Analyst workforce types only (users type denied in service)
+    "imports.read": frozenset({ADMIN, ANALYST}),
+    "imports.upload": frozenset({ADMIN, ANALYST}),
+    "imports.manage": frozenset({ADMIN, ANALYST}),
+    "imports.commit": frozenset({ADMIN, ANALYST}),
+    "imports.download": frozenset({ADMIN, ANALYST}),
+    "imports.templates.read": frozenset({ADMIN, ANALYST}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

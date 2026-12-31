@@ -36,6 +36,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { SetupWizardPage } from "./pages/SetupWizardPage";
 import { AuditLogPage } from "./pages/AuditLogPage";
 import { BackupsPage } from "./pages/BackupsPage";
+import { ImportsPage } from "./pages/ImportsPage";
 import { SystemStatusPage } from "./pages/SystemStatusPage";
 
 function RoleRedirect() {
@@ -121,6 +122,7 @@ export const router = createBrowserRouter([
           { path: "/settings", element: <SettingsPage /> },
           { path: "/time-off", element: <TimeOffReviewPage /> },
           { path: "/audit-log", element: <AuditLogPage /> },
+          { path: "/imports", element: <ImportsPage /> },
           { path: "/system-status", element: <SystemStatusPage /> },
         ],
       },

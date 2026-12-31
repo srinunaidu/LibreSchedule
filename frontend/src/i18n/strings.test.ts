@@ -48,7 +48,7 @@ describe("string catalog (AC-B03-13)", () => {
         }
       }
       for (const match of source.matchAll(ATTR_TEXT)) {
-        const text = match[2].trim();
+        const text = match[1].trim();
         if (/[A-Za-z]/.test(text) && !catalog.has(text)) {
           violations.push(`${path}: ${JSON.stringify(text)}`);
         }

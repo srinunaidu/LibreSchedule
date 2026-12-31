@@ -10,6 +10,7 @@ from __future__ import annotations
 from libreschedule.models.auth import AuditLog, Role, Session, TokenKind, User, UserToken
 from libreschedule.models.availability import AvailabilityOverride, AvailabilityRule, RuleKind
 from libreschedule.models.holiday import Holiday
+from libreschedule.models.imports import ImportBatch, ImportRow, ImportStatus, ImportType
 from libreschedule.models.job import Job, JobStatus
 from libreschedule.models.notification import Notification
 from libreschedule.models.org import (
@@ -46,12 +47,15 @@ __all__ = [
     "EmployeeSkill",
     "EmploymentStatus",
     "Holiday",
+    "ImportBatch",
+    "ImportRow",
+    "ImportStatus",
+    "ImportType",
     "Job",
     "JobRole",
     "JobStatus",
     "Notification",
     "PartialDay",
-    "PatternAssignment",
     "PatternAssignment",
     "Role",
     "RuleKind",

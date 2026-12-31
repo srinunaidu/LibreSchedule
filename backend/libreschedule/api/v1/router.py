@@ -11,6 +11,7 @@ from libreschedule.api.v1 import (
     availability,
     backups,
     holidays,
+    imports,
     jobs,
     org,
     settings,
@@ -38,3 +39,4 @@ api_router.include_router(setup.router)
 api_router.include_router(setup.config_router)
 api_router.include_router(backups.router)
 api_router.include_router(system.router)
+api_router.include_router(imports.router)

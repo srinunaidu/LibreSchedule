@@ -344,6 +344,17 @@ components:
       - items
       title: BackupListOut
       type: object
+    Body_imports_upload:
+      properties:
+        file:
+          contentMediaType: application/octet-stream
+          format: binary
+          title: File
+          type: string
+      required:
+      - file
+      title: Body_imports_upload
+      type: object
     BulkAssignIn:
       properties:
         effective_from:
@@ -923,6 +934,267 @@ components:
           - type: 'null'
           title: Site Id
       title: HolidayPatch
+      type: object
+    ImportBatchListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ImportBatchOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: ImportBatchListOut
+      type: object
+    ImportBatchOut:
+      properties:
+        commit_job_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Commit Job Id
+        committed_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Committed At
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        dry_run_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Dry Run At
+        dry_run_job_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Dry Run Job Id
+        error_count:
+          default: 0
+          title: Error Count
+          type: integer
+        filename:
+          title: Filename
+          type: string
+        id:
+          title: Id
+          type: integer
+        mapping:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Mapping
+        options:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Options
+        result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Result
+        row_count:
+          default: 0
+          title: Row Count
+          type: integer
+        sha256:
+          title: Sha256
+          type: string
+        size_bytes:
+          title: Size Bytes
+          type: integer
+        status:
+          title: Status
+          type: string
+        type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Type
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+        valid_count:
+          default: 0
+          title: Valid Count
+          type: integer
+        validate_job_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Validate Job Id
+        validated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Validated At
+        warning_count:
+          default: 0
+          title: Warning Count
+          type: integer
+      required:
+      - id
+      - status
+      - filename
+      - sha256
+      - size_bytes
+      - created_at
+      - updated_at
+      title: ImportBatchOut
+      type: object
+    ImportCommitIn:
+      properties:
+        allow_partial:
+          default: false
+          title: Allow Partial
+          type: boolean
+        confirm:
+          default: false
+          title: Confirm
+          type: boolean
+        idempotency_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency Key
+      title: ImportCommitIn
+      type: object
+    ImportMappingIn:
+      properties:
+        mapping:
+          additionalProperties:
+            type: string
+          title: Mapping
+          type: object
+      title: ImportMappingIn
+      type: object
+    ImportRowListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ImportRowOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: ImportRowListOut
+      type: object
+    ImportRowOut:
+      properties:
+        action:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+        batch_id:
+          title: Batch Id
+          type: integer
+        errors:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+          - type: 'null'
+          title: Errors
+        id:
+          title: Id
+          type: integer
+        normalized:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Normalized
+        raw:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Raw
+        row_number:
+          title: Row Number
+          type: integer
+        status:
+          title: Status
+          type: string
+      required:
+      - id
+      - batch_id
+      - row_number
+      - status
+      title: ImportRowOut
+      type: object
+    ImportTypeIn:
+      properties:
+        confirm_duplicate:
+          default: false
+          title: Confirm Duplicate
+          type: boolean
+        type:
+          minLength: 1
+          title: Type
+          type: string
+      required:
+      - type
+      title: ImportTypeIn
+      type: object
+    ImportUploadResponse:
+      properties:
+        batch:
+          $ref: '#/components/schemas/ImportBatchOut'
+        duplicate_of:
+          anyOf:
+          - $ref: '#/components/schemas/ImportBatchOut'
+          - type: 'null'
+        warning:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Warning
+      required:
+      - batch
+      title: ImportUploadResponse
       type: object
     IssuedTokenResponse:
       properties:
@@ -4231,6 +4503,431 @@ paths:
       tags:
       - holidays
       x-permission: holidays.update
+  /api/v1/imports:
+    get:
+      operationId: imports_list
+      parameters:
+      - in: query
+        name: type
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Type
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List import batches
+      tags:
+      - imports
+      x-permission: imports.read
+  /api/v1/imports/templates/{import_type}:
+    get:
+      operationId: imports_template_download
+      parameters:
+      - in: path
+        name: import_type
+        required: true
+        schema:
+          title: Import Type
+          type: string
+      - in: query
+        name: format
+        required: false
+        schema:
+          default: csv
+          pattern: ^(csv|xlsx)$
+          title: Format
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download import template
+      tags:
+      - imports
+      x-permission: imports.templates.read
+  /api/v1/imports/uploads:
+    post:
+      operationId: imports_upload
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_imports_upload'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportUploadResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Upload an import file
+      tags:
+      - imports
+      x-permission: imports.upload
+  /api/v1/imports/{batch_id}:
+    get:
+      operationId: imports_get
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get import batch
+      tags:
+      - imports
+      x-permission: imports.read
+  /api/v1/imports/{batch_id}/cancel:
+    post:
+      operationId: imports_cancel
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Cancel an import batch
+      tags:
+      - imports
+      x-permission: imports.manage
+  /api/v1/imports/{batch_id}/commit:
+    post:
+      operationId: imports_commit
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportCommitIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Enqueue commit
+      tags:
+      - imports
+      x-permission: imports.commit
+  /api/v1/imports/{batch_id}/dry-run:
+    post:
+      operationId: imports_dry_run
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Enqueue dry-run
+      tags:
+      - imports
+      x-permission: imports.manage
+  /api/v1/imports/{batch_id}/errors.csv:
+    get:
+      operationId: imports_errors_csv
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download import errors CSV
+      tags:
+      - imports
+      x-permission: imports.download
+  /api/v1/imports/{batch_id}/file:
+    get:
+      operationId: imports_download_file
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download original import file
+      tags:
+      - imports
+      x-permission: imports.download
+  /api/v1/imports/{batch_id}/mapping:
+    post:
+      operationId: imports_set_mapping
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportMappingIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Set column mapping
+      tags:
+      - imports
+      x-permission: imports.manage
+  /api/v1/imports/{batch_id}/rows:
+    get:
+      operationId: imports_rows
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportRowListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List import rows
+      tags:
+      - imports
+      x-permission: imports.read
+  /api/v1/imports/{batch_id}/type:
+    post:
+      operationId: imports_set_type
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportTypeIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Set import type and suggest mapping
+      tags:
+      - imports
+      x-permission: imports.manage
+  /api/v1/imports/{batch_id}/validate:
+    post:
+      operationId: imports_validate
+      parameters:
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Enqueue validation
+      tags:
+      - imports
+      x-permission: imports.manage
   /api/v1/jobs/{job_id}:
     get:
       operationId: jobs_get

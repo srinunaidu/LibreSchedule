@@ -256,3 +256,84 @@ class SystemStatusOut(BaseModel):
     queue: QueueCountsOut
     last_backup: LastBackupOut | None = None
     update_check: UpdateCheckStatusOut
+
+
+class ImportBatchOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: int
+    type: str | None = None
+    status: str
+    filename: str
+    sha256: str
+    size_bytes: int
+    row_count: int = 0
+    valid_count: int = 0
+    error_count: int = 0
+    warning_count: int = 0
+    mapping: dict[str, Any] | None = None
+    options: dict[str, Any] | None = None
+    validate_job_id: int | None = None
+    dry_run_job_id: int | None = None
+    commit_job_id: int | None = None
+    result: dict[str, Any] | None = None
+    created_by: int | None = None
+    created_at: datetime
+    updated_at: datetime
+    validated_at: datetime | None = None
+    dry_run_at: datetime | None = None
+    committed_at: datetime | None = None
+
+
+class ImportBatchListOut(BaseModel):
+    items: list[ImportBatchOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class ImportUploadResponse(BaseModel):
+    batch: ImportBatchOut
+    duplicate_of: ImportBatchOut | None = None
+    warning: str | None = None
+
+
+class ImportTypeIn(BaseModel):
+    type: str = Field(min_length=1)
+    confirm_duplicate: bool = False
+
+
+class ImportMappingIn(BaseModel):
+    mapping: dict[str, str] = Field(default_factory=dict)
+
+
+class ImportCommitIn(BaseModel):
+    confirm: bool = False
+    allow_partial: bool = False
+    idempotency_key: str | None = None
+
+
+class ImportRowOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: int
+    batch_id: int
+    row_number: int
+    raw: dict[str, Any] | None = None
+    normalized: dict[str, Any] | None = None
+    status: str
+    action: str | None = None
+    errors: list[dict[str, Any]] | None = None
+
+
+class ImportRowListOut(BaseModel):
+    items: list[ImportRowOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class ImportTemplateOut(BaseModel):
+    type: str
+    format: str
+    columns: list[str]

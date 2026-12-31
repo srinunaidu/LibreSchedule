@@ -85,6 +85,11 @@ class Settings(BaseSettings):
     update_check_timeout_seconds: float = 5.0
     git_sha: str = ""
 
+    # --- Imports (B12) ---
+    data_dir: str = "data"
+    upload_max_mb: int = 50
+    upload_retention_days: int = 30
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:
