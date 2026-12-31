@@ -600,13 +600,15 @@ export const strings = {
 
   signIn: {
     title: "Sign in",
-    subtitle: "Sign in to your workspace",
+    subtitle: "Sign in with your work email and password.",
     emailLabel: "Email",
     passwordLabel: "Password",
     showPassword: "Show password",
     hidePassword: "Hide password",
     submit: "Sign in",
     forgotPassword: "Forgot password?",
+    needAccess: "Need an account?",
+    requestAccess: "Request access",
     invalidCredentials: "Invalid email or password.",
     rateLimited: "Too many attempts. Try again in a moment.",
     rateLimitedMinutes: "Too many attempts. Try again in {n} minutes.",
@@ -700,12 +702,12 @@ export const strings = {
 
   signup: {
     title: "Request access",
-    subtitle: "Ask an administrator to approve your account.",
+    subtitle: "Request an account for this workspace. An administrator will review your request.",
     nameLabel: "Full name",
     emailLabel: "Work email",
     passwordLabel: "Password",
     confirmPasswordLabel: "Confirm password",
-    passwordHint: "At least 12 characters. Avoid common passwords.",
+    passwordHint: "Use at least 12 characters. Avoid common passwords.",
     submit: "Request access",
     submitting: "Submitting…",
     haveAccount: "Already have an account?",

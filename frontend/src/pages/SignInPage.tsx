@@ -108,9 +108,19 @@ export function SignInPage() {
             />
           </div>
           <div className="ls-field">
-            <label className="ls-label" htmlFor="signin-password">
-              {strings.signIn.passwordLabel}
-            </label>
+            <div className="ls-field__label-row">
+              <label className="ls-label" htmlFor="signin-password">
+                {strings.signIn.passwordLabel}
+              </label>
+              <button
+                className="ls-password-toggle"
+                type="button"
+                onClick={() => setShowPassword((show) => !show)}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? strings.signIn.hidePassword : strings.signIn.showPassword}
+              </button>
+            </div>
             <input
               className="ls-input"
               id="signin-password"
@@ -120,23 +130,22 @@ export function SignInPage() {
               aria-invalid={fieldErrors.some((e) => e.field === "signin-password")}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <button
-              className="ls-password-toggle"
-              type="button"
-              onClick={() => setShowPassword((show) => !show)}
-            >
-              {showPassword ? strings.signIn.hidePassword : strings.signIn.showPassword}
-            </button>
           </div>
-          <button className="ls-button" type="submit" disabled={submitting}>
+          <button className="ls-button ls-button--block" type="submit" disabled={submitting}>
             {strings.signIn.submit}
           </button>
         </form>
 
         <div className="ls-auth-footer">
-          <Link className="ls-button ls-button--ghost" to="/forgot-password">
+          <Link className="ls-auth-footer__link" to="/forgot-password">
             {strings.signIn.forgotPassword}
           </Link>
+          <p className="ls-auth-footer__note">
+            {strings.signIn.needAccess}{" "}
+            <Link className="ls-inline-link" to="/signup">
+              {strings.signIn.requestAccess}
+            </Link>
+          </p>
         </div>
       </div>
     </div>

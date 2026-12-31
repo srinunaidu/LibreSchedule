@@ -94,6 +94,7 @@ export function SignupPage() {
               onChange={(e) => setDisplayName(e.target.value)}
               required
               maxLength={120}
+              aria-invalid={errors.some((err) => err.field === "signup-name")}
             />
           </div>
 
@@ -108,6 +109,7 @@ export function SignupPage() {
               onChange={(e) => setEmail(e.target.value)}
               required
               maxLength={254}
+              aria-invalid={errors.some((err) => err.field === "signup-email")}
             />
           </div>
 
@@ -122,8 +124,10 @@ export function SignupPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={12}
+              aria-invalid={errors.some((err) => err.field === "signup-password")}
+              aria-describedby="signup-password-hint"
             />
-            <p className="ls-field-hint">{strings.signup.passwordHint}</p>
+            <p className="ls-field-hint" id="signup-password-hint">{strings.signup.passwordHint}</p>
           </div>
 
           <div className="ls-field">
@@ -137,17 +141,18 @@ export function SignupPage() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               minLength={12}
+              aria-invalid={errors.some((err) => err.field === "signup-password-confirm")}
             />
           </div>
 
-          <div>
-            <button className="ls-button ls-button--primary" type="submit" disabled={submitting}>
+          <div className="ls-form-actions">
+            <button className="ls-button ls-button--block" type="submit" disabled={submitting}>
               {submitting ? strings.signup.submitting : strings.signup.submit}
             </button>
           </div>
         </form>
 
-        <p className="ls-muted" style={{ marginTop: 20 }}>
+        <p className="ls-auth-footer__note ls-auth-footer__note--left">
           {strings.signup.haveAccount}{" "}
           <Link className="ls-inline-link" to="/signin">
             {strings.signup.signInLink}

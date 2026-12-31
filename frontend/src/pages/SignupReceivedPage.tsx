@@ -29,13 +29,14 @@ export function SignupReceivedPage() {
         <p className="ls-public-lead">{strings.signupReceived.heading}</p>
         <p>{strings.signupReceived.body}</p>
         {requestId ? (
-          <p>
-            <strong>{strings.signupReceived.referenceLabel}:</strong> {requestId}
+          <p className="ls-reference">
+            <span className="ls-reference__label">{strings.signupReceived.referenceLabel}:</span>{" "}
+            <span className="ls-reference__value">{requestId}</span>
           </p>
         ) : null}
         <p className="ls-muted">{strings.signupReceived.noEmail}</p>
-        <div className="ls-public-cta-row" style={{ marginTop: 24 }}>
-          <Link className="ls-button ls-button--primary" to="/signin">
+        <div className="ls-public-cta-row ls-public-cta-row--spaced">
+          <Link className="ls-button" to="/signin">
             {strings.signupReceived.signIn}
           </Link>
           <Link className="ls-button ls-button--secondary" to="/">

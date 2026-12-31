@@ -391,6 +391,7 @@ body {
 .ls-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--ls-space-2);
   padding: var(--ls-space-2) var(--ls-space-4);
   border: 1px solid transparent;
@@ -410,6 +411,19 @@ body {
 .ls-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.ls-button--primary {
+  background: var(--ls-primary);
+  color: #fff;
+}
+
+.ls-button--primary:hover {
+  background: var(--ls-primary-hover);
+}
+
+.ls-button--block {
+  width: 100%;
 }
 
 .ls-button--secondary {
@@ -490,9 +504,22 @@ body {
   border-color: var(--ls-danger);
 }
 
+.ls-field input[aria-invalid="true"],
+.ls-field select[aria-invalid="true"],
+.ls-field textarea[aria-invalid="true"] {
+  border-color: var(--ls-danger);
+}
+
 .ls-field-error {
   color: var(--ls-danger);
   font-size: var(--ls-text-sm);
+}
+
+.ls-field__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ls-space-2);
 }
 
 .ls-password-toggle {
@@ -503,6 +530,15 @@ body {
   font-size: var(--ls-text-sm);
   cursor: pointer;
   padding: 0;
+  white-space: nowrap;
+}
+
+.ls-password-toggle:hover {
+  text-decoration: underline;
+}
+
+.ls-form-actions {
+  margin-top: var(--ls-space-2);
 }
 
 /* Error summary (focus target on submit — AC-B03-14) */
@@ -690,7 +726,26 @@ body {
 
 .ls-auth-footer {
   margin-top: var(--ls-space-6);
+  display: grid;
+  gap: var(--ls-space-3);
   text-align: center;
+}
+
+.ls-auth-footer__link {
+  color: var(--ls-primary);
+  font-size: var(--ls-text-sm);
+  justify-self: center;
+}
+
+.ls-auth-footer__note {
+  margin: 0;
+  color: var(--ls-text-muted);
+  font-size: var(--ls-text-sm);
+}
+
+.ls-auth-footer__note--left {
+  margin-top: var(--ls-space-5);
+  text-align: left;
 }
 
 /* -------------------------------------------------------------------------
@@ -815,6 +870,28 @@ body {
   flex-wrap: wrap;
   margin-bottom: 28px;
 }
+
+.ls-public-cta-row--spaced {
+  margin-top: 24px;
+  margin-bottom: 0;
+}
+
+.ls-reference {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ls-border);
+  border-radius: var(--ls-radius-control);
+  background: var(--ls-bg);
+}
+
+.ls-reference__label {
+  font-weight: 600;
+}
+
+.ls-reference__value {
+  font-family: var(--ls-font-mono);
+  word-break: break-all;
+}
 .ls-feature-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -867,6 +944,28 @@ body {
 .ls-field-hint { margin: 0; color: var(--ls-text-muted); font-size: 0.875rem; }
 .ls-inline-link { color: var(--ls-primary); }
 .ls-muted { color: var(--ls-text-muted); }
+
+@media (max-width: 640px) {
+  .ls-public-page {
+    padding: 24px 16px;
+  }
+
+  .ls-public-card {
+    padding: 24px;
+  }
+
+  .ls-public-title {
+    font-size: 1.6rem;
+  }
+
+  .ls-auth {
+    padding: var(--ls-space-4);
+  }
+
+  .ls-auth-card {
+    padding: var(--ls-space-6);
+  }
+}
 
 /* -------------------------------------------------------------------------
    Landing page (B03a)
