@@ -165,6 +165,15 @@ class SmtpTestResponse(BaseModel):
     detail: str = ""
 
 
+class SmtpStatusResponse(BaseModel):
+    enabled: bool
+    configured: bool
+    host: str
+    port: int
+    from_address: str = Field(serialization_alias="from")
+    tls: bool
+
+
 class JobOut(BaseModel):
     """Job status/progress/result (B04)."""
 

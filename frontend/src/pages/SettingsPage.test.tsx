@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 
 import { SettingsPage } from "./SettingsPage";
 import { strings } from "../i18n/strings";
@@ -9,12 +9,21 @@ import { makeUser, renderWithRouter } from "../test/testUtils";
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   update: vi.fn(),
+  smtpStatus: vi.fn(),
+  smtpTest: vi.fn(),
 }));
 
 vi.mock("../api/settings", () => ({
   settingsApi: {
     list: mocks.list,
     update: mocks.update,
+  },
+}));
+
+vi.mock("../api/smtp", () => ({
+  smtpApi: {
+    status: mocks.smtpStatus,
+    test: mocks.smtpTest,
   },
 }));
 
@@ -32,6 +41,11 @@ describe("SettingsPage (B07)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.list.mockResolvedValue({ ok: true, status: 200, data: { items: rows } });
+    mocks.smtpStatus.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { enabled: true, configured: false, host: "localhost", port: 587, from: "noreply@example.invalid", tls: true },
+    });
   });
 
   it("renders settings sections and save buttons for admin", async () => {
@@ -46,5 +60,32 @@ describe("SettingsPage (B07)", () => {
     expect(await screen.findByText(strings.settingsPage.sections.backup)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: strings.settingsPage.save })).not.toBeInTheDocument();
     expect(screen.getByText(strings.settingsPage.readOnly)).toBeInTheDocument();
+  });
+
+  it("shows SMTP status and sends test email (admin)", async () => {
+    mocks.smtpTest.mockResolvedValue({ ok: true, status: 200, data: { status: "sent", detail: "sent" } });
+    renderWithRouter(<SettingsPage />, { user: makeUser({ role_code: "admin" }) });
+    expect(await screen.findByText(strings.settingsPage.smtp.title)).toBeInTheDocument();
+    expect(await screen.findByText(strings.settingsPage.smtp.notConfigured)).toBeInTheDocument();
+    expect(screen.getByText("localhost")).toBeInTheDocument();
+    const input = screen.getByLabelText(strings.settingsPage.smtp.toLabel);
+    fireEvent.change(input, { target: { value: "admin@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: strings.settingsPage.smtp.sendTest }));
+    expect(await screen.findByText(strings.settingsPage.smtp.testSent)).toBeInTheDocument();
+    expect(mocks.smtpTest).toHaveBeenCalledWith("admin@example.com");
+  });
+
+  it("shows SMTP test error (admin)", async () => {
+    mocks.smtpTest.mockResolvedValue({
+      ok: false,
+      status: 502,
+      error: { status: 502, detail: "SMTP test failed: SMTPConnectionError" },
+    });
+    renderWithRouter(<SettingsPage />, { user: makeUser({ role_code: "admin" }) });
+    expect(await screen.findByText(strings.settingsPage.smtp.title)).toBeInTheDocument();
+    const input = screen.getByLabelText(strings.settingsPage.smtp.toLabel);
+    fireEvent.change(input, { target: { value: "admin@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: strings.settingsPage.smtp.sendTest }));
+    expect(await screen.findByText("SMTP test failed: SMTPConnectionError")).toBeInTheDocument();
   });
 });

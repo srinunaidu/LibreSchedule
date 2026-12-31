@@ -2700,6 +2700,35 @@ components:
       - slots
       title: SlotsReplaceRequest
       type: object
+    SmtpStatusResponse:
+      properties:
+        configured:
+          title: Configured
+          type: boolean
+        enabled:
+          title: Enabled
+          type: boolean
+        from:
+          title: From
+          type: string
+        host:
+          title: Host
+          type: string
+        port:
+          title: Port
+          type: integer
+        tls:
+          title: Tls
+          type: boolean
+      required:
+      - enabled
+      - configured
+      - host
+      - port
+      - from
+      - tls
+      title: SmtpStatusResponse
+      type: object
     SmtpTestRequest:
       properties:
         to_email:
@@ -3320,6 +3349,20 @@ paths:
       tags:
       - signup
       x-permission: signup_requests.reject
+  /api/v1/admin/smtp/status:
+    get:
+      operationId: admin_smtp_status
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmtpStatusResponse'
+          description: Successful Response
+      summary: SMTP status (Admin, no secrets)
+      tags:
+      - signup
+      x-permission: smtp.test
   /api/v1/admin/smtp/test:
     post:
       operationId: admin_smtp_test

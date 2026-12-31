@@ -35,6 +35,7 @@ EXPECTED_PERMISSIONS = {
     ("get", "/api/v1/admin/signup-requests/{request_id}"): "signup_requests.read",
     ("post", "/api/v1/admin/signup-requests/{request_id}/approve"): "signup_requests.approve",
     ("post", "/api/v1/admin/signup-requests/{request_id}/reject"): "signup_requests.reject",
+    ("get", "/api/v1/admin/smtp/status"): "smtp.test",
     ("post", "/api/v1/admin/smtp/test"): "smtp.test",
     ("get", "/api/v1/jobs/{job_id}"): "jobs.read",
     ("post", "/api/v1/jobs/{job_id}/cancel"): "jobs.cancel",

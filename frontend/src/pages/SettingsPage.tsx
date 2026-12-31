@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { asRoleCode } from "../api";
 import { settingsApi, type SettingRow } from "../api/settings";
 import { setupApi } from "../api/setup";
+import { smtpApi, type SmtpStatus } from "../api/smtp";
 import { useAuth } from "../auth/AuthProvider";
 import { strings } from "../i18n/strings";
 import { Link } from "react-router";
@@ -305,6 +306,105 @@ function SectionCard({
   );
 }
 
+function SmtpSection() {
+  const t = strings.settingsPage.smtp;
+  const [status, setStatus] = useState<SmtpStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [toEmail, setToEmail] = useState("");
+  const [sending, setSending] = useState(false);
+  const [testNotice, setTestNotice] = useState<string | null>(null);
+  const [testError, setTestError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      setLoading(true);
+      const res = await smtpApi.status();
+      if (res.ok) {
+        setStatus(res.data);
+      } else {
+        setLoadError(t.loadError);
+      }
+      setLoading(false);
+    })();
+  }, [t.loadError]);
+
+  async function sendTest(e: React.FormEvent) {
+    e.preventDefault();
+    setSending(true);
+    setTestNotice(null);
+    setTestError(null);
+    const res = await smtpApi.test(toEmail);
+    if (res.ok) {
+      setTestNotice(t.testSent);
+    } else {
+      const detail = (res.error as any)?.detail;
+      setTestError(typeof detail === "string" && detail ? detail : t.testError);
+    }
+    setSending(false);
+  }
+
+  return (
+    <div className="card" style={{ marginBottom: 16, padding: 16 }}>
+      <h2>{t.title}</h2>
+      <p className="muted">{t.intro}</p>
+
+      {loading && <p>{t.loading}</p>}
+      {loadError && <div className="error" role="alert">{loadError}</div>}
+      {status && (
+        <div className="form-grid" style={{ marginBottom: 12 }}>
+          <div>
+            <strong>{t.configured}</strong>
+            <div>{status.configured ? t.configured : t.notConfigured}</div>
+          </div>
+          <div>
+            <strong>{t.enabledLabel}</strong>
+            <div>{status.enabled ? t.enabledLabel : t.disabledLabel}</div>
+          </div>
+          <div>
+            <strong>{t.host}</strong>
+            <div>{status.host}</div>
+          </div>
+          <div>
+            <strong>{t.port}</strong>
+            <div>{String(status.port)}</div>
+          </div>
+          <div>
+            <strong>{t.from}</strong>
+            <div>{status.from}</div>
+          </div>
+          <div>
+            <strong>{t.tls}</strong>
+            <div>{status.tls ? t.enabledLabel : t.disabledLabel}</div>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={sendTest}>
+        <div className="form-grid">
+          <label>
+            {t.toLabel}
+            <input
+              type="email"
+              value={toEmail}
+              onChange={(e) => setToEmail(e.target.value)}
+              placeholder={t.toPlaceholder}
+              required
+            />
+          </label>
+        </div>
+        {testError && <div className="error" role="alert">{testError}</div>}
+        {testNotice && <div className="notice" role="status">{testNotice}</div>}
+        <div style={{ marginTop: 8 }}>
+          <button className="btn" type="submit" disabled={sending || !toEmail}>
+            {sending ? t.sending : t.sendTest}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { user } = useAuth();
   const isAdmin = user ? asRoleCode(user.role_code) === "admin" : false;
@@ -354,6 +454,7 @@ export function SettingsPage() {
         <SectionCard key={row.key} row={row} isAdmin={isAdmin} onSaved={onSaved} />
       ))}
 
+      {isAdmin && !forbidden && <SmtpSection />}
       {isAdmin && !forbidden && <ConfigSection />}
     </div>
   );

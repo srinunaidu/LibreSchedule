@@ -26,6 +26,7 @@ from libreschedule.api.v1.schemas import (
     SignupRequestPage,
     SignupRequestReceived,
     SignupStatusOut,
+    SmtpStatusResponse,
     SmtpTestRequest,
     SmtpTestResponse,
 )
@@ -433,6 +434,27 @@ def reject_signup_request(
     )
     db.flush()
     return SignupRequestOut.model_validate(row)
+
+
+@router.get(
+    "/admin/smtp/status",
+    operation_id="admin_smtp_status",
+    response_model=SmtpStatusResponse,
+    summary="SMTP status (Admin, no secrets)",
+    openapi_extra={"x-permission": "smtp.test"},
+)
+def smtp_status(
+    _ctx: AuthContext = Depends(require_permission("smtp.test")),
+) -> SmtpStatusResponse:
+    settings = get_settings()
+    return SmtpStatusResponse(
+        enabled=settings.smtp_enabled,
+        configured=smtp_configured(),
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        from_address=settings.smtp_from,
+        tls=settings.smtp_tls,
+    )
 
 
 @router.post(
