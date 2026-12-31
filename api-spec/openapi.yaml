@@ -1077,6 +1077,302 @@ components:
       - level
       title: EmployeeSkillOut
       type: object
+    EvaluationOut:
+      properties:
+        abs_error:
+          title: Abs Error
+          type: number
+        actual:
+          title: Actual
+          type: integer
+        eval_date:
+          format: date
+          title: Eval Date
+          type: string
+        id:
+          title: Id
+          type: integer
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        predicted:
+          title: Predicted
+          type: number
+        run_id:
+          title: Run Id
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+      required:
+      - id
+      - run_id
+      - team_id
+      - job_role_id
+      - shift_block_id
+      - eval_date
+      - predicted
+      - actual
+      - abs_error
+      title: EvaluationOut
+      type: object
+    EvaluationPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/EvaluationOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: EvaluationPage
+      type: object
+    ForecastOut:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        effective_required_headcount:
+          title: Effective Required Headcount
+          type: integer
+        id:
+          title: Id
+          type: integer
+        is_override:
+          title: Is Override
+          type: boolean
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        method:
+          title: Method
+          type: string
+        override_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Override Id
+        override_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Override Reason
+        p10:
+          title: P10
+          type: number
+        p90:
+          title: P90
+          type: number
+        required_headcount:
+          title: Required Headcount
+          type: integer
+        run_id:
+          title: Run Id
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+      required:
+      - id
+      - run_id
+      - team_id
+      - job_role_id
+      - shift_block_id
+      - date
+      - required_headcount
+      - p10
+      - p90
+      - method
+      - effective_required_headcount
+      - is_override
+      title: ForecastOut
+      type: object
+    ForecastPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ForecastOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: ForecastPage
+      type: object
+    ForecastRunCreateIn:
+      properties:
+        horizon_start:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Horizon Start
+        horizon_weeks:
+          anyOf:
+          - maximum: 12.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Horizon Weeks
+        method:
+          anyOf:
+          - enum:
+            - dow_trend
+            - dow_median
+            type: string
+          - type: 'null'
+          title: Method
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      title: ForecastRunCreateIn
+      type: object
+    ForecastRunCreateOut:
+      properties:
+        job_id:
+          title: Job Id
+          type: integer
+        run:
+          $ref: '#/components/schemas/ForecastRunOut'
+      required:
+      - run
+      - job_id
+      title: ForecastRunCreateOut
+      type: object
+    ForecastRunOut:
+      properties:
+        bias:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Bias
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        finished_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Finished At
+        horizon_end:
+          format: date
+          title: Horizon End
+          type: string
+        horizon_start:
+          format: date
+          title: Horizon Start
+          type: string
+        id:
+          title: Id
+          type: integer
+        job_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Id
+        mae:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Mae
+        method:
+          title: Method
+          type: string
+        params:
+          additionalProperties: true
+          title: Params
+          type: object
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        status:
+          title: Status
+          type: string
+        wmape:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Wmape
+      required:
+      - id
+      - site_id
+      - horizon_start
+      - horizon_end
+      - method
+      - params
+      - status
+      - wmape
+      - mae
+      - bias
+      - created_by
+      - created_at
+      - finished_at
+      title: ForecastRunOut
+      type: object
+    ForecastRunPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ForecastRunOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: ForecastRunPage
+      type: object
     HTTPValidationError:
       properties:
         detail:
@@ -1675,6 +1971,125 @@ components:
           - type: 'null'
           title: Name
       title: NamedPatch
+      type: object
+    OverrideCreateIn:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        reason:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Reason
+        required_headcount:
+          minimum: 0.0
+          title: Required Headcount
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+      required:
+      - team_id
+      - job_role_id
+      - shift_block_id
+      - date
+      - required_headcount
+      title: OverrideCreateIn
+      type: object
+    OverrideOut:
+      properties:
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        date:
+          format: date
+          title: Date
+          type: string
+        id:
+          title: Id
+          type: integer
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        required_headcount:
+          title: Required Headcount
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - team_id
+      - job_role_id
+      - shift_block_id
+      - date
+      - required_headcount
+      - reason
+      - created_by
+      - updated_at
+      title: OverrideOut
+      type: object
+    OverridePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/OverrideOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: OverridePage
+      type: object
+    OverridePatchIn:
+      properties:
+        reason:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Reason
+        required_headcount:
+          anyOf:
+          - minimum: 0.0
+            type: integer
+          - type: 'null'
+          title: Required Headcount
+      title: OverridePatchIn
       type: object
     PatternAssignmentIn:
       properties:
@@ -4840,6 +5255,507 @@ paths:
       tags:
       - workforce
       x-permission: employee_skills.create
+  /api/v1/forecast-overrides:
+    get:
+      operationId: forecast_overrides_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 100
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: job_role_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Role Id
+      - in: query
+        name: shift_block_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Block Id
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverridePage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List forecast overrides
+      tags:
+      - forecasts
+      x-permission: forecast_overrides.read
+    post:
+      operationId: forecast_overrides_upsert
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverrideCreateIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverrideOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create or upsert a forecast override
+      tags:
+      - forecasts
+      x-permission: forecast_overrides.create
+  /api/v1/forecast-overrides/{override_id}:
+    delete:
+      operationId: forecast_overrides_delete
+      parameters:
+      - in: path
+        name: override_id
+        required: true
+        schema:
+          title: Override Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: boolean
+                title: Response Forecast Overrides Delete
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete a forecast override
+      tags:
+      - forecasts
+      x-permission: forecast_overrides.delete
+    patch:
+      operationId: forecast_overrides_patch
+      parameters:
+      - in: path
+        name: override_id
+        required: true
+        schema:
+          title: Override Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverridePatchIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverrideOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update a forecast override
+      tags:
+      - forecasts
+      x-permission: forecast_overrides.update
+  /api/v1/forecasts:
+    get:
+      operationId: forecasts_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 100
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: run_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Run Id
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: job_role_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Role Id
+      - in: query
+        name: shift_block_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Block Id
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List forecasts (effective, with override marker)
+      tags:
+      - forecasts
+      x-permission: forecasts.read
+  /api/v1/forecasts/evaluations:
+    get:
+      operationId: forecast_evaluations_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 100
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: run_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Run Id
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: job_role_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Role Id
+      - in: query
+        name: shift_block_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Block Id
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List forecast evaluations (backtest)
+      tags:
+      - forecasts
+      x-permission: forecast_evaluations.read
+  /api/v1/forecasts/runs:
+    get:
+      operationId: forecast_runs_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 100
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastRunPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List forecast runs
+      tags:
+      - forecasts
+      x-permission: forecast_runs.read
+    post:
+      operationId: forecast_runs_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForecastRunCreateIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastRunCreateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create and enqueue a forecast run
+      tags:
+      - forecasts
+      x-permission: forecast_runs.create
+  /api/v1/forecasts/runs/{run_id}:
+    get:
+      operationId: forecast_runs_get
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          title: Run Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastRunOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a forecast run
+      tags:
+      - forecasts
+      x-permission: forecast_runs.read
+  /api/v1/forecasts/runs/{run_id}/cancel:
+    post:
+      operationId: forecast_runs_cancel
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          title: Run Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastRunOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Cancel a forecast run
+      tags:
+      - forecasts
+      x-permission: forecast_runs.cancel
   /api/v1/holidays:
     get:
       operationId: holidays_list

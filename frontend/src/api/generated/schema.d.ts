@@ -712,6 +712,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecast-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List forecast overrides */
+        get: operations["forecast_overrides_list"];
+        put?: never;
+        /** Create or upsert a forecast override */
+        post: operations["forecast_overrides_upsert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecast-overrides/{override_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a forecast override */
+        delete: operations["forecast_overrides_delete"];
+        options?: never;
+        head?: never;
+        /** Update a forecast override */
+        patch: operations["forecast_overrides_patch"];
+        trace?: never;
+    };
+    "/api/v1/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List forecasts (effective, with override marker) */
+        get: operations["forecasts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List forecast evaluations (backtest) */
+        get: operations["forecast_evaluations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List forecast runs */
+        get: operations["forecast_runs_list"];
+        put?: never;
+        /** Create and enqueue a forecast run */
+        post: operations["forecast_runs_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a forecast run */
+        get: operations["forecast_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a forecast run */
+        post: operations["forecast_runs_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/holidays": {
         parameters: {
             query?: never;
@@ -2692,6 +2814,156 @@ export interface components {
             /** Skill Id */
             skill_id: number;
         };
+        /** EvaluationOut */
+        EvaluationOut: {
+            /** Abs Error */
+            abs_error: number;
+            /** Actual */
+            actual: number;
+            /**
+             * Eval Date
+             * Format: date
+             */
+            eval_date: string;
+            /** Id */
+            id: number;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Predicted */
+            predicted: number;
+            /** Run Id */
+            run_id: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+            /** Team Id */
+            team_id: number;
+        };
+        /** EvaluationPage */
+        EvaluationPage: {
+            /** Items */
+            items: components["schemas"]["EvaluationOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** ForecastOut */
+        ForecastOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Effective Required Headcount */
+            effective_required_headcount: number;
+            /** Id */
+            id: number;
+            /** Is Override */
+            is_override: boolean;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Method */
+            method: string;
+            /** Override Id */
+            override_id?: number | null;
+            /** Override Reason */
+            override_reason?: string | null;
+            /** P10 */
+            p10: number;
+            /** P90 */
+            p90: number;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Run Id */
+            run_id: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+            /** Team Id */
+            team_id: number;
+        };
+        /** ForecastPage */
+        ForecastPage: {
+            /** Items */
+            items: components["schemas"]["ForecastOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** ForecastRunCreateIn */
+        ForecastRunCreateIn: {
+            /** Horizon Start */
+            horizon_start?: string | null;
+            /** Horizon Weeks */
+            horizon_weeks?: number | null;
+            /** Method */
+            method?: ("dow_trend" | "dow_median") | null;
+            /** Site Id */
+            site_id?: number | null;
+        };
+        /** ForecastRunCreateOut */
+        ForecastRunCreateOut: {
+            /** Job Id */
+            job_id: number;
+            run: components["schemas"]["ForecastRunOut"];
+        };
+        /** ForecastRunOut */
+        ForecastRunOut: {
+            /** Bias */
+            bias: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: number | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Horizon End
+             * Format: date
+             */
+            horizon_end: string;
+            /**
+             * Horizon Start
+             * Format: date
+             */
+            horizon_start: string;
+            /** Id */
+            id: number;
+            /** Job Id */
+            job_id?: number | null;
+            /** Mae */
+            mae: number | null;
+            /** Method */
+            method: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Site Id */
+            site_id: number | null;
+            /** Status */
+            status: string;
+            /** Wmape */
+            wmape: number | null;
+        };
+        /** ForecastRunPage */
+        ForecastRunPage: {
+            /** Items */
+            items: components["schemas"]["ForecastRunOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3050,6 +3322,69 @@ export interface components {
             code?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /** OverrideCreateIn */
+        OverrideCreateIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Reason */
+            reason?: string | null;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+            /** Team Id */
+            team_id: number;
+        };
+        /** OverrideOut */
+        OverrideOut: {
+            /** Created By */
+            created_by: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Id */
+            id: number;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Reason */
+            reason: string | null;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+            /** Team Id */
+            team_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** OverridePage */
+        OverridePage: {
+            /** Items */
+            items: components["schemas"]["OverrideOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** OverridePatchIn */
+        OverridePatchIn: {
+            /** Reason */
+            reason?: string | null;
+            /** Required Headcount */
+            required_headcount?: number | null;
         };
         /** PatternAssignmentIn */
         PatternAssignmentIn: {
@@ -5541,6 +5876,353 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_overrides_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                team_id?: number | null;
+                job_role_id?: number | null;
+                shift_block_id?: number | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverridePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_overrides_upsert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_overrides_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                override_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_overrides_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                override_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverridePatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecasts_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                run_id?: number | null;
+                site_id?: number | null;
+                team_id?: number | null;
+                job_role_id?: number | null;
+                shift_block_id?: number | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_evaluations_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                run_id?: number | null;
+                site_id?: number | null;
+                team_id?: number | null;
+                job_role_id?: number | null;
+                shift_block_id?: number | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_runs_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                site_id?: number | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastRunPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_runs_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForecastRunCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastRunCreateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_runs_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastRunOut"];
                 };
             };
             /** @description Validation Error */

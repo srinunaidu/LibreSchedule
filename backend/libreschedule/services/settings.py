@@ -58,7 +58,7 @@ class ScheduleDefaultsSettings(StrictModel):
 
 
 class ForecastDefaultsSettings(StrictModel):
-    horizon_weeks: int = Field(default=4, ge=1, le=8)
+    horizon_weeks: int = Field(default=4, ge=1, le=12)
     method: Literal["dow_trend", "dow_median"] = "dow_trend"
 
 

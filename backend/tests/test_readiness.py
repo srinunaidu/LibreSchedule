@@ -92,4 +92,4 @@ def test_evaluate_readiness_unknown_head_when_alembic_config_missing(
 
 
 def test_alembic_head_is_latest_migration() -> None:
-    assert get_alembic_head() == "0012_demand_history"
+    assert get_alembic_head() == "0013_forecasting"
