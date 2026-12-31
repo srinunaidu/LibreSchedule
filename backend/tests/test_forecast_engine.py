@@ -16,7 +16,7 @@ def _hist(start: date, days: int, base: int = 5) -> list[HistoryPoint]:
     return out
 
 
-def test_engine_deterministic_same_inputs():
+def test_engine_deterministic_same_inputs() -> None:
     key = SeriesKey(team_id=1, job_role_id=2, shift_block_id=3)
     hist = _hist(date(2025, 12, 1), 60)
     a = forecast_series(
@@ -30,7 +30,7 @@ def test_engine_deterministic_same_inputs():
     assert a.method in {"dow_trend", "dow_median"}
 
 
-def test_engine_non_negative_and_interval():
+def test_engine_non_negative_and_interval() -> None:
     key = SeriesKey(team_id=1, job_role_id=2, shift_block_id=3)
     hist = _hist(date(2025, 12, 1), 10, base=0)
     res = forecast_series(
@@ -43,7 +43,7 @@ def test_engine_non_negative_and_interval():
         assert p.p90 >= p.p10
 
 
-def test_engine_sparse_fallback():
+def test_engine_sparse_fallback() -> None:
     key = SeriesKey(team_id=1, job_role_id=2, shift_block_id=3)
     hist = _hist(date(2026, 1, 1), 3, base=4)
     res = forecast_series(
@@ -51,9 +51,11 @@ def test_engine_sparse_fallback():
     )
     assert res.method == "dow_median"
     assert all(p.method == "dow_median" for p in res.points)
+    # 7-day moving average fallback: mean of last 7 (or fewer) history values
+    assert all(p.required_headcount == 4 for p in res.points)
 
 
-def test_engine_backtest_produces_evaluations():
+def test_engine_backtest_produces_evaluations() -> None:
     key = SeriesKey(team_id=1, job_role_id=2, shift_block_id=3)
     hist = _hist(date(2025, 11, 1), 120, base=6)
     res = forecast_series(

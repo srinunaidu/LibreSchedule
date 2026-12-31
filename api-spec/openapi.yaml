@@ -1154,6 +1154,10 @@ components:
         id:
           title: Id
           type: integer
+        is_fallback:
+          default: false
+          title: Is Fallback
+          type: boolean
         is_override:
           title: Is Override
           type: boolean

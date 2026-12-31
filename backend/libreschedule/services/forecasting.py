@@ -438,6 +438,7 @@ def get_effective_forecast_rows(
     for row in rows:
         f, ovr = row[0], row[1]
         effective = int(ovr.required_headcount) if ovr is not None else int(f.required_headcount)
+        method = f.method.value if hasattr(f.method, "value") else str(f.method)
         items.append(
             {
                 "id": f.id,
@@ -449,7 +450,8 @@ def get_effective_forecast_rows(
                 "required_headcount": int(f.required_headcount),
                 "p10": float(f.p10),
                 "p90": float(f.p90),
-                "method": f.method.value if hasattr(f.method, "value") else str(f.method),
+                "method": method,
+                "is_fallback": method == "dow_median",
                 "override_id": ovr.id if ovr is not None else None,
                 "effective_required_headcount": effective,
                 "is_override": ovr is not None,

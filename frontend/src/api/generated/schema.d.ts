@@ -2860,6 +2860,11 @@ export interface components {
             effective_required_headcount: number;
             /** Id */
             id: number;
+            /**
+             * Is Fallback
+             * @default false
+             */
+            is_fallback: boolean;
             /** Is Override */
             is_override: boolean;
             /** Job Role Id */

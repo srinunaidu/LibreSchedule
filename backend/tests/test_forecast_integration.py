@@ -136,9 +136,8 @@ def _mk_block(client: TestClient, csrf: str, site_id: int, code: str = "B1") -> 
             "site_id": site_id,
             "code": code,
             "name": "Block " + code,
-            "start_local_time": "08:00:00",
-            "end_local_time": "16:00:00",
-            "duration_minutes": 480,
+            "window_start": "08:00:00",
+            "window_end": "16:00:00",
         },
         headers={"X-CSRF-Token": csrf},
     )
@@ -317,7 +316,9 @@ def test_override_survives_recompute_and_marks_effective(client: TestClient) -> 
     assert row["is_override"] is True
     assert row["override_id"] == override_id
     assert row["effective_required_headcount"] == 99
-    assert row["required_headcount"] != 99 or True  # model value may differ; override wins
+    # model value preserved (not overwritten by override)
+    assert row["required_headcount"] != 99
+    assert row["required_headcount"] >= 0
 
 
 @requires_live_db

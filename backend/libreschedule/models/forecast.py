@@ -55,7 +55,13 @@ class ForecastRun(Base):
     horizon_start: Mapped[date] = mapped_column(Date(), nullable=False)
     horizon_end: Mapped[date] = mapped_column(Date(), nullable=False)
     method: Mapped[str] = mapped_column(
-        Enum(ForecastMethod, name="forecast_method", native_enum=True, create_type=False),
+        Enum(
+            ForecastMethod,
+            name="forecast_method",
+            native_enum=True,
+            create_type=False,
+            values_callable=lambda cls: [member.value for member in cls],
+        ),
         nullable=False,
     )
     params: Mapped[dict[str, Any]] = mapped_column(
@@ -122,7 +128,13 @@ class Forecast(Base):
     p10: Mapped[float] = mapped_column(Numeric(), nullable=False)
     p90: Mapped[float] = mapped_column(Numeric(), nullable=False)
     method: Mapped[str] = mapped_column(
-        Enum(ForecastMethod, name="forecast_method", native_enum=True, create_type=False),
+        Enum(
+            ForecastMethod,
+            name="forecast_method",
+            native_enum=True,
+            create_type=False,
+            values_callable=lambda cls: [member.value for member in cls],
+        ),
         nullable=False,
     )
 

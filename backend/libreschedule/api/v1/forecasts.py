@@ -90,6 +90,7 @@ class ForecastOut(BaseModel):
     p10: float
     p90: float
     method: str
+    is_fallback: bool = False
     override_id: int | None = None
     effective_required_headcount: int
     is_override: bool
