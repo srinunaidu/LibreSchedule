@@ -28,7 +28,7 @@
 | Brand consistency (OpenSchedule vs LibreSchedule) | Canonical brand is OpenSchedule; repo name is LibreSchedule; README top and public metadata use OpenSchedule. | Use "OpenSchedule" on all public pages, meta, schema, OG, docs. Add footer/about note only where needed; reconcile repo name (owner decision). | Owner/Dev | OPEN ITEM (repo/product naming reconciliation) |
 | PUBLIC_BASE_URL config | Build arg in `frontend/Dockerfile` and `deploy/docker-compose.yml`, default `https://openschedule.in`; documented in `.env.example`. | Confirm prod/staging builds set correct `PUBLIC_BASE_URL`; verify canonicals/sitemap/robots/OG URLs; QA must not use production canonical in sitemap/public indexing. | Dev/Ops | DONE (code) — VERIFY prod build |
 | Analytics (public site only) | Optional privacy-friendly hook implemented (`frontend/src/seo/analytics.ts`), default OFF, only loads on `openschedule.in` for `/` and `/signup`; product has no telemetry. | If enabling, choose provider, rebuild with `VITE_ANALYTICS_*` args, publish disclosure wording from [06-measurement-and-kpis.md](./06-measurement-and-kpis.md). | OWNER ACTION | DONE (hook, default OFF) — enable decision pending |
-| Search Console / Bing Webmaster | Not confirmed. | Verify domain/property in GSC and Bing Webmaster after deploy; submit sitemap; monitor index coverage. | OWNER ACTION | TODO |
+| Search Console / Bing Webmaster | GSC Domain property verified via DNS TXT (2027-01-01). IndexNow ping accepted (HTTP 200/202). Bing Webmaster verification pending. | Submit sitemap in GSC/Bing and request indexing for `/` and `/signup`; monitor index coverage. | OWNER ACTION | PARTIAL — GSC verified; sitemap/indexing + Bing pending |
 
 ## Priority order (small team)
 
