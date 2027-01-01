@@ -3943,3 +3943,598 @@ body {
 .ls-form-row > .ls-button {
   flex: 0 0 auto;
 }
+
+/* =========================================================================
+   Global brand + layout layer (OpenSchedule)
+   One typography stack, one page rhythm, branded surfaces. Applies to every
+   shell, legacy, public, auth, error and loading screen.
+   ========================================================================= */
+:root {
+  --ls-font-sans: "Google Sans", "Google Sans Text", "Inter", system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --ls-brand-violet: #6d28d9;
+  --ls-brand-violet-soft: #f3edff;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea,
+optgroup {
+  font-family: var(--ls-font-sans);
+}
+
+body {
+  font-feature-settings: "kern" 1;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--ls-font-sans);
+  letter-spacing: -0.015em;
+}
+
+/* --- Brand imagery ------------------------------------------------------ */
+.ls-brand-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.ls-brand-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.ls-sidebar__brand-home {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.ls-sidebar__brand-logo {
+  height: 30px;
+  width: auto;
+}
+
+.ls-sidebar__brand-mark {
+  display: none;
+  height: 34px;
+  width: auto;
+}
+
+.ls-shell--collapsed .ls-sidebar__brand {
+  padding: 0;
+  justify-content: center;
+}
+
+.ls-shell--collapsed .ls-sidebar__brand-logo {
+  display: none;
+}
+
+.ls-shell--collapsed .ls-sidebar__brand-mark {
+  display: block;
+}
+
+.ls-topbar__brand-mark {
+  display: none;
+  height: 28px;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.ls-landing-brand__logo {
+  height: 34px;
+  width: auto;
+}
+
+.ls-landing-footer__logo {
+  height: 26px;
+  width: auto;
+}
+
+.ls-auth-logo,
+.ls-public-logo {
+  height: 32px;
+  width: auto;
+  margin-bottom: 20px;
+}
+
+.ls-error-logo {
+  height: 34px;
+  width: auto;
+  margin-bottom: 18px;
+}
+
+/* --- Branded loading screens ------------------------------------------- */
+.ls-shell-loader {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+  background:
+    radial-gradient(900px 460px at 10% 0%, rgb(109 40 217 / 10%), transparent 60%),
+    radial-gradient(800px 420px at 100% 100%, rgb(37 99 235 / 8%), transparent 60%),
+    var(--ls-bg);
+}
+
+.ls-shell-loader::after {
+  display: none;
+}
+
+.ls-loader-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 36px 26px;
+  background: var(--ls-surface);
+  border: 1px solid var(--ls-border);
+  border-radius: 20px;
+  box-shadow: var(--ls-shadow-raised);
+}
+
+.ls-loader-logo {
+  height: 34px;
+  width: auto;
+}
+
+.ls-loader-spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--ls-border);
+  border-top-color: var(--ls-brand-violet);
+  border-radius: 50%;
+  animation: ls-spin 800ms linear infinite;
+}
+
+.ls-loader-text {
+  color: var(--ls-text-muted);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.ls-content .ls-shell-loader {
+  min-height: 40vh;
+  background: transparent;
+}
+
+/* --- Public, auth and error surfaces ----------------------------------- */
+.ls-public-page {
+  align-items: center;
+  padding: 48px 20px;
+  background:
+    radial-gradient(900px 500px at 10% 0%, rgb(109 40 217 / 10%), transparent 60%),
+    radial-gradient(800px 420px at 100% 100%, rgb(37 99 235 / 9%), transparent 60%),
+    var(--ls-bg);
+}
+
+.ls-public-card {
+  border-radius: 18px;
+  padding: 38px 40px;
+  box-shadow: var(--ls-shadow-raised);
+}
+
+.ls-public-card--narrow {
+  width: min(520px, 100%);
+}
+
+.ls-public-card .ls-form-stack {
+  gap: 16px;
+}
+
+.ls-auth {
+  padding: 32px 20px;
+}
+
+.ls-auth-card {
+  max-width: 440px;
+  padding: 36px 36px 32px;
+  border-radius: 20px;
+  background: var(--ls-surface);
+  box-shadow: var(--ls-shadow-raised);
+}
+
+.ls-auth-card .ls-title {
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+
+.ls-auth-card .ls-form,
+.ls-auth-card .ls-form-stack {
+  width: 100%;
+  max-width: none;
+}
+
+.ls-auth-card .ls-button--block,
+.ls-auth-card .ls-form-actions .ls-button {
+  width: 100%;
+}
+
+.ls-error-page {
+  background:
+    radial-gradient(900px 500px at 10% 0%, rgb(109 40 217 / 10%), transparent 60%),
+    radial-gradient(800px 420px at 100% 100%, rgb(37 99 235 / 9%), transparent 60%),
+    var(--ls-bg);
+}
+
+.ls-error-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 480px;
+  padding: 36px 32px 32px;
+  background: var(--ls-surface);
+  border: 1px solid var(--ls-border);
+  border-radius: 20px;
+  box-shadow: var(--ls-shadow-raised);
+}
+
+.ls-error-card .ls-error-title {
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+
+/* --- Global page layout + panel alignment ------------------------------ */
+.ls-content {
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 28px 32px 56px;
+}
+
+.ls-content > * {
+  min-width: 0;
+}
+
+.ls-page-stack,
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ls-page-stack > *,
+.page > * {
+  margin-top: 0;
+}
+
+.ls-page-stack > .ls-page-header {
+  margin-bottom: 0;
+}
+
+.ls-page-stack > .ls-alert,
+.ls-page-stack > .notice,
+.ls-page-stack > .ls-toolbar,
+.ls-page-stack > .ls-filter-bar,
+.ls-page-stack > .ls-panel.ls-mb-4,
+.ls-page-stack > .ls-panel.ls-mb-6,
+.ls-page-stack > .ls-mb-4,
+.ls-page-stack > .ls-mb-6 {
+  margin-bottom: 0;
+}
+
+.ls-page-stack > p {
+  margin: 0;
+  color: var(--ls-text-muted);
+}
+
+.ls-page-stack > h3:not([class]) {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.ls-page-header {
+  margin-bottom: 0;
+}
+
+.ls-page-stack > .ls-page-header + * {
+  margin-top: 0;
+}
+
+/* Forms never shrink to a legacy fixed width; panels own the width. */
+.ls-form {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.ls-panel .ls-form {
+  max-width: 560px;
+}
+
+.ls-panel.ls-form,
+form.ls-panel {
+  width: 100%;
+  max-width: none;
+}
+
+.ls-page-stack > .ls-form,
+.ls-page-stack > form {
+  width: 100%;
+  max-width: none;
+}
+
+.ls-panel.ls-form .form-grid {
+  margin-bottom: 0;
+}
+
+.ls-panel.ls-form .ls-form-actions {
+  margin-top: 0;
+}
+
+.ls-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.ls-panel select,
+.ls-panel textarea {
+  width: 100%;
+}
+
+/* Legacy CRUD pages: shared card form grid, toolbars and bare controls. */
+.ls-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px 16px;
+  align-items: end;
+  width: 100%;
+  margin: 0;
+  padding: 20px 22px;
+  background: var(--ls-surface);
+  border: 1px solid var(--ls-border);
+  border-radius: var(--ls-radius-card);
+  box-shadow: var(--ls-shadow-card);
+}
+
+.ls-form-grid > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 550;
+  color: var(--ls-text);
+}
+
+.ls-form-grid > label:has(> input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.ls-form-grid > h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.ls-panel .ls-form-grid {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.ls-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 0.86rem;
+  font-weight: 550;
+  color: var(--ls-text);
+  white-space: nowrap;
+}
+
+.ls-toolbar {
+  align-items: flex-end;
+}
+
+.ls-toolbar > .ls-check {
+  padding-bottom: 8px;
+}
+
+.ls-content .ls-form-grid > button:not([class]),
+.ls-content .ls-page-stack > button:not([class]),
+.ls-content .ls-panel > button:not([class]),
+.ls-content .ls-table button:not([class]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--ls-border);
+  border-radius: 9px;
+  background: var(--ls-surface);
+  color: var(--ls-text);
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--ls-shadow-sm);
+  transition: background var(--ls-motion-fast), border-color var(--ls-motion-fast);
+}
+
+.ls-content .ls-form-grid > button:not([class]):hover,
+.ls-content .ls-page-stack > button:not([class]):hover,
+.ls-content .ls-panel > button:not([class]):hover,
+.ls-content .ls-table button:not([class]):hover {
+  background: var(--ls-surface-hover);
+  border-color: var(--ls-border-strong);
+}
+
+.ls-content .ls-form-grid > button[type="submit"]:not([class]) {
+  background: var(--ls-primary);
+  border-color: var(--ls-primary);
+  color: #fff;
+  box-shadow: 0 1px 2px rgb(37 99 235 / 25%);
+}
+
+.ls-content .ls-form-grid > button[type="submit"]:not([class]):hover {
+  background: var(--ls-primary-hover);
+  border-color: var(--ls-primary-hover);
+}
+
+.ls-form-grid > button:not([class]) {
+  justify-self: start;
+}
+
+.ls-table td button:not([class]) + button:not([class]) {
+  margin-left: 6px;
+}
+
+.ls-table td a {
+  color: var(--ls-primary);
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.ls-table td a:hover {
+  text-decoration: underline;
+}
+
+.ls-form-grid > h3 + .ls-alert,
+.ls-form-grid > .ls-alert {
+  grid-column: 1 / -1;
+}
+
+/* Dashboard content rhythm */
+.ls-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.ls-dashboard > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.ls-dashboard-hero {
+  margin-bottom: 0;
+  background:
+    radial-gradient(420px 180px at 100% 0%, rgb(255 255 255 / 20%), transparent 70%),
+    linear-gradient(135deg, #4c1d95 0%, #6d28d9 52%, #7c3aed 100%);
+  box-shadow: 0 14px 34px rgb(109 40 217 / 24%);
+}
+
+.ls-dashboard-hero .ls-button {
+  color: #5b21b6;
+}
+
+.ls-primary-accent,
+.ls-brand-text {
+  color: var(--ls-brand-violet);
+}
+
+.ls-stat-card__icon {
+  background: var(--ls-brand-violet-soft);
+  color: var(--ls-brand-violet);
+}
+
+.ls-action-card__icon {
+  background: var(--ls-brand-violet-soft);
+  color: var(--ls-brand-violet);
+}
+
+.ls-action-card:hover {
+  border-color: #c4b5fd;
+}
+
+.ls-tabs__tab--active {
+  color: var(--ls-brand-violet);
+  border-bottom-color: var(--ls-brand-violet);
+}
+
+/* Keep panels and tables edge-aligned on every page. */
+.ls-page-stack > .ls-table-wrap,
+.ls-page-stack > .ls-card,
+.ls-page-stack > .ls-panel,
+.ls-page-stack > .ls-form-grid {
+  width: 100%;
+}
+
+.ls-panel > .ls-table-wrap:last-child {
+  margin-bottom: 0;
+}
+
+.ls-panel > .ls-table-wrap {
+  box-shadow: none;
+}
+
+/* --- Responsive tuning -------------------------------------------------- */
+@media (max-width: 1024px) {
+  .ls-content {
+    padding: 24px 22px 44px;
+  }
+}
+
+@media (max-width: 900px) {
+  .ls-shell--collapsed .ls-sidebar__brand {
+    padding: 0 18px;
+    justify-content: flex-start;
+  }
+
+  .ls-shell--collapsed .ls-sidebar__brand-logo {
+    display: block;
+  }
+
+  .ls-shell--collapsed .ls-sidebar__brand-mark {
+    display: none;
+  }
+
+  .ls-topbar__brand-mark {
+    display: block;
+  }
+}
+
+@media (max-width: 720px) {
+  .ls-content {
+    padding: 18px 14px 40px;
+  }
+
+  .ls-page-header {
+    margin-bottom: 0;
+  }
+
+  .ls-auth-card {
+    padding: 26px 20px 24px;
+  }
+
+  .ls-public-card {
+    padding: 26px 20px;
+  }
+
+  .ls-error-card {
+    padding: 28px 20px 24px;
+  }
+
+  .ls-form-grid {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .ls-loader-card {
+    padding: 24px 26px 22px;
+  }
+
+  .ls-landing-brand__logo {
+    height: 28px;
+  }
+
+  .ls-sidebar__brand-logo {
+    height: 27px;
+  }
+}

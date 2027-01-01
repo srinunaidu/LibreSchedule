@@ -54,6 +54,50 @@ def test_smtp_failure_does_not_raise(monkeypatch: pytest.MonkeyPatch) -> None:
     get_settings.cache_clear()
 
 
+def test_smtp_data_error_surfaces_server_response(monkeypatch: pytest.MonkeyPatch) -> None:
+    _reset_settings(
+        monkeypatch,
+        SMTP_ENABLED="true",
+        SMTP_HOST="localhost",
+        SMTP_PORT="2525",
+        SMTP_FROM="noreply@example.test",
+        SMTP_TLS="false",
+    )
+
+    class RejectingSMTP:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        def __enter__(self) -> RejectingSMTP:
+            return self
+
+        def __exit__(self, *args: object) -> Literal[False]:
+            return False
+
+        def ehlo(self) -> None:
+            return None
+
+        def starttls(self) -> None:
+            return None
+
+        def login(self, *args: object) -> None:
+            return None
+
+        def send_message(self, msg: EmailMessage) -> None:
+            raise smtplib.SMTPDataError(
+                550, b"The example.test domain is not verified.\nPlease verify."
+            )
+
+    monkeypatch.setattr(smtplib, "SMTP", RejectingSMTP)
+    result = mailer.send_test(to_email="a@example.com")
+    assert result.ok is False
+    assert "SMTPDataError" in result.detail
+    assert "550" in result.detail
+    assert "not verified" in result.detail
+    assert "\n" not in result.detail
+    get_settings.cache_clear()
+
+
 def test_smtp_enabled_sends_message(monkeypatch: pytest.MonkeyPatch) -> None:
     _reset_settings(
         monkeypatch,

@@ -50,6 +50,38 @@ def _build_message(*, to_email: str, subject: str, body: str) -> EmailMessage:
     return msg
 
 
+def _clean_smtp_text(value: object) -> str:
+    """Normalise an SMTP error payload to a single short, safe line."""
+    text = value.decode("utf-8", errors="replace") if isinstance(value, bytes) else str(value)
+    text = " ".join(text.split())
+    return text[:300]
+
+
+def _describe_exception(exc: Exception) -> str:
+    """Return an actionable, sanitised description of an SMTP failure."""
+    name = type(exc).__name__
+    response = getattr(exc, "smtp_error", None)
+    code = getattr(exc, "smtp_code", None)
+    if response is not None:
+        message = _clean_smtp_text(response)
+        if code is not None and not message.startswith(str(code)):
+            return f"{name} ({code}): {message}"
+        return f"{name}: {message}"
+    # smtplib.SMTPRecipientsRefused carries a mapping of recipient -> (code, msg).
+    recipients = getattr(exc, "recipients", None)
+    if isinstance(recipients, dict) and recipients:
+        parts = []
+        for recipient, payload in list(recipients.items())[:3]:
+            if isinstance(payload, tuple) and len(payload) >= 2:
+                line = f"{recipient}: {_clean_smtp_text(payload[0])} {_clean_smtp_text(payload[1])}"
+                parts.append(line.strip())
+            else:
+                parts.append(f"{recipient}: {_clean_smtp_text(payload)}")
+        return f"{name}: {'; '.join(parts)}"
+    message = _clean_smtp_text(exc)
+    return f"{name}: {message}" if message else name
+
+
 def _send(msg: EmailMessage) -> MailResult:
     settings = get_settings()
     ready, reason = _smtp_ready()
@@ -71,18 +103,19 @@ def _send(msg: EmailMessage) -> MailResult:
                 smtp.login(settings.smtp_username, settings.smtp_password or "")
             smtp.send_message(msg)
     except Exception as exc:  # noqa: BLE001 - mail failures must never block approval
+        detail = _describe_exception(exc)
         logger.warning("smtp_send_failed", extra={"error_type": type(exc).__name__})
-        return MailResult(ok=False, detail=f"{type(exc).__name__}")
+        return MailResult(ok=False, detail=detail)
     return MailResult(ok=True, detail="sent")
 
 
 def send_signup_approved(*, to_email: str, display_name: str, login_url: str) -> MailResult:
     """Send an approval confirmation. Best-effort; never raises."""
-    subject = "Your LibreSchedule access is approved"
+    subject = "Your OpenSchedule access is approved"
     name = display_name or "there"
     body = (
         f"Hello {name},\n\n"
-        "Your LibreSchedule access request was approved. You can sign in now:\n"
+        "Your OpenSchedule access request was approved. You can sign in now:\n"
         f"{login_url}\n\n"
         "If you did not request access, you can ignore this message.\n"
     )
@@ -91,6 +124,6 @@ def send_signup_approved(*, to_email: str, display_name: str, login_url: str) ->
 
 def send_test(*, to_email: str) -> MailResult:
     """Send an admin-triggered test email. Best-effort; never raises."""
-    subject = "LibreSchedule SMTP test"
-    body = "This is a test message from LibreSchedule. SMTP is configured."
+    subject = "OpenSchedule SMTP test"
+    body = "This is a test message from OpenSchedule. SMTP is configured."
     return _send(_build_message(to_email=to_email, subject=subject, body=body))

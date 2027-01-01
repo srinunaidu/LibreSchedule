@@ -218,7 +218,7 @@ export function UsersListPage() {
   }
 
   return (
-    <div className="ls-page">
+    <div className="ls-page-stack">
       <PageHeader
         title={strings.users.title}
         description={strings.users.description}

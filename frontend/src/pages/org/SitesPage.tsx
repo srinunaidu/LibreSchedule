@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
 
@@ -50,11 +51,11 @@ export function SitesPage() {
   }
 
   return (
-    <div>
-      <h2>{strings.org.sitesTitle}</h2>
+    <div className="ls-page-stack">
+      <PageHeader title={strings.org.sitesTitle} />
       {msg ? <Alert kind="info">{msg}</Alert> : null}
       {err ? <Alert kind="error">{err}</Alert> : null}
-      <form onSubmit={save} aria-label={strings.org.sitesTitle}>
+      <form className="ls-form-grid" onSubmit={save} aria-label={strings.org.sitesTitle}>
         <label>{strings.org.code}<input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} required /></label>
         <label>{strings.org.name}<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
         <label>{strings.org.timezone}<input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} required /></label>
@@ -62,15 +63,15 @@ export function SitesPage() {
         <button type="submit">{editing ? strings.common.save : strings.org.create}</button>
         {editing ? <button type="button" onClick={() => { setEditing(null); setForm({ code: "", name: "", timezone: "UTC", address: "" }); }}>{strings.common.cancel}</button> : null}
       </form>
-      <div>
-        <label>{strings.common.search}<input value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />{strings.org.archived}</label>
+      <div className="ls-toolbar">
+        <label className="ls-field ls-field--grow">{strings.common.search}<input value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <label className="ls-check"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />{strings.org.archived}</label>
       </div>
       {list.isPending ? <p>{strings.common.loading}</p> : null}
       {list.isError ? <p>{strings.org.loadError}</p> : null}
       {list.data && list.data.items.length === 0 ? <p>{strings.org.empty}</p> : null}
       {list.data && list.data.items.length > 0 ? (
-        <table>
+        <div className="ls-table-wrap"><table className="ls-table">
           <thead><tr><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.org.timezone}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead>
           <tbody>
             {list.data.items.map((row: OrgRow) => (
@@ -84,7 +85,7 @@ export function SitesPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : null}
     </div>
   );

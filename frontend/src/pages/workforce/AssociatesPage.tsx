@@ -6,6 +6,7 @@ import { orgApi, type OrgRow } from "../../api/org";
 import { workforceApi, type Row } from "../../api/workforce";
 import { unwrap } from "../../api/problems";
 import { Alert } from "../../components/Alert";
+import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 
 const EMPTY = {
@@ -71,12 +72,12 @@ export function AssociatesPage() {
   const roleItems = (roles.data?.items ?? []) as OrgRow[];
 
   return (
-    <div>
-      <h2>{strings.workforce.title}</h2>
+    <div className="ls-page-stack">
+      <PageHeader title={strings.workforce.title} />
       {msg ? <Alert kind="info">{msg}</Alert> : null}
       {err ? <Alert kind="error">{err}</Alert> : null}
 
-      <form onSubmit={create} aria-label={strings.workforce.create}>
+      <form className="ls-form-grid" onSubmit={create} aria-label={strings.workforce.create}>
         <h3>{strings.workforce.create}</h3>
         <label>{strings.workforce.employeeNumber}<input value={form.employee_number} onChange={(e) => setForm({ ...form, employee_number: e.target.value })} required /></label>
         <label>{strings.workforce.firstName}<input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required /></label>
@@ -114,16 +115,16 @@ export function AssociatesPage() {
         <button type="submit">{strings.workforce.create}</button>
       </form>
 
-      <div>
-        <label>{strings.common.search}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder={strings.workforce.searchPlaceholder} /></label>
-        <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />{strings.workforce.archived}</label>
+      <div className="ls-toolbar">
+        <label className="ls-field ls-field--grow">{strings.common.search}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder={strings.workforce.searchPlaceholder} /></label>
+        <label className="ls-check"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />{strings.workforce.archived}</label>
       </div>
 
       {list.isPending ? <p>{strings.common.loading}</p> : null}
       {list.isError ? <p>{strings.workforce.loadError}</p> : null}
       {list.data && list.data.items.length === 0 ? <p>{strings.workforce.empty}</p> : null}
       {list.data && list.data.items.length > 0 ? (
-        <table>
+        <div className="ls-table-wrap"><table className="ls-table">
           <thead>
             <tr>
               <th>{strings.workforce.employeeNumber}</th>
@@ -151,7 +152,7 @@ export function AssociatesPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : null}
     </div>
   );

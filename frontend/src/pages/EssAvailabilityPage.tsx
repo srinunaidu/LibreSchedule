@@ -5,7 +5,7 @@ import { AvailabilityPanel } from "./availability/AvailabilityPanel";
 
 export function EssAvailabilityPage() {
   return (
-    <div>
+    <div className="ls-page-stack">
       <PageHeader title={strings.availability.selfTitle} description={strings.availability.title} />
       <AvailabilityPanel mode={{ kind: "self", canCreateDelete: true, canEdit: true }} />
     </div>

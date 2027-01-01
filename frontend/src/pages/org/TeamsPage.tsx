@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
 
@@ -32,11 +33,11 @@ export function TeamsPage() {
   function startEdit(row: OrgRow) { setEditing(row.id); setForm({ site_id: String(row.site_id), code: row.code, name: row.name }); }
 
   return (
-    <div>
-      <h2>{strings.org.teamsTitle}</h2>
+    <div className="ls-page-stack">
+      <PageHeader title={strings.org.teamsTitle} />
       {msg ? <Alert kind="info">{msg}</Alert> : null}
       {err ? <Alert kind="error">{err}</Alert> : null}
-      <form onSubmit={save} aria-label={strings.org.teamsTitle}>
+      <form className="ls-form-grid" onSubmit={save} aria-label={strings.org.teamsTitle}>
         <label>{strings.org.site}
           <select value={form.site_id} onChange={(e) => setForm({ ...form, site_id: e.target.value })} required>
             <option value="">{strings.org.site}</option>
@@ -48,19 +49,19 @@ export function TeamsPage() {
         <button type="submit">{editing ? strings.common.save : strings.org.create}</button>
         {editing ? <button type="button" onClick={() => { setEditing(null); setForm({ site_id: "", code: "", name: "" }); }}>{strings.common.cancel}</button> : null}
       </form>
-      <div>
-        <label>{strings.common.search}<input value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />{strings.org.archived}</label>
+      <div className="ls-toolbar">
+        <label className="ls-field ls-field--grow">{strings.common.search}<input value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <label className="ls-check"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />{strings.org.archived}</label>
       </div>
       {list.isPending ? <p>{strings.common.loading}</p> : null}
       {list.isError ? <p>{strings.org.loadError}</p> : null}
       {list.data && list.data.items.length === 0 ? <p>{strings.org.empty}</p> : null}
       {list.data && list.data.items.length > 0 ? (
-        <table><thead><tr><th>{strings.org.site}</th><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead>
+        <div className="ls-table-wrap"><table className="ls-table"><thead><tr><th>{strings.org.site}</th><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead>
           <tbody>{list.data.items.map((row: OrgRow) => (
             <tr key={row.id}><td>{row.site_id}</td><td>{row.code}</td><td>{row.name}</td><td>{row.archived_at ? strings.org.archived : strings.org.active}</td>
               <td><button type="button" onClick={() => startEdit(row)}>{strings.org.edit}</button> <button type="button" onClick={() => void toggleArchive(row)}>{row.archived_at ? strings.org.restore : strings.org.archive}</button></td></tr>
-          ))}</tbody></table>
+          ))}</tbody></table></div>
       ) : null}
     </div>
   );

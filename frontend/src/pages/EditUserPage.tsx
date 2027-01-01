@@ -113,7 +113,7 @@ export function EditUserPage() {
   }
 
   return (
-    <div>
+    <div className="ls-page-stack">
       <header className="ls-page-header">
         <div>
           <h2 className="ls-page-header__title">{strings.users.editTitle}</h2>
@@ -127,7 +127,7 @@ export function EditUserPage() {
       {banner ? <Alert kind="error">{banner}</Alert> : null}
       {success ? <Alert kind="success">{success}</Alert> : null}
 
-      <form className="ls-form" onSubmit={onSave}>
+      <form className="ls-panel ls-form" onSubmit={onSave}>
         <div className="ls-field">
           <label className="ls-label" htmlFor="edit-name">
             {strings.users.nameLabel}

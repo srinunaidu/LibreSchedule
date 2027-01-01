@@ -96,7 +96,7 @@ export function AdminSignupRequestsPage() {
   const items = query.data?.items ?? [];
 
   return (
-    <div>
+    <div className="ls-page-stack">
       <PageHeader
         title={strings.signupRequests.title}
         description={strings.signupRequests.description}

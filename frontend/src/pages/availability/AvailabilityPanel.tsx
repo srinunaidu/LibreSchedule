@@ -93,14 +93,14 @@ export function AvailabilityPanel({ mode }: { mode: Mode }) {
   const weekdayName = (w: number) => strings.availability.weekdays[w - 1] ?? String(w);
 
   return (
-    <div>
+    <div className="ls-page-stack">
       {msg ? <Alert kind="info">{msg}</Alert> : null}
       {err ? <Alert kind="error">{err}</Alert> : null}
       {!mode.canCreateDelete && mode.canEdit ? <p>{strings.availability.readOnly}</p> : null}
 
       <h3>{strings.availability.rules}</h3>
       {mode.canCreateDelete ? (
-        <form onSubmit={createRule} aria-label={strings.availability.addRule}>
+        <form className="ls-form-grid" onSubmit={createRule} aria-label={strings.availability.addRule}>
           <label>{strings.availability.weekday}
             <select value={ruleDraft.weekday} onChange={(e) => setRuleDraft({ ...ruleDraft, weekday: e.target.value })}>
               {strings.availability.weekdays.map((name, i) => <option key={i + 1} value={i + 1}>{name}</option>)}
@@ -124,7 +124,7 @@ export function AvailabilityPanel({ mode }: { mode: Mode }) {
       ) : null}
 
       {rules.length === 0 ? <p>{strings.availability.noRules}</p> : (
-        <table>
+        <div className="ls-table-wrap"><table className="ls-table">
           <thead><tr><th>{strings.availability.weekday}</th><th>{strings.availability.kind}</th><th>{strings.availability.startTime}/{strings.availability.endTime}</th><th>{strings.common.actions}</th></tr></thead>
           <tbody>
             {rules.map((r) => (
@@ -170,12 +170,12 @@ export function AvailabilityPanel({ mode }: { mode: Mode }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
 
       <h3>{strings.availability.overrides}</h3>
       {mode.canCreateDelete ? (
-        <form onSubmit={createOverride} aria-label={strings.availability.addOverride}>
+        <form className="ls-form-grid" onSubmit={createOverride} aria-label={strings.availability.addOverride}>
           <label>{strings.availability.date}<input type="date" value={ovDraft.date} onChange={(e) => setOvDraft({ ...ovDraft, date: e.target.value })} required /></label>
           <label>{strings.availability.kind}
             <select value={ovDraft.kind} onChange={(e) => setOvDraft({ ...ovDraft, kind: e.target.value })}>
@@ -196,7 +196,7 @@ export function AvailabilityPanel({ mode }: { mode: Mode }) {
       ) : null}
 
       {overrides.length === 0 ? <p>{strings.availability.noOverrides}</p> : (
-        <table>
+        <div className="ls-table-wrap"><table className="ls-table">
           <thead><tr><th>{strings.availability.date}</th><th>{strings.availability.kind}</th><th>{strings.availability.startTime}/{strings.availability.endTime}</th><th>{strings.availability.note}</th><th>{strings.common.actions}</th></tr></thead>
           <tbody>
             {overrides.map((o) => (
@@ -235,7 +235,7 @@ export function AvailabilityPanel({ mode }: { mode: Mode }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </div>
   );
