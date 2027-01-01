@@ -46,6 +46,15 @@ const EssAvailabilityPage = lazy(() =>
 const MyTimeOffPage = lazy(() =>
   import("./pages/MyTimeOffPage").then((m) => ({ default: m.MyTimeOffPage })),
 );
+const NotificationsPage = lazy(() =>
+  import("./pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage })),
+);
+const SwapsPlaceholderPage = lazy(() =>
+  import("./pages/SwapsPlaceholderPage").then((m) => ({ default: m.SwapsPlaceholderPage })),
+);
+const ProfilePage = lazy(() =>
+  import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
+);
 const TimeOffReviewPage = lazy(() =>
   import("./pages/TimeOffReviewPage").then((m) => ({ default: m.TimeOffReviewPage })),
 );
@@ -173,6 +182,18 @@ export const router = createBrowserRouter([
       {
         path: "/me/time-off",
         element: <RequireRole role="ess">{deferred(MyTimeOffPage)}</RequireRole>,
+      },
+      {
+        path: "/me/swaps",
+        element: <RequireRole role="ess">{deferred(SwapsPlaceholderPage)}</RequireRole>,
+      },
+      {
+        path: "/me/notifications",
+        element: <RequireRole role="ess">{deferred(NotificationsPage)}</RequireRole>,
+      },
+      {
+        path: "/me/profile",
+        element: <RequireRole role="ess">{deferred(ProfilePage)}</RequireRole>,
       },
       {
         element: (

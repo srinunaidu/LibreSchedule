@@ -474,6 +474,11 @@ def new_version_from_published(
         )
     )
     version = int(max_version or published.version) + 1
+    # Mark source as superseded so the active (draft/published) uniqueness
+    # constraint allows the new draft for the same site/week.
+    published.status = ScheduleStatus.SUPERSEDED
+    db.add(published)
+    db.flush()
     draft = Schedule(
         site_id=published.site_id,
         week_start=published.week_start,

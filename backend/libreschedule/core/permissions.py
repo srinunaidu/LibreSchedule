@@ -168,6 +168,12 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     # reports (B20)
     "reports.read": frozenset({ADMIN, ANALYST}),
     "reports.export": frozenset({ADMIN, ANALYST}),
+    # notifications (B21) - owner-scoped
+    "notifications.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "notifications.update_self": frozenset({ADMIN, ANALYST, ESS}),
+    # profile self-service (B21)
+    "profile.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "profile.update_self": frozenset({ADMIN, ANALYST, ESS}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,
