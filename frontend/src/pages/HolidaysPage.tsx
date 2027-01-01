@@ -6,6 +6,11 @@ import { asRoleCode } from "../api";
 import { holidaysApi, type HolidayRow } from "../api/holidays";
 import { orgApi } from "../api/org";
 import { useAuth } from "../auth/AuthProvider";
+import { Alert } from "../components/Alert";
+import { EmptyState } from "../components/EmptyState";
+import { LoadingState } from "../components/LoadingState";
+import { PageHeader } from "../components/PageHeader";
+import { Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 
 type SiteOpt = { id: number; name: string; code: string };
@@ -147,24 +152,30 @@ export function HolidaysPage() {
   }, [sites, siteId]);
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>{t.title}</h1>
-          <p className="muted">{t.intro}</p>
-          {!isAdmin && <p className="muted" role="status">{t.readOnly}</p>}
-        </div>
-        {isAdmin && (
-          <button className="btn" onClick={startAdd} disabled={siteId === ""}>
-            {t.add}
-          </button>
-        )}
-      </div>
+    <div className="ls-page-stack">
+      <PageHeader
+        title={t.title}
+        description={t.intro}
+        actions={
+          isAdmin ? (
+            <Button onClick={startAdd} disabled={siteId === ""}>
+              {t.add}
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <div className="filters" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-        <label>
-          {t.site}
+      {!isAdmin ? (
+        <Alert kind="info">
+          <span role="status">{t.readOnly}</span>
+        </Alert>
+      ) : null}
+
+      <div className="ls-panel ls-filter-bar">
+        <label className="ls-field">
+          <span className="ls-label">{t.site}</span>
           <select
+            className="ls-select"
             aria-label={t.site}
             value={siteId}
             onChange={(e) => setSiteId(e.target.value ? Number(e.target.value) : "")}
@@ -177,110 +188,128 @@ export function HolidaysPage() {
             ))}
           </select>
         </label>
-        <label>
-          {t.from}
+        <label className="ls-field">
+          <span className="ls-label">{t.from}</span>
           <input
+            className="ls-input"
             aria-label={t.from}
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value || ymNow())}
           />
         </label>
-        <label>
-          {t.search}
-          <input aria-label={t.search} value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="ls-field">
+          <span className="ls-label">{t.search}</span>
+          <input
+            className="ls-input"
+            aria-label={t.search}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </label>
-        <button className="btn btn-secondary" onClick={() => void load()} type="button">
+        <Button variant="secondary" onClick={() => void load()}>
           {strings.common.apply}
-        </button>
+        </Button>
       </div>
 
-      {notice && <div className="notice" role="status">{notice}</div>}
-      {error && <div className="error" role="alert">{error}</div>}
-      {forbidden && <div className="error" role="alert">{strings.errors.forbiddenTitle}</div>}
-      {loading && <p>{t.loading}</p>}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {forbidden ? <Alert kind="error">{strings.errors.forbiddenTitle}</Alert> : null}
 
-      {!loading && !forbidden && (
-        <>
-          {isAdmin && showForm && (
-            <form onSubmit={submit} className="card" style={{ marginBottom: 16, padding: 12 }}>
-              <h2>{editing ? t.edit : t.add}</h2>
-              {siteName && <p className="muted">{siteName}</p>}
-              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                <label>
-                  {t.date}
-                  <input
-                    type="date"
-                    value={formDate}
-                    onChange={(e) => setFormDate(e.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  {t.name}
-                  <input
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    required
-                    maxLength={255}
-                  />
-                </label>
-              </div>
-              {formError && <div className="error" role="alert">{formError}</div>}
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                <button className="btn" type="submit" disabled={saving || siteId === ""}>
-                  {t.save}
-                </button>
-                <button
-                  className="btn btn-secondary"
-                  type="button"
-                  onClick={() => {
-                    setEditing(null);
-                    setFormName("");
-                    setFormDate("");
-                    setFormError(null);
-                    setShowForm(false);
-                  }}
-                >
-                  {t.cancel}
-                </button>
-              </div>
-            </form>
-          )}
+      {isAdmin && showForm ? (
+        <form onSubmit={submit} className="ls-panel ls-form">
+          <h2 className="ls-panel__title">{editing ? t.edit : t.add}</h2>
+          {siteName ? <p className="ls-muted ls-mb-0">{siteName}</p> : null}
+          <div className="ls-flex-row ls-flex-row--end">
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="holiday-date">
+                {t.date}
+              </label>
+              <input
+                id="holiday-date"
+                className="ls-input"
+                type="date"
+                value={formDate}
+                onChange={(e) => setFormDate(e.target.value)}
+                required
+              />
+            </div>
+            <div className="ls-field ls-field--grow">
+              <label className="ls-label" htmlFor="holiday-name">
+                {t.name}
+              </label>
+              <input
+                id="holiday-name"
+                className="ls-input"
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                required
+                maxLength={255}
+              />
+            </div>
+          </div>
+          {formError ? <Alert kind="error">{formError}</Alert> : null}
+          <div className="ls-form-actions">
+            <Button type="submit" disabled={saving || siteId === ""}>
+              {t.save}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setEditing(null);
+                setFormName("");
+                setFormDate("");
+                setFormError(null);
+                setShowForm(false);
+              }}
+            >
+              {t.cancel}
+            </Button>
+          </div>
+        </form>
+      ) : null}
 
-          {items.length === 0 ? (
-            <p className="muted">{t.empty}</p>
-          ) : (
-            <table className="table">
+      {loading ? (
+        <LoadingState label={t.loading} />
+      ) : !forbidden ? (
+        items.length === 0 ? (
+          <EmptyState message={t.empty} />
+        ) : (
+          <div className="ls-table-wrap">
+            <table className="ls-table">
               <thead>
                 <tr>
                   <th>{t.date}</th>
                   <th>{t.name}</th>
-                  {isAdmin && <th>{strings.common.actions}</th>}
+                  {isAdmin ? <th>{strings.common.actions}</th> : null}
                 </tr>
               </thead>
               <tbody>
                 {items.map((h) => (
                   <tr key={h.id}>
                     <td>{h.date}</td>
-                    <td>{h.name}</td>
-                    {isAdmin && (
+                    <td>
+                      <strong>{h.name}</strong>
+                    </td>
+                    {isAdmin ? (
                       <td>
-                        <button className="btn btn-secondary" type="button" onClick={() => startEdit(h)}>
-                          {t.edit}
-                        </button>{" "}
-                        <button className="btn btn-danger" type="button" onClick={() => void onDelete(h)}>
-                          {t.delete}
-                        </button>
+                        <div className="ls-row-actions">
+                          <Button variant="secondary" size="sm" onClick={() => startEdit(h)}>
+                            {t.edit}
+                          </Button>
+                          <Button variant="danger" size="sm" onClick={() => void onDelete(h)}>
+                            {t.delete}
+                          </Button>
+                        </div>
                       </td>
-                    )}
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
             </table>
-          )}
-        </>
-      )}
+          </div>
+        )
+      ) : null}
     </div>
   );
 }

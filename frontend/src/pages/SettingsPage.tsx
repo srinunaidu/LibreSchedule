@@ -10,7 +10,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
-import { strings } from "../i18n/strings";
+import { strings, t } from "../i18n/strings";
 import { Link } from "react-router";
 
 type KeyName =
@@ -84,7 +84,8 @@ function SectionCard({
   isAdmin: boolean;
   onSaved: (next: SettingRow) => void;
 }) {
-  const t = strings.settingsPage;
+  const copy = strings.settingsPage;
+  const t = copy;
   const key = row.key as KeyName;
   const [draft, setDraft] = useState<Record<string, any>>(row.value || {});
   const [saving, setSaving] = useState(false);
@@ -149,7 +150,7 @@ function SectionCard({
 
     const res = await settingsApi.update(key, value);
     if (res.ok) {
-      setNotice(t.saved);
+      setNotice(copy.saved);
       onSaved(res.data);
     } else {
       setError(fieldError((res.error as any)));
@@ -161,8 +162,8 @@ function SectionCard({
   const f = strings.settingsPage.fields;
 
   return (
-    <form className="card" onSubmit={save} style={{ marginBottom: 16, padding: 16 }}>
-      <h2>{sectionLabel(key)}</h2>
+    <form className="ls-panel ls-form" onSubmit={save}>
+      <h2 className="ls-panel__title">{sectionLabel(key)}</h2>
       {key === "org" && (
         <div className="form-grid">
           <label>
@@ -296,12 +297,12 @@ function SectionCard({
         </div>
       )}
 
-      {error && <div className="error" role="alert">{error}</div>}
-      {notice && <div className="notice" role="status">{notice}</div>}
+      {error ? <div className="ls-alert ls-alert--error" role="alert">{error}</div> : null}
+      {notice ? <div className="ls-alert ls-alert--success" role="status">{notice}</div> : null}
       {isAdmin && (
-        <div style={{ marginTop: 8 }}>
-          <button className="btn" type="submit" disabled={saving}>
-            {saving ? t.saving : t.save}
+        <div className="ls-form-actions">
+          <button className="ls-button ls-button--primary" type="submit" disabled={saving}>
+            {saving ? copy.saving : copy.save}
           </button>
         </div>
       )}
@@ -348,58 +349,60 @@ function SmtpSection() {
   }
 
   return (
-    <div className="card" style={{ marginBottom: 16, padding: 16 }}>
-      <h2>{t.title}</h2>
-      <p className="muted">{t.intro}</p>
+    <div className="ls-panel ls-mb-4">
+      <h2 className="ls-panel__title">{t.title}</h2>
+      <p className="ls-panel__desc ls-mb-4">{t.intro}</p>
 
       {loading && <p>{t.loading}</p>}
-      {loadError && <div className="error" role="alert">{loadError}</div>}
+      {loadError ? <div className="ls-alert ls-alert--error" role="alert">{loadError}</div> : null}
       {status && (
-        <div className="form-grid" style={{ marginBottom: 12 }}>
+        <dl className="ls-detail-grid ls-mb-4">
           <div>
-            <strong>{t.configured}</strong>
-            <div>{status.configured ? t.configured : t.notConfigured}</div>
+            <dt>{t.configured}</dt>
+            <dd>{status.configured ? t.configured : t.notConfigured}</dd>
           </div>
           <div>
-            <strong>{t.enabledLabel}</strong>
-            <div>{status.enabled ? t.enabledLabel : t.disabledLabel}</div>
+            <dt>{t.enabledLabel}</dt>
+            <dd>{status.enabled ? t.enabledLabel : t.disabledLabel}</dd>
           </div>
           <div>
-            <strong>{t.host}</strong>
-            <div>{status.host}</div>
+            <dt>{t.host}</dt>
+            <dd>{status.host}</dd>
           </div>
           <div>
-            <strong>{t.port}</strong>
-            <div>{String(status.port)}</div>
+            <dt>{t.port}</dt>
+            <dd>{String(status.port)}</dd>
           </div>
           <div>
-            <strong>{t.from}</strong>
-            <div>{status.from}</div>
+            <dt>{t.from}</dt>
+            <dd>{status.from}</dd>
           </div>
           <div>
-            <strong>{t.tls}</strong>
-            <div>{status.tls ? t.enabledLabel : t.disabledLabel}</div>
+            <dt>{t.tls}</dt>
+            <dd>{status.tls ? t.enabledLabel : t.disabledLabel}</dd>
           </div>
-        </div>
+        </dl>
       )}
 
-      <form onSubmit={sendTest}>
-        <div className="form-grid">
-          <label>
+      <form className="ls-form" onSubmit={sendTest}>
+        <div className="ls-field">
+          <label className="ls-label" htmlFor="smtp-test-to">
             {t.toLabel}
-            <input
-              type="email"
-              value={toEmail}
-              onChange={(e) => setToEmail(e.target.value)}
-              placeholder={t.toPlaceholder}
-              required
-            />
           </label>
+          <input
+            id="smtp-test-to"
+            className="ls-input"
+            type="email"
+            value={toEmail}
+            onChange={(e) => setToEmail(e.target.value)}
+            placeholder={t.toPlaceholder}
+            required
+          />
         </div>
-        {testError && <div className="error" role="alert">{testError}</div>}
-        {testNotice && <div className="notice" role="status">{testNotice}</div>}
-        <div style={{ marginTop: 8 }}>
-          <button className="btn" type="submit" disabled={sending || !toEmail}>
+        {testError ? <div className="ls-alert ls-alert--error" role="alert">{testError}</div> : null}
+        {testNotice ? <div className="ls-alert ls-alert--success" role="status">{testNotice}</div> : null}
+        <div className="ls-form-actions">
+          <button className="ls-button ls-button--primary" type="submit" disabled={sending || !toEmail}>
             {sending ? t.sending : t.sendTest}
           </button>
         </div>
@@ -411,7 +414,7 @@ function SmtpSection() {
 export function SettingsPage() {
   const { user } = useAuth();
   const isAdmin = user ? asRoleCode(user.role_code) === "admin" : false;
-  const t = strings.settingsPage;
+  const pageCopy = strings.settingsPage;
   const [rows, setRows] = useState<SettingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -425,11 +428,11 @@ export function SettingsPage() {
         setRows(res.data.items || []);
       } else {
         if ((res.error as any).status === 403) setForbidden(true);
-        else setError(t.loadError);
+        else setError(pageCopy.loadError);
       }
       setLoading(false);
     })();
-  }, [t.loadError]);
+  }, [pageCopy.loadError]);
 
   function onSaved(next: SettingRow) {
     setRows((prev) => prev.map((r) => (r.key === next.key ? next : r)));
@@ -440,11 +443,11 @@ export function SettingsPage() {
   const ordered = KEYS.map((k) => byKey.get(k)).filter((r): r is SettingRow => Boolean(r));
 
   return (
-    <div className="page page-stack">
-      <PageHeader title={t.title} description={t.intro} />
-      {!isAdmin && <p className="muted" role="status">{t.readOnly}</p>}
+    <div className="ls-page-stack">
+      <PageHeader title={strings.settingsPage.title} description={strings.settingsPage.intro} />
+      {!isAdmin && <p className="ls-muted" role="status">{pageCopy.readOnly}</p>}
 
-      {loading && <LoadingState label={t.loading} />}
+      {loading && <LoadingState label={pageCopy.loading} />}
       {error && <ErrorState message={error} />}
       {forbidden && <ErrorState message={strings.errors.forbiddenTitle} />}
 
@@ -473,7 +476,7 @@ function ConfigSection() {
     a.download = "libreschedule-config.v1.json";
     a.click();
     URL.revokeObjectURL(a.href);
-    setMsg("Config exported.");
+    setMsg(strings.setupConfig.exported);
   }
 
   async function onImport(e: React.ChangeEvent<HTMLInputElement>, dryRun: boolean) {
@@ -486,9 +489,16 @@ function ConfigSection() {
       const r = dryRun ? await setupApi.validateConfig(doc) : await setupApi.applyConfig(doc, false);
       if (!r.ok) { setErr(r.error.detail ?? r.error.code); return; }
       const s = r.data;
-      setMsg(`${dryRun ? "Dry-run" : "Apply"}: created=${s.created} updated=${s.updated} skipped=${s.skipped} errors=${(s.errors||[]).length}`);
+      const label = dryRun ? strings.setupConfig.dryRunLabel : strings.setupConfig.applyLabel;
+      const detail = t(strings.setupConfig.importResult, {
+        created: s.created,
+        updated: s.updated,
+        skipped: s.skipped,
+        errors: (s.errors || []).length,
+      });
+      setMsg(`${label}: ${detail}`);
     } catch (ex: any) {
-      setErr(ex?.message ?? "Invalid JSON file");
+      setErr(ex?.message ?? strings.setupConfig.invalidFile);
     } finally {
       setBusy(false);
       e.target.value = "";
@@ -496,23 +506,39 @@ function ConfigSection() {
   }
 
   return (
-    <div className="card" style={{ marginBottom: 16, padding: 16 }}>
-      <h2>Setup & config</h2>
-      <p className="muted">Export or import declarative config (JSON v1). Apply is idempotent.</p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <Link className="btn" to="/setup">Open setup wizard</Link>
-        <button className="btn" type="button" onClick={onExport}>Export config</button>
-        <label className="btn" style={{ cursor: "pointer" }}>
-          {busy ? "Working..." : "Import (dry-run)"}
-          <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={(e) => void onImport(e, true)} disabled={busy} />
+    <section className="ls-panel">
+      <h2 className="ls-panel__title">{strings.setupConfig.title}</h2>
+      <p className="ls-panel__desc ls-mb-4">{strings.setupConfig.intro}</p>
+      <div className="ls-flex-row">
+        <Link className="ls-button ls-button--primary" to="/setup">
+          {strings.setupConfig.openWizard}
+        </Link>
+        <button className="ls-button ls-button--secondary" type="button" onClick={onExport}>
+          {strings.setupConfig.export}
+        </button>
+        <label className="ls-button ls-button--secondary ls-file-label">
+          {busy ? strings.setupConfig.working : strings.setupConfig.importDryRun}
+          <input
+            className="ls-hidden-file"
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => void onImport(e, true)}
+            disabled={busy}
+          />
         </label>
-        <label className="btn" style={{ cursor: "pointer" }}>
-          {busy ? "Working..." : "Import (apply)"}
-          <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={(e) => void onImport(e, false)} disabled={busy} />
+        <label className="ls-button ls-button--secondary ls-file-label">
+          {busy ? strings.setupConfig.working : strings.setupConfig.importApply}
+          <input
+            className="ls-hidden-file"
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => void onImport(e, false)}
+            disabled={busy}
+          />
         </label>
       </div>
-      {err && <div className="error" role="alert">{err}</div>}
-      {msg && <div className="notice" role="status">{msg}</div>}
-    </div>
+      {err ? <div className="ls-alert ls-alert--error ls-mt-4" role="alert">{err}</div> : null}
+      {msg ? <div className="ls-alert ls-alert--success ls-mt-4" role="status">{msg}</div> : null}
+    </section>
   );
 }

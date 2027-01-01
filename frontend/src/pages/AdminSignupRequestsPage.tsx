@@ -4,7 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type SignupRequestOut } from "../api";
 import { Alert } from "../components/Alert";
+import { EmptyState } from "../components/EmptyState";
+import { LoadingState } from "../components/LoadingState";
 import { Modal } from "../components/Modal";
+import { PageHeader } from "../components/PageHeader";
 import { strings } from "../i18n/strings";
 
 type StatusFilter = "pending" | "approved" | "rejected" | "all";
@@ -94,20 +97,19 @@ export function AdminSignupRequestsPage() {
 
   return (
     <div>
-      <div className="ls-page-header">
-        <div>
-          <h2 className="ls-page-title">{strings.signupRequests.title}</h2>
-          <p className="ls-muted">{strings.signupRequests.description}</p>
-        </div>
-      </div>
+      <PageHeader
+        title={strings.signupRequests.title}
+        description={strings.signupRequests.description}
+      />
 
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       {actionError ? <Alert kind="error">{actionError}</Alert> : null}
 
       <div className="ls-toolbar">
-        <label className="ls-field" style={{ maxWidth: 220 }}>
-          <span>{strings.common.status}</span>
+        <label className="ls-field ls-field--narrow">
+          <span className="ls-label">{strings.common.status}</span>
           <select
+            className="ls-select"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
             aria-label={strings.common.status}
@@ -120,11 +122,11 @@ export function AdminSignupRequestsPage() {
         </label>
       </div>
 
-      {query.isLoading ? <p>{strings.signupRequests.loading}</p> : null}
-      {query.isError ? <p role="alert">{strings.signupRequests.error}</p> : null}
+      {query.isLoading ? <LoadingState label={strings.signupRequests.loading} /> : null}
+      {query.isError ? <Alert kind="error">{strings.signupRequests.error}</Alert> : null}
 
       {!query.isLoading && !query.isError && items.length === 0 ? (
-        <p>{strings.signupRequests.empty}</p>
+        <EmptyState message={strings.signupRequests.empty} />
       ) : null}
 
       {!query.isLoading && !query.isError && items.length > 0 ? (
@@ -145,7 +147,19 @@ export function AdminSignupRequestsPage() {
                   <td>{row.display_name}</td>
                   <td>{row.email}</td>
                   <td>{new Date(row.requested_at).toLocaleString()}</td>
-                  <td>{statusLabel(row.status)}</td>
+                  <td>
+                    <span
+                      className={`ls-badge ls-badge--${
+                        row.status === "approved"
+                          ? "success"
+                          : row.status === "rejected"
+                            ? "danger"
+                            : "warning"
+                      }`}
+                    >
+                      {statusLabel(row.status)}
+                    </span>
+                  </td>
                   <td>
                     {row.status === "pending" ? (
                       <div className="ls-row-actions">
@@ -206,7 +220,12 @@ export function AdminSignupRequestsPage() {
           </p>
           <div className="ls-field">
             <label htmlFor="approve-role">{strings.signupRequests.roleLabel}</label>
-            <select id="approve-role" value={approveRole} onChange={(e) => setApproveRole(e.target.value)}>
+            <select
+              id="approve-role"
+              className="ls-select"
+              value={approveRole}
+              onChange={(e) => setApproveRole(e.target.value)}
+            >
               <option value="ess">{strings.roles.ess}</option>
               <option value="analyst">{strings.roles.analyst}</option>
               <option value="admin">{strings.roles.admin}</option>
@@ -242,6 +261,7 @@ export function AdminSignupRequestsPage() {
             <label htmlFor="reject-reason">{strings.signupRequests.reasonLabel}</label>
             <textarea
               id="reject-reason"
+              className="ls-textarea"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               rows={3}

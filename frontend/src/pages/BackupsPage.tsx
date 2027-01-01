@@ -5,6 +5,7 @@ import { backupsApi, type BackupRow } from "../api/backups";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
+import { Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 
 type JobState = { id: number; status: string; progress_pct: number; progress_message?: string | null; error?: string | null } | null;
@@ -61,37 +62,40 @@ export function BackupsPage() {
   }
 
   return (
-    <div className="page-stack">
+    <div className="ls-page-stack">
       <PageHeader
         title={strings.backupsPage.title}
         description={strings.backupsPage.intro}
         actions={
-          <button className="btn btn-primary" onClick={() => void onRun()} disabled={running}>
+          <Button onClick={() => void onRun()} disabled={running}>
             {running ? strings.backupsPage.running : strings.backupsPage.run}
-          </button>
+          </Button>
         }
       />
 
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
-      {notice && <div className="alert" role="status">{notice}</div>}
-      {job && (
-        <div className="card">
-          <strong>{strings.backupsPage.status}:</strong> {job.status} ({job.progress_pct}%)
-          {job.progress_message ? <span className="muted"> — {job.progress_message}</span> : null}
-          {job.error ? <div className="muted">{job.error}</div> : null}
+      {error ? <div className="ls-alert ls-alert--error" role="alert">{error}</div> : null}
+      {notice ? <div className="ls-alert ls-alert--success" role="status">{notice}</div> : null}
+      {job ? (
+        <div className="ls-panel ls-flex-row">
+          <span>
+            <strong>{strings.backupsPage.status}:</strong> {job.status} ({job.progress_pct}%)
+          </span>
+          <span className="ls-badge ls-badge--info">{job.status}</span>
+          {job.progress_message ? <span className="ls-muted">— {job.progress_message}</span> : null}
+          {job.error ? <span className="ls-muted">{job.error}</span> : null}
         </div>
-      )}
+      ) : null}
 
-      <section className="card">
-        <h3>{strings.backupsPage.restoreTitle}</h3>
-        <p className="muted">{strings.backupsPage.restoreBody}</p>
+      <section className="ls-panel">
+        <h3 className="ls-panel__title">{strings.backupsPage.restoreTitle}</h3>
+        <p className="ls-muted">{strings.backupsPage.restoreBody}</p>
         <pre><code>{strings.backupsPage.restoreCommand}</code></pre>
-        <p className="muted">{strings.backupsPage.restoreForce}</p>
+        <p className="ls-muted">{strings.backupsPage.restoreForce}</p>
       </section>
 
       {loading ? <LoadingState label={strings.backupsPage.loading} /> : items.length === 0 ? <EmptyState message={strings.backupsPage.empty} /> : (
-        <div className="card">
-          <table className="table">
+        <div className="ls-table-wrap">
+          <table className="ls-table">
             <thead>
               <tr>
                 <th>{strings.backupsPage.id}</th>
@@ -114,7 +118,7 @@ export function BackupsPage() {
                   <td>{b.total_size_bytes}</td>
                   <td>
                     {b.files.filter((f) => ["db.dump", "uploads.tar.zst", "manifest.json"].includes(f.name)).map((f) => (
-                      <span key={f.name} style={{ marginRight: 8 }}>
+                      <span key={f.name} className="ls-file-link">
                         <a href={backupsApi.downloadUrl(b.id, f.name)}>{f.name}</a>
                       </span>
                     ))}

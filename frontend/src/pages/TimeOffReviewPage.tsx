@@ -117,7 +117,7 @@ export function TimeOffReviewPage() {
   }
 
   return (
-    <div>
+    <div className="ls-page-stack">
       <header className="ls-page-header">
         <div>
           <h2 className="ls-page-header__title">{t.reviewTitle}</h2>
@@ -128,7 +128,7 @@ export function TimeOffReviewPage() {
       {notice ? <div className="ls-alert ls-alert--success" role="status">{notice}</div> : null}
 
       <div className="ls-card">
-        <label className="ls-field" style={{ maxWidth: 260 }}>
+        <label className="ls-field ls-field--narrow">
           <span className="ls-field__label">{t.statusLabel}</span>
           <select className="ls-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">{t.filterAll}</option>
@@ -140,7 +140,7 @@ export function TimeOffReviewPage() {
         </label>
       </div>
 
-      <div className="ls-card" style={{ marginTop: 16 }}>
+      <div className="ls-card">
         {loading ? <p>{strings.common.loading}</p> : null}
         {!loading && items.length === 0 ? <p>{t.emptyQueue}</p> : null}
         {!loading && items.length > 0 ? (
@@ -179,7 +179,7 @@ export function TimeOffReviewPage() {
                     </td>
                     <td>
                       {r.status === "submitted" ? (
-                        <div style={{ display: "flex", gap: 8 }}>
+                        <div className="ls-row-actions">
                           <button className="ls-button ls-button--primary" type="button" disabled={busyId === r.id} onClick={() => void act(r.id, "approve")}>
                             {t.approve}
                           </button>

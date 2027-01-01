@@ -7,6 +7,10 @@ import { demandApi } from "../api/demand";
 import { holidaysApi, type HolidayRow } from "../api/holidays";
 import { orgApi } from "../api/org";
 import { useAuth } from "../auth/AuthProvider";
+import { Alert } from "../components/Alert";
+import { LoadingState } from "../components/LoadingState";
+import { PageHeader } from "../components/PageHeader";
+import { Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 
 type Opt = { id: number; name: string; code?: string; site_id?: number };
@@ -280,99 +284,149 @@ export function DemandGridPage() {
 
   if (forbidden) {
     return (
-      <div className="page">
-        <h1>{t.title}</h1>
-        <p role="alert">{t.forbidden}</p>
+      <div className="ls-page-stack">
+        <PageHeader title={t.title} description={t.intro} />
+        <Alert kind="error">{t.forbidden}</Alert>
       </div>
     );
   }
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>{t.title}</h1>
-          <p className="muted">{t.intro}</p>
-        </div>
-      </div>
+    <div className="ls-page-stack">
+      <PageHeader title={t.title} description={t.intro} />
 
-      {error && <p role="alert" className="error-text">{error}</p>}
-      {notice && <p role="status" className="notice-text">{notice}</p>}
-      {!canEdit && <p className="muted">{t.readOnly}</p>}
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      {!canEdit ? <Alert kind="info">{t.readOnly}</Alert> : null}
 
-      <div className="filters" style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "end" }}>
-        <label>
-          {t.site}
-          <select value={siteId} onChange={(e) => setSiteId(e.target.value ? Number(e.target.value) : "")}>
+      <div className="ls-panel ls-filter-bar">
+        <label className="ls-field">
+          <span className="ls-label">{t.site}</span>
+          <select
+            className="ls-select"
+            value={siteId}
+            onChange={(e) => setSiteId(e.target.value ? Number(e.target.value) : "")}
+          >
             <option value="">{strings.holidays.selectSite}</option>
             {sites.map((s) => (
-              <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+              <option key={s.id} value={s.id}>
+                {s.name} ({s.code})
+              </option>
             ))}
           </select>
         </label>
-        <label>
-          {t.team}
-          <select value={teamId} onChange={(e) => setTeamId(e.target.value ? Number(e.target.value) : "")} disabled={siteId === ""}>
+        <label className="ls-field">
+          <span className="ls-label">{t.team}</span>
+          <select
+            className="ls-select"
+            value={teamId}
+            onChange={(e) => setTeamId(e.target.value ? Number(e.target.value) : "")}
+            disabled={siteId === ""}
+          >
             <option value="">{t.team}</option>
             {teams.map((tm) => (
-              <option key={tm.id} value={tm.id}>{tm.name} ({tm.code})</option>
+              <option key={tm.id} value={tm.id}>
+                {tm.name} ({tm.code})
+              </option>
             ))}
           </select>
         </label>
-        <label>
-          {t.week}
-          <input type="date" value={weekStart} onChange={(e) => {
-            const v = e.target.value;
-            if (!v) return;
-            const d = new Date(v + "T00:00:00Z");
-            setWeekStart(fmtDate(isoWeekStart(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))));
-          }} />
+        <label className="ls-field">
+          <span className="ls-label">{t.week}</span>
+          <input
+            className="ls-input"
+            type="date"
+            value={weekStart}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (!v) return;
+              const d = new Date(v + "T00:00:00Z");
+              setWeekStart(fmtDate(isoWeekStart(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))));
+            }}
+          />
         </label>
-        <button type="button" className="btn-secondary" onClick={() => void loadGrid()} disabled={siteId === "" || teamId === "" || loading}>
+        <Button
+          variant="secondary"
+          onClick={() => void loadGrid()}
+          disabled={siteId === "" || teamId === "" || loading}
+        >
           {t.load}
-        </button>
+        </Button>
       </div>
 
-      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "end", margin: "1rem 0" }}>
-        <label>
-          {t.fillValue}
-          <input type="number" min={0} max={1000} value={fillValue} onChange={(e) => setFillValue(e.target.value)} style={{ width: "6rem" }} />
+      <div className="ls-panel ls-flex-row ls-flex-row--end">
+        <label className="ls-field">
+          <span className="ls-label">{t.fillValue}</span>
+          <input
+            className="ls-input ls-w-6rem"
+            type="number"
+            min={0}
+            max={1000}
+            value={fillValue}
+            onChange={(e) => setFillValue(e.target.value)}
+          />
         </label>
-        <button type="button" className="btn-secondary" onClick={applyFill} disabled={!canEdit || teamId === "" || rowCombos.length === 0}>
+        <Button
+          variant="secondary"
+          onClick={applyFill}
+          disabled={!canEdit || teamId === "" || rowCombos.length === 0}
+        >
           {t.bulkFill}
-        </button>
-        <button type="button" className="btn-secondary" onClick={clearVisible} disabled={!canEdit || teamId === "" || rowCombos.length === 0}>
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={clearVisible}
+          disabled={!canEdit || teamId === "" || rowCombos.length === 0}
+        >
           {t.clear}
-        </button>
-        <label>
-          {t.targetWeek}
-          <input type="date" value={targetWeek} onChange={(e) => {
-            const v = e.target.value;
-            if (!v) { setTargetWeek(""); return; }
-            const d = new Date(v + "T00:00:00Z");
-            setTargetWeek(fmtDate(isoWeekStart(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))));
-          }} />
+        </Button>
+        <label className="ls-field">
+          <span className="ls-label">{t.targetWeek}</span>
+          <input
+            className="ls-input"
+            type="date"
+            value={targetWeek}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (!v) {
+                setTargetWeek("");
+                return;
+              }
+              const d = new Date(v + "T00:00:00Z");
+              setTargetWeek(
+                fmtDate(isoWeekStart(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))),
+              );
+            }}
+          />
         </label>
-        <button type="button" className="btn-secondary" onClick={() => void doCopyWeek()} disabled={!canEdit || !targetWeek || siteId === "" || teamId === "" || copying}>
-          {copying ? "..." : t.copyWeek}
-        </button>
-        <div style={{ marginLeft: "auto", display: "flex", gap: "0.75rem", alignItems: "center" }}>
-          {dirtyCount > 0 && <span role="status" aria-live="polite"><strong>{t.unsaved}</strong> ({dirtyCount})</span>}
-          <button type="button" className="btn-primary" onClick={() => void saveChanges()} disabled={!canEdit || saving || dirtyCount === 0}>
-            {saving ? "..." : t.saveChanges}
-          </button>
+        <Button
+          variant="secondary"
+          onClick={() => void doCopyWeek()}
+          disabled={!canEdit || !targetWeek || siteId === "" || teamId === "" || copying}
+        >
+          {copying ? strings.common.loading : t.copyWeek}
+        </Button>
+        <div className="ls-ml-auto ls-flex-row">
+          {dirtyCount > 0 ? (
+            <span role="status" aria-live="polite">
+              <strong>{t.unsaved}</strong> ({dirtyCount})
+            </span>
+          ) : null}
+          <Button onClick={() => void saveChanges()} disabled={!canEdit || saving || dirtyCount === 0}>
+            {saving ? strings.common.loading : t.saveChanges}
+          </Button>
         </div>
       </div>
 
       {loading || loadingRefs ? (
-        <p>{t.loading}</p>
+        <LoadingState label={t.loading} />
       ) : siteId === "" || teamId === "" ? (
-        <p className="muted">{t.noContext}</p>
+        <p className="ls-muted">{t.noContext}</p>
       ) : rowCombos.length === 0 ? (
-        <p className="muted">{t.empty}</p>
+        <p className="ls-muted">{t.empty}</p>
       ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table className="data-table">
+        <div className="ls-table-wrap">
+          <table className="ls-table ls-demand-table">
             <thead>
               <tr>
                 <th>{t.role}</th>
@@ -381,9 +435,17 @@ export function DemandGridPage() {
                   const hols = holidayByDate.get(day) || [];
                   const isHol = hols.length > 0;
                   return (
-                    <th key={day} style={isHol ? { background: "#fff7d6" } : undefined} title={hols.map((h) => h.name).join(", ")}>
+                    <th
+                      key={day}
+                      className={isHol ? "ls-demand-head--holiday" : undefined}
+                      title={hols.map((h) => h.name).join(", ")}
+                    >
                       <div>{day}</div>
-                      {isHol && <div style={{ fontSize: "0.75rem" }}>{t.holiday}: {hols.map((h) => h.name).join(", ")}</div>}
+                      {isHol ? (
+                        <div className="ls-demand-holiday-note">
+                          {t.holiday}: {hols.map((h) => h.name).join(", ")}
+                        </div>
+                      ) : null}
                     </th>
                   );
                 })}
@@ -392,15 +454,21 @@ export function DemandGridPage() {
             <tbody>
               {rowCombos.map((combo) => (
                 <tr key={`${combo.role.id}-${combo.block.id}`}>
-                  <td>{combo.role.name}</td>
+                  <td>
+                    <strong>{combo.role.name}</strong>
+                  </td>
                   <td>{combo.block.name}</td>
                   {days.map((day) => {
                     const k = keyOf(Number(teamId), combo.role.id, combo.block.id, day);
                     const isHol = holidayByDate.has(day);
                     const val = cellValue(Number(teamId), combo.role.id, combo.block.id, day);
                     return (
-                      <td key={day} style={isHol ? { background: "#fffbe6" } : undefined}>
+                      <td
+                        key={day}
+                        className={`ls-demand-cell${isHol ? " ls-demand-cell--holiday" : ""}`}
+                      >
                         <input
+                          className="ls-input"
                           aria-label={`${combo.role.name} ${combo.block.name} ${day}`}
                           type="number"
                           min={0}
@@ -408,10 +476,15 @@ export function DemandGridPage() {
                           inputMode="numeric"
                           value={val}
                           disabled={!canEdit}
-                          onChange={(e) => setCell(Number(teamId), combo.role.id, combo.block.id, day, e.target.value)}
-                          style={{ width: "5rem" }}
+                          onChange={(e) =>
+                            setCell(Number(teamId), combo.role.id, combo.block.id, day, e.target.value)
+                          }
                         />
-                        {dirty[k] ? <span aria-hidden="true" title={t.unsaved}> *</span> : null}
+                        {dirty[k] ? (
+                          <span className="ls-dirty-mark" aria-hidden="true" title={t.unsaved}>
+                            {" *"}
+                          </span>
+                        ) : null}
                       </td>
                     );
                   })}

@@ -6,6 +6,7 @@ import { auditApi, type AuditRow } from "../api/audit";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
+import { Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 
 type Filters = {
@@ -80,37 +81,58 @@ export function AuditLogPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="page-stack">
+    <div className="ls-page-stack">
       <PageHeader
         title={strings.auditLogPage.title}
         description={strings.auditLogPage.intro}
-        actions={isAdmin ? (
-          <button className="btn" onClick={() => void onExport()} disabled={exporting}>
-            {strings.auditLogPage.export}
-          </button>
-        ) : undefined}
+        actions={
+          isAdmin ? (
+            <Button variant="secondary" onClick={() => void onExport()} disabled={exporting}>
+              {strings.auditLogPage.export}
+            </Button>
+          ) : undefined
+        }
       />
 
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {error ? <div className="ls-alert ls-alert--error" role="alert">{error}</div> : null}
 
-      <form className="card filters" onSubmit={onApply}>
-        <div className="grid-3">
-          <label>{strings.auditLogPage.action}<input value={filters.action} onChange={(e) => setFilters({ ...filters, action: e.target.value })} /></label>
-          <label>{strings.auditLogPage.actorUserId}<input value={filters.actor_user_id} onChange={(e) => setFilters({ ...filters, actor_user_id: e.target.value })} /></label>
-          <label>{strings.auditLogPage.resourceType}<input value={filters.resource_type} onChange={(e) => setFilters({ ...filters, resource_type: e.target.value })} /></label>
-          <label>{strings.auditLogPage.resourceId}<input value={filters.resource_id} onChange={(e) => setFilters({ ...filters, resource_id: e.target.value })} /></label>
-          <label>{strings.auditLogPage.from}<input type="datetime-local" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} /></label>
-          <label>{strings.auditLogPage.to}<input type="datetime-local" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} /></label>
+      <form className="ls-panel" onSubmit={onApply} aria-label={strings.auditLogPage.filters}>
+        <div className="form-grid">
+          <label>
+            {strings.auditLogPage.action}
+            <input className="ls-input" value={filters.action} onChange={(e) => setFilters({ ...filters, action: e.target.value })} />
+          </label>
+          <label>
+            {strings.auditLogPage.actorUserId}
+            <input className="ls-input" value={filters.actor_user_id} onChange={(e) => setFilters({ ...filters, actor_user_id: e.target.value })} />
+          </label>
+          <label>
+            {strings.auditLogPage.resourceType}
+            <input className="ls-input" value={filters.resource_type} onChange={(e) => setFilters({ ...filters, resource_type: e.target.value })} />
+          </label>
+          <label>
+            {strings.auditLogPage.resourceId}
+            <input className="ls-input" value={filters.resource_id} onChange={(e) => setFilters({ ...filters, resource_id: e.target.value })} />
+          </label>
+          <label>
+            {strings.auditLogPage.from}
+            <input className="ls-input" type="datetime-local" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+          </label>
+          <label>
+            {strings.auditLogPage.to}
+            <input className="ls-input" type="datetime-local" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+          </label>
         </div>
-        <div className="row-gap">
-          <button className="btn btn-primary" type="submit">{strings.auditLogPage.apply}</button>
-          <button className="btn" type="button" onClick={onClear}>{strings.auditLogPage.clear}</button>
+        <div className="ls-form-actions ls-mt-4">
+          <Button type="submit">{strings.auditLogPage.apply}</Button>
+          <Button variant="secondary" type="button" onClick={onClear}>{strings.auditLogPage.clear}</Button>
         </div>
       </form>
 
       {loading ? <LoadingState label={strings.auditLogPage.loading} /> : items.length === 0 ? <EmptyState message={strings.auditLogPage.empty} /> : (
-        <div className="card">
-          <table className="table">
+        <div className="ls-panel">
+          <div className="ls-table-wrap">
+          <table className="ls-table">
             <thead>
               <tr>
                 <th>{strings.auditLogPage.at}</th>
@@ -127,10 +149,15 @@ export function AuditLogPage() {
               ))}
             </tbody>
           </table>
-          <div className="row-gap" style={{ marginTop: 12 }}>
-            <button className="btn" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>{strings.auditLogPage.previous}</button>
-            <span className="muted">{strings.auditLogPage.page} {page} / {totalPages} ({total})</span>
-            <button className="btn" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>{strings.auditLogPage.next}</button>
+          </div>
+          <div className="ls-flex-row ls-mt-4">
+            <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+              {strings.auditLogPage.previous}
+            </Button>
+            <span className="ls-muted">{strings.auditLogPage.page} {page} / {totalPages} ({total})</span>
+            <Button variant="secondary" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+              {strings.auditLogPage.next}
+            </Button>
           </div>
         </div>
       )}
@@ -149,7 +176,13 @@ function FragmentRow({ row, expanded, onToggle }: { row: AuditRow; expanded: boo
         <td>{row.action}</td>
         <td>{row.resource_type}{row.resource_id != null ? ` #${row.resource_id}` : ""}</td>
         <td>
-          {hasDetails ? <button className="btn btn-link" type="button" onClick={onToggle}>{strings.auditLogPage.details}</button> : <span className="muted">{strings.auditLogPage.noDetails}</span>}
+          {hasDetails ? (
+            <button className="ls-button ls-button--ghost ls-button--sm" type="button" onClick={onToggle}>
+              {strings.auditLogPage.details}
+            </button>
+          ) : (
+            <span className="ls-muted">{strings.auditLogPage.noDetails}</span>
+          )}
         </td>
       </tr>
       {expanded && hasDetails && (

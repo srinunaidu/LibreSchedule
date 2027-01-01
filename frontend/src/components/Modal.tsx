@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 
 import { strings } from "../i18n/strings";
+import { useFocusTrap } from "./ui/useFocusTrap";
 
 export function Modal({
   title,
@@ -14,15 +15,9 @@ export function Modal({
   children: ReactNode;
   actions?: ReactNode;
 }) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(dialogRef, true, onClose);
 
   return (
     <div
@@ -33,8 +28,15 @@ export function Modal({
         }
       }}
     >
-      <div className="ls-modal" role="dialog" aria-modal="true" aria-labelledby="ls-modal-title">
-        <h2 className="ls-modal__title" id="ls-modal-title">
+      <div
+        ref={dialogRef}
+        className="ls-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <h2 className="ls-modal__title" id={titleId}>
           {title}
         </h2>
         {children}

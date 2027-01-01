@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { useAuth } from "../auth/AuthProvider";
+
 import { setupApi, type PresetMeta, type SetupStatus } from "../api/setup";
+import { useAuth } from "../auth/AuthProvider";
+import { Alert } from "../components/Alert";
+import { PageHeader } from "../components/PageHeader";
+import { strings, t } from "../i18n/strings";
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+const w = strings.setupWizard;
+
 const STEPS: Array<[Step, string]> = [
-  [1, "Org info"],
-  [2, "Site"],
-  [3, "Teams & roles"],
-  [4, "Shifts"],
-  [5, "Preset"],
-  [6, "Admin account"],
-  [7, "Review & finish"],
+  [1, w.orgInfo],
+  [2, w.site],
+  [3, w.teamsRoles],
+  [4, w.shifts],
+  [5, w.preset],
+  [6, w.adminAccount],
+  [7, w.reviewFinish],
 ];
 
 export function SetupWizardPage() {
@@ -34,28 +41,51 @@ export function SetupWizardPage() {
   const [presets, setPresets] = useState<PresetMeta[]>([]);
   const [adminName, setAdminName] = useState(user?.display_name ?? "");
 
-  useEffect(() => { void setupApi.status().then(r => { if (r.ok) setStatus(r.data); }); }, []);
-  useEffect(() => { void setupApi.presets().then(r => { if (r.ok) setPresets(r.data.items); }); }, []);
-  useEffect(() => { if (user?.display_name) setAdminName(user.display_name); }, [user?.display_name]);
-
-  function parseNamed(s: string): Array<{code:string;name:string}> {
-    return s.split(",").map(x => x.trim()).filter(Boolean).map(pair => {
-      const [code, ...rest] = pair.split(":");
-      return { code: code.trim(), name: (rest.join(":") || code).trim() };
+  useEffect(() => {
+    void setupApi.status().then((r) => {
+      if (r.ok) setStatus(r.data);
     });
+  }, []);
+  useEffect(() => {
+    void setupApi.presets().then((r) => {
+      if (r.ok) setPresets(r.data.items);
+    });
+  }, []);
+  useEffect(() => {
+    if (user?.display_name) setAdminName(user.display_name);
+  }, [user?.display_name]);
+
+  function parseNamed(s: string): Array<{ code: string; name: string }> {
+    return s
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((pair) => {
+        const [code, ...rest] = pair.split(":");
+        return { code: code.trim(), name: (rest.join(":") || code).trim() };
+      });
   }
 
   async function onSkip() {
-    setBusy(true); setErr(null);
+    setBusy(true);
+    setErr(null);
     const r = await setupApi.complete();
     setBusy(false);
-    if (!r.ok) { setErr(r.error.detail ?? r.error.code); return; }
+    if (!r.ok) {
+      setErr(r.error.detail ?? r.error.code);
+      return;
+    }
     nav("/dashboard", { replace: true });
   }
 
   async function onFinish() {
-    setBusy(true); setErr(null);
-    const teamItems = parseNamed(teams).map(t => ({ site_code: siteCode, code: t.code, name: t.name }));
+    setBusy(true);
+    setErr(null);
+    const teamItems = parseNamed(teams).map((item) => ({
+      site_code: siteCode,
+      code: item.code,
+      name: item.name,
+    }));
     const roleItems = parseNamed(roles);
     const payload = {
       preset_code: preset || undefined,
@@ -66,116 +96,293 @@ export function SetupWizardPage() {
       admin_profile: { display_name: adminName },
       settings: {
         org: { name: orgName, default_timezone: timezone, brand_name: null },
-        workweek: { week_start: "mon", workdays: [1,2,3,4,5] },
+        workweek: { week_start: "mon", workdays: [1, 2, 3, 4, 5] },
       },
     };
     const r = await setupApi.wizard(payload);
     setBusy(false);
-    if (!r.ok) { setErr(r.error.detail ?? r.error.code); return; }
-    setDone(`Setup complete (created ${r.data.created}, updated ${r.data.updated}, skipped ${r.data.skipped}).`);
-    setTimeout(() => nav("/dashboard", { replace: true }), 800);
+    if (!r.ok) {
+      setErr(r.error.detail ?? r.error.code);
+      return;
+    }
+    setDone(
+      t(w.setupComplete, {
+        created: r.data.created,
+        updated: r.data.updated,
+        skipped: r.data.skipped,
+      }),
+    );
+    window.setTimeout(() => nav("/dashboard", { replace: true }), 800);
   }
 
   const canNext = () => {
-    if (step === 1) return orgName.trim() && timezone.trim();
-    if (step === 2) return siteCode.trim() && siteName.trim() && timezone.trim();
+    if (step === 1) return Boolean(orgName.trim() && timezone.trim());
+    if (step === 2) return Boolean(siteCode.trim() && siteName.trim() && timezone.trim());
     if (step === 6) return adminName.trim().length > 0;
     return true;
   };
 
   return (
-    <div style={{ maxWidth: 760, margin: "0 auto", padding: 24 }}>
-      <h1>Setup wizard</h1>
-      <p>Configure your organisation. You can skip and finish later.</p>
-      {status?.configured && <p role="status">Org is already configured — you can re-apply (idempotent) or go back.</p>}
-      <ol style={{ display: "flex", gap: 8, flexWrap: "wrap", listStyle: "none", padding: 0 }}>
+    <div className="ls-wizard-layout">
+      <PageHeader title={w.title} description={w.intro} />
+
+      {status?.configured ? <Alert kind="info">{w.alreadyConfigured}</Alert> : null}
+      {err ? <Alert kind="error">{err}</Alert> : null}
+      {done ? <Alert kind="success">{done}</Alert> : null}
+
+      <ol className="ls-stepper" aria-label={w.title}>
         {STEPS.map(([n, label]) => (
-          <li key={n} style={{ fontWeight: n === step ? 700 : 400 }}>
-            <button type="button" onClick={() => setStep(n)} aria-current={n === step ? "step" : undefined}>
-              {n}. {label}
+          <li key={n} className="ls-stepper__item">
+            <button
+              className="ls-stepper__button"
+              type="button"
+              onClick={() => setStep(n)}
+              aria-current={n === step ? "step" : undefined}
+            >
+              <span className="ls-stepper__num" aria-hidden="true">
+                {n}
+              </span>
+              {label}
             </button>
           </li>
         ))}
       </ol>
 
-      {err && <div role="alert" style={{ color: "crimson" }}>{err}</div>}
-      {done && <div role="status">{done}</div>}
+      <div className="ls-panel">
+        <div className="ls-panel__header">
+          <div>
+            <p className="ls-eyebrow ls-mb-1">
+              {t(w.stepOf, { step, total: STEPS.length })}
+            </p>
+            <h2 className="ls-panel__title">{STEPS[step - 1][1]}</h2>
+          </div>
+        </div>
 
-      {step === 1 && (
-        <section>
-          <h2>Org info</h2>
-          <label>Organisation name <input value={orgName} onChange={e => setOrgName(e.target.value)} /></label>
-          <br />
-          <label>Default timezone (IANA) <input value={timezone} onChange={e => setTimezone(e.target.value)} /></label>
-        </section>
-      )}
-      {step === 2 && (
-        <section>
-          <h2>Site</h2>
-          <label>Site code <input value={siteCode} onChange={e => setSiteCode(e.target.value)} /></label>
-          <br />
-          <label>Site name <input value={siteName} onChange={e => setSiteName(e.target.value)} /></label>
-          <br />
-          <label>Site timezone <input value={timezone} onChange={e => setTimezone(e.target.value)} /></label>
-        </section>
-      )}
-      {step === 3 && (
-        <section>
-          <h2>Teams & job roles</h2>
-          <p>Comma-separated <code>{"CODE:Name"}</code> pairs.</p>
-          <label>Teams <input value={teams} onChange={e => setTeams(e.target.value)} style={{ width: "100%" }} /></label>
-          <br />
-          <label>Job roles <input value={roles} onChange={e => setRoles(e.target.value)} style={{ width: "100%" }} /></label>
-        </section>
-      )}
-      {step === 4 && (
-        <section>
-          <h2>Shifts</h2>
-          <p>Shift blocks/templates come from the selected preset (next step). You can refine them later in Org settings.</p>
-        </section>
-      )}
-      {step === 5 && (
-        <section>
-          <h2>Preset</h2>
-          <p>Choose a starting preset (idempotent; creates missing config only).</p>
-          {presets.map(p => (
-            <label key={p.code} style={{ display: "block", margin: "8px 0" }}>
-              <input type="radio" name="preset" value={p.code} checked={preset === p.code} onChange={() => setPreset(p.code)} />{" "}
-              <strong>{p.name}</strong> — {p.description}
+        {step === 1 ? (
+          <div className="ls-form">
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="wizard-org-name">
+                {w.orgName}
+              </label>
+              <input
+                id="wizard-org-name"
+                className="ls-input"
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+              />
+            </div>
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="wizard-timezone">
+                {w.defaultTimezone}
+              </label>
+              <input
+                id="wizard-timezone"
+                className="ls-input"
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {step === 2 ? (
+          <div className="ls-form">
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="wizard-site-code">
+                {w.siteCode}
+              </label>
+              <input
+                id="wizard-site-code"
+                className="ls-input"
+                value={siteCode}
+                onChange={(e) => setSiteCode(e.target.value)}
+              />
+            </div>
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="wizard-site-name">
+                {w.siteName}
+              </label>
+              <input
+                id="wizard-site-name"
+                className="ls-input"
+                value={siteName}
+                onChange={(e) => setSiteName(e.target.value)}
+              />
+            </div>
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="wizard-site-tz">
+                {w.siteTimezone}
+              </label>
+              <input
+                id="wizard-site-tz"
+                className="ls-input"
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {step === 3 ? (
+          <div className="ls-form">
+            <p className="ls-muted">
+              {w.teamsRolesHint} <code>{w.teamsRolesExample}</code> {w.pairs}
+            </p>
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="wizard-teams">
+                {w.teams}
+              </label>
+              <input
+                id="wizard-teams"
+                className="ls-input"
+                value={teams}
+                onChange={(e) => setTeams(e.target.value)}
+              />
+            </div>
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="wizard-roles">
+                {w.jobRoles}
+              </label>
+              <input
+                id="wizard-roles"
+                className="ls-input"
+                value={roles}
+                onChange={(e) => setRoles(e.target.value)}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {step === 4 ? (
+          <div className="ls-form">
+            <p className="ls-muted">{w.shiftsHint}</p>
+          </div>
+        ) : null}
+
+        {step === 5 ? (
+          <div className="ls-form">
+            <p className="ls-muted">{w.presetHint}</p>
+            {presets.map((p) => (
+              <label key={p.code} className="ls-radio-card">
+                <input
+                  type="radio"
+                  name="preset"
+                  value={p.code}
+                  checked={preset === p.code}
+                  onChange={() => setPreset(p.code)}
+                />
+                <span>
+                  <strong>{p.name}</strong>
+                  <small>{p.description}</small>
+                </span>
+              </label>
+            ))}
+            <label className="ls-radio-card">
+              <input
+                type="radio"
+                name="preset"
+                value=""
+                checked={preset === ""}
+                onChange={() => setPreset("")}
+              />
+              <span>
+                <strong>{w.noPreset}</strong>
+                <small>{w.noPresetHint}</small>
+              </span>
             </label>
-          ))}
-          <label style={{ display: "block", margin: "8px 0" }}>
-            <input type="radio" name="preset" value="" checked={preset === ""} onChange={() => setPreset("")} />{" "}
-            <strong>No preset</strong> — use values entered above only
-          </label>
-        </section>
-      )}
-      {step === 6 && (
-        <section>
-          <h2>Admin account</h2>
-          <p>Edit your display name (current admin only). Other admins are managed in Users.</p>
-          <label>Display name <input value={adminName} onChange={e => setAdminName(e.target.value)} /></label>
-        </section>
-      )}
-      {step === 7 && (
-        <section>
-          <h2>Review & finish</h2>
-          <ul>
-            <li>Org: {orgName} ({timezone})</li>
-            <li>Site: {siteCode} — {siteName}</li>
-            <li>Teams: {teams || "(none)"}</li>
-            <li>Roles: {roles || "(none)"}</li>
-            <li>Preset: {preset || "(none)"}</li>
-            <li>Admin: {adminName}</li>
-          </ul>
-          <button type="button" onClick={onFinish} disabled={busy}>{busy ? "Applying..." : "Finish setup"}</button>
-        </section>
-      )}
+          </div>
+        ) : null}
 
-      <div style={{ marginTop: 24, display: "flex", gap: 8 }}>
-        <button type="button" onClick={() => setStep(s => Math.max(1, s - 1) as Step)} disabled={step === 1}>Back</button>
-        <button type="button" onClick={() => setStep(s => Math.min(7, s + 1) as Step)} disabled={step === 7 || !canNext()}>Next</button>
-        <button type="button" onClick={onSkip} disabled={busy}>Skip and configure later</button>
+        {step === 6 ? (
+          <div className="ls-form">
+            <p className="ls-muted">{w.adminHint}</p>
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="wizard-admin-name">
+                {w.displayName}
+              </label>
+              <input
+                id="wizard-admin-name"
+                className="ls-input"
+                value={adminName}
+                onChange={(e) => setAdminName(e.target.value)}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {step === 7 ? (
+          <div>
+            <p className="ls-muted ls-mb-4">{w.reviewSummary}</p>
+            <dl className="ls-detail-grid">
+              <div>
+                <dt>{w.orgInfo}</dt>
+                <dd>
+                  {orgName} ({timezone})
+                </dd>
+              </div>
+              <div>
+                <dt>{w.site}</dt>
+                <dd>
+                  {siteCode} — {siteName}
+                </dd>
+              </div>
+              <div>
+                <dt>{w.teams}</dt>
+                <dd>{teams || w.none}</dd>
+              </div>
+              <div>
+                <dt>{w.jobRoles}</dt>
+                <dd>{roles || w.none}</dd>
+              </div>
+              <div>
+                <dt>{w.preset}</dt>
+                <dd>{preset || w.none}</dd>
+              </div>
+              <div>
+                <dt>{w.adminAccount}</dt>
+                <dd>{adminName}</dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
+
+        <div className="ls-wizard-actions ls-mt-4">
+          <button
+            className="ls-button ls-button--secondary"
+            type="button"
+            onClick={() => setStep((s) => Math.max(1, s - 1) as Step)}
+            disabled={step === 1}
+          >
+            {w.back}
+          </button>
+          {step < 7 ? (
+            <button
+              className="ls-button ls-button--primary"
+              type="button"
+              onClick={() => setStep((s) => Math.min(7, s + 1) as Step)}
+              disabled={!canNext()}
+            >
+              {w.next}
+            </button>
+          ) : (
+            <button
+              className="ls-button ls-button--primary"
+              type="button"
+              onClick={() => void onFinish()}
+              disabled={busy}
+            >
+              {busy ? w.applying : w.finish}
+            </button>
+          )}
+          <button
+            className="ls-button ls-button--ghost"
+            type="button"
+            onClick={() => void onSkip()}
+            disabled={busy}
+          >
+            {w.skip}
+          </button>
+        </div>
       </div>
     </div>
   );

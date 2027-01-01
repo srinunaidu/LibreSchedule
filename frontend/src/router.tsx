@@ -1,45 +1,120 @@
 // SPDX-License-Identifier: Apache-2.0
+import { Suspense, lazy, type ComponentType, type ReactElement } from "react";
 import { Navigate, Outlet, createBrowserRouter } from "react-router";
 
 import { asRoleCode } from "./api";
 import { useAuth } from "./auth/AuthProvider";
-import { RequireAuth, RequireRole, roleHome } from "./auth/guards";
+import { PageLoader, RequireAuth, RequireRole, roleHome } from "./auth/guards";
 import { AppShell } from "./components/AppShell";
-import { AcceptTokenPage } from "./pages/AcceptTokenPage";
-import { AdminSignupRequestsPage } from "./pages/AdminSignupRequestsPage";
-import { ChangePasswordPage } from "./pages/ChangePasswordPage";
-import { CreateUserPage } from "./pages/CreateUserPage";
-import { DashboardPage } from "./pages/DashboardPage";
-import { EditUserPage } from "./pages/EditUserPage";
-import { ForbiddenPage, NotFoundPage, ServerErrorPage } from "./pages/ErrorPages";
-import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
-import { HomePage } from "./pages/HomePage";
-import { MySchedulePage } from "./pages/MySchedulePage";
-import { EssAvailabilityPage } from "./pages/EssAvailabilityPage";
-import { MyTimeOffPage } from "./pages/MyTimeOffPage";
-import { TimeOffReviewPage } from "./pages/TimeOffReviewPage";
-import { SignInPage } from "./pages/SignInPage";
-import { SignupPage } from "./pages/SignupPage";
-import { SignupReceivedPage } from "./pages/SignupReceivedPage";
-import { UsersListPage } from "./pages/UsersListPage";
+import { strings } from "./i18n/strings";
 
-import { JobRolesSkillsPage } from "./pages/org/JobRolesSkillsPage";
-import { ShiftBlocksPage } from "./pages/org/ShiftBlocksPage";
-import { ShiftPatternsPage } from "./pages/org/ShiftPatternsPage";
-import { ShiftTemplatesPage } from "./pages/org/ShiftTemplatesPage";
-import { SitesPage } from "./pages/org/SitesPage";
-import { TeamsPage } from "./pages/org/TeamsPage";
-import { AssociatesPage } from "./pages/workforce/AssociatesPage";
-import { AssociateDetailPage } from "./pages/workforce/AssociateDetailPage";
-import { DemandGridPage } from "./pages/DemandGridPage";
-import { ForecastPage } from "./pages/ForecastPage";
-import { HolidaysPage } from "./pages/HolidaysPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { SetupWizardPage } from "./pages/SetupWizardPage";
-import { AuditLogPage } from "./pages/AuditLogPage";
-import { BackupsPage } from "./pages/BackupsPage";
-import { ImportsPage } from "./pages/ImportsPage";
-import { SystemStatusPage } from "./pages/SystemStatusPage";
+// Route-level code splitting: heavy pages (and their API helpers/charts) are
+// fetched on demand so the initial shell stays small.
+const HomePage = lazy(() => import("./pages/HomePage").then((m) => ({ default: m.HomePage })));
+const SignupPage = lazy(() => import("./pages/SignupPage").then((m) => ({ default: m.SignupPage })));
+const SignupReceivedPage = lazy(() =>
+  import("./pages/SignupReceivedPage").then((m) => ({ default: m.SignupReceivedPage })),
+);
+const SignInPage = lazy(() => import("./pages/SignInPage").then((m) => ({ default: m.SignInPage })));
+const ForgotPasswordPage = lazy(() =>
+  import("./pages/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage })),
+);
+const AcceptTokenPage = lazy(() =>
+  import("./pages/AcceptTokenPage").then((m) => ({ default: m.AcceptTokenPage })),
+);
+const ChangePasswordPage = lazy(() =>
+  import("./pages/ChangePasswordPage").then((m) => ({ default: m.ChangePasswordPage })),
+);
+const ForbiddenPage = lazy(() =>
+  import("./pages/ErrorPages").then((m) => ({ default: m.ForbiddenPage })),
+);
+const NotFoundPage = lazy(() =>
+  import("./pages/ErrorPages").then((m) => ({ default: m.NotFoundPage })),
+);
+const ServerErrorPage = lazy(() =>
+  import("./pages/ErrorPages").then((m) => ({ default: m.ServerErrorPage })),
+);
+const DashboardPage = lazy(() =>
+  import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const MySchedulePage = lazy(() =>
+  import("./pages/MySchedulePage").then((m) => ({ default: m.MySchedulePage })),
+);
+const EssAvailabilityPage = lazy(() =>
+  import("./pages/EssAvailabilityPage").then((m) => ({ default: m.EssAvailabilityPage })),
+);
+const MyTimeOffPage = lazy(() =>
+  import("./pages/MyTimeOffPage").then((m) => ({ default: m.MyTimeOffPage })),
+);
+const TimeOffReviewPage = lazy(() =>
+  import("./pages/TimeOffReviewPage").then((m) => ({ default: m.TimeOffReviewPage })),
+);
+const UsersListPage = lazy(() =>
+  import("./pages/UsersListPage").then((m) => ({ default: m.UsersListPage })),
+);
+const CreateUserPage = lazy(() =>
+  import("./pages/CreateUserPage").then((m) => ({ default: m.CreateUserPage })),
+);
+const EditUserPage = lazy(() =>
+  import("./pages/EditUserPage").then((m) => ({ default: m.EditUserPage })),
+);
+const AdminSignupRequestsPage = lazy(() =>
+  import("./pages/AdminSignupRequestsPage").then((m) => ({ default: m.AdminSignupRequestsPage })),
+);
+const SetupWizardPage = lazy(() =>
+  import("./pages/SetupWizardPage").then((m) => ({ default: m.SetupWizardPage })),
+);
+const BackupsPage = lazy(() =>
+  import("./pages/BackupsPage").then((m) => ({ default: m.BackupsPage })),
+);
+const AuditLogPage = lazy(() =>
+  import("./pages/AuditLogPage").then((m) => ({ default: m.AuditLogPage })),
+);
+const ImportsPage = lazy(() => import("./pages/ImportsPage").then((m) => ({ default: m.ImportsPage })));
+const SystemStatusPage = lazy(() =>
+  import("./pages/SystemStatusPage").then((m) => ({ default: m.SystemStatusPage })),
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
+const JobRolesSkillsPage = lazy(() =>
+  import("./pages/org/JobRolesSkillsPage").then((m) => ({ default: m.JobRolesSkillsPage })),
+);
+const ShiftBlocksPage = lazy(() =>
+  import("./pages/org/ShiftBlocksPage").then((m) => ({ default: m.ShiftBlocksPage })),
+);
+const ShiftPatternsPage = lazy(() =>
+  import("./pages/org/ShiftPatternsPage").then((m) => ({ default: m.ShiftPatternsPage })),
+);
+const ShiftTemplatesPage = lazy(() =>
+  import("./pages/org/ShiftTemplatesPage").then((m) => ({ default: m.ShiftTemplatesPage })),
+);
+const SitesPage = lazy(() => import("./pages/org/SitesPage").then((m) => ({ default: m.SitesPage })));
+const TeamsPage = lazy(() => import("./pages/org/TeamsPage").then((m) => ({ default: m.TeamsPage })));
+const AssociatesPage = lazy(() =>
+  import("./pages/workforce/AssociatesPage").then((m) => ({ default: m.AssociatesPage })),
+);
+const AssociateDetailPage = lazy(() =>
+  import("./pages/workforce/AssociateDetailPage").then((m) => ({ default: m.AssociateDetailPage })),
+);
+const DemandGridPage = lazy(() =>
+  import("./pages/DemandGridPage").then((m) => ({ default: m.DemandGridPage })),
+);
+const ForecastPage = lazy(() =>
+  import("./pages/ForecastPage").then((m) => ({ default: m.ForecastPage })),
+);
+const HolidaysPage = lazy(() =>
+  import("./pages/HolidaysPage").then((m) => ({ default: m.HolidaysPage })),
+);
+
+
+function deferredElement(node: ReactElement): ReactElement {
+  return <Suspense fallback={<PageLoader />}>{node}</Suspense>;
+}
+
+function deferred(Component: ComponentType): ReactElement {
+  return deferredElement(<Component />);
+}
 
 function RoleRedirect() {
   const { user } = useAuth();
@@ -47,21 +122,21 @@ function RoleRedirect() {
 }
 
 export const router = createBrowserRouter([
-  { path: "/", element: <HomePage /> },
-  { path: "/signup", element: <SignupPage /> },
-  { path: "/signup/received/:requestId", element: <SignupReceivedPage /> },
-  { path: "/signin", element: <SignInPage /> },
-  { path: "/forgot-password", element: <ForgotPasswordPage /> },
-  { path: "/accept-invite", element: <AcceptTokenPage mode="invite" /> },
-  { path: "/accept-reset", element: <AcceptTokenPage mode="reset" /> },
-  { path: "/403", element: <ForbiddenPage /> },
-  { path: "/404", element: <NotFoundPage /> },
-  { path: "/500", element: <ServerErrorPage /> },
+  { path: "/", element: deferred(HomePage), handle: { title: strings.app.name } },
+  { path: "/signup", element: deferred(SignupPage) },
+  { path: "/signup/received/:requestId", element: deferred(SignupReceivedPage) },
+  { path: "/signin", element: deferred(SignInPage) },
+  { path: "/forgot-password", element: deferred(ForgotPasswordPage) },
+  { path: "/accept-invite", element: deferredElement(<AcceptTokenPage mode="invite" />) },
+  { path: "/accept-reset", element: deferredElement(<AcceptTokenPage mode="reset" />) },
+  { path: "/403", element: deferred(ForbiddenPage) },
+  { path: "/404", element: deferred(NotFoundPage) },
+  { path: "/500", element: deferred(ServerErrorPage) },
   {
     path: "/change-password",
     element: (
       <RequireAuth>
-        <ChangePasswordPage />
+        {deferred(ChangePasswordPage)}
       </RequireAuth>
     ),
   },
@@ -75,35 +150,19 @@ export const router = createBrowserRouter([
       { path: "/home", element: <RoleRedirect /> },
       {
         path: "/dashboard",
-        element: (
-          <RequireRole role={["admin", "analyst"]}>
-            <DashboardPage />
-          </RequireRole>
-        ),
+        element: <RequireRole role={["admin", "analyst"]}>{deferred(DashboardPage)}</RequireRole>,
       },
       {
         path: "/my-schedule",
-        element: (
-          <RequireRole role="ess">
-            <MySchedulePage />
-          </RequireRole>
-        ),
+        element: <RequireRole role="ess">{deferred(MySchedulePage)}</RequireRole>,
       },
       {
         path: "/my-availability",
-        element: (
-          <RequireRole role="ess">
-            <EssAvailabilityPage />
-          </RequireRole>
-        ),
+        element: <RequireRole role="ess">{deferred(EssAvailabilityPage)}</RequireRole>,
       },
       {
         path: "/me/time-off",
-        element: (
-          <RequireRole role="ess">
-            <MyTimeOffPage />
-          </RequireRole>
-        ),
+        element: <RequireRole role="ess">{deferred(MyTimeOffPage)}</RequireRole>,
       },
       {
         element: (
@@ -112,22 +171,22 @@ export const router = createBrowserRouter([
           </RequireRole>
         ),
         children: [
-          { path: "/associates", element: <AssociatesPage /> },
-          { path: "/associates/:employeeId", element: <AssociateDetailPage /> },
-          { path: "/org/sites", element: <SitesPage /> },
-          { path: "/org/teams", element: <TeamsPage /> },
-          { path: "/org/job-roles-skills", element: <JobRolesSkillsPage /> },
-          { path: "/org/shift-blocks", element: <ShiftBlocksPage /> },
-          { path: "/org/shift-templates", element: <ShiftTemplatesPage /> },
-          { path: "/org/shift-patterns", element: <ShiftPatternsPage /> },
-          { path: "/holidays", element: <HolidaysPage /> },
-          { path: "/demand", element: <DemandGridPage /> },
-          { path: "/forecast", element: <ForecastPage /> },
-          { path: "/settings", element: <SettingsPage /> },
-          { path: "/time-off", element: <TimeOffReviewPage /> },
-          { path: "/audit-log", element: <AuditLogPage /> },
-          { path: "/imports", element: <ImportsPage /> },
-          { path: "/system-status", element: <SystemStatusPage /> },
+          { path: "/associates", element: deferred(AssociatesPage) },
+          { path: "/associates/:employeeId", element: deferred(AssociateDetailPage) },
+          { path: "/org/sites", element: deferred(SitesPage) },
+          { path: "/org/teams", element: deferred(TeamsPage) },
+          { path: "/org/job-roles-skills", element: deferred(JobRolesSkillsPage) },
+          { path: "/org/shift-blocks", element: deferred(ShiftBlocksPage) },
+          { path: "/org/shift-templates", element: deferred(ShiftTemplatesPage) },
+          { path: "/org/shift-patterns", element: deferred(ShiftPatternsPage) },
+          { path: "/holidays", element: deferred(HolidaysPage) },
+          { path: "/demand", element: deferred(DemandGridPage) },
+          { path: "/forecast", element: deferred(ForecastPage) },
+          { path: "/settings", element: deferred(SettingsPage) },
+          { path: "/time-off", element: deferred(TimeOffReviewPage) },
+          { path: "/audit-log", element: deferred(AuditLogPage) },
+          { path: "/imports", element: deferred(ImportsPage) },
+          { path: "/system-status", element: deferred(SystemStatusPage) },
         ],
       },
       {
@@ -137,15 +196,15 @@ export const router = createBrowserRouter([
           </RequireRole>
         ),
         children: [
-          { path: "/users", element: <UsersListPage /> },
-          { path: "/users/new", element: <CreateUserPage /> },
-          { path: "/users/:userId", element: <EditUserPage /> },
-          { path: "/admin/signup-requests", element: <AdminSignupRequestsPage /> },
-          { path: "/setup", element: <SetupWizardPage /> },
-          { path: "/backups", element: <BackupsPage /> },
+          { path: "/users", element: deferred(UsersListPage) },
+          { path: "/users/new", element: deferred(CreateUserPage) },
+          { path: "/users/:userId", element: deferred(EditUserPage) },
+          { path: "/admin/signup-requests", element: deferred(AdminSignupRequestsPage) },
+          { path: "/setup", element: deferred(SetupWizardPage) },
+          { path: "/backups", element: deferred(BackupsPage) },
         ],
       },
     ],
   },
-  { path: "*", element: <NotFoundPage /> },
+  { path: "*", element: deferred(NotFoundPage) },
 ]);

@@ -155,7 +155,7 @@ export function MyTimeOffPage() {
   }
 
   return (
-    <div>
+    <div className="ls-page-stack">
       <header className="ls-page-header">
         <div>
           <h2 className="ls-page-header__title">{t.title}</h2>
@@ -205,7 +205,7 @@ export function MyTimeOffPage() {
         </form>
       </section>
 
-      <section className="ls-card" aria-labelledby="timeoff-history-heading" style={{ marginTop: 16 }}>
+      <section className="ls-card" aria-labelledby="timeoff-history-heading">
         <h3 id="timeoff-history-heading" className="ls-card__title">{t.historyHeading}</h3>
         {loading ? <p>{strings.common.loading}</p> : null}
         {!loading && items.length === 0 ? <p>{t.emptyMine}</p> : null}

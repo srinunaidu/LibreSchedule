@@ -178,7 +178,7 @@ export function EditUserPage() {
         </div>
       </form>
 
-      <div style={{ marginTop: "24px" }}>
+      <div className="ls-mt-6">
         <button
           className="ls-button ls-button--secondary"
           type="button"

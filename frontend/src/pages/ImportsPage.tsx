@@ -163,106 +163,106 @@ export function ImportsPage() {
   const targetCols = headers.length > 0 ? Object.keys(mapping) : [];
 
   return (
-    <div className="page-stack">
+    <div className="ls-page-stack">
       <PageHeader
         title={strings.importsPage.title}
         description={strings.importsPage.intro}
         actions={
-          <button className="btn" onClick={() => void load()} disabled={loading}>
+          <button className="ls-button ls-button--secondary" onClick={() => void load()} disabled={loading}>
             {strings.importsPage.refresh}
           </button>
         }
       />
 
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
-      {notice && <div className="alert" role="status">{notice}</div>}
+      {error && <div className="ls-alert ls-alert--error" role="alert">{error}</div>}
+      {notice && <div className="ls-alert ls-alert--success" role="status">{notice}</div>}
 
-      <section className="card">
-        <h3>1. Upload</h3>
-        <div className="row-gap">
+      <section className="ls-panel">
+        <h3 className="ls-panel__title">1. Upload</h3>
+        <div className="ls-flex-row">
           <input aria-label={strings.importsPage.importFile} type="file" accept=".csv,.xlsx" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          <button className="btn btn-primary" onClick={() => void onUpload()} disabled={!file || busy}>{strings.importsPage.upload}</button>
+          <button className="ls-button ls-button--primary" onClick={() => void onUpload()} disabled={!file || busy}>{strings.importsPage.upload}</button>
         </div>
       </section>
 
       {batch && (
-        <section className="card">
-          <h3>Batch #{batch.id} — {batch.filename}</h3>
-          <p className="muted">Status: <strong>{batch.status}</strong> {batch.type ? `| Type: ${batch.type}` : ""} | Rows: {batch.row_count} | Valid: {batch.valid_count} | Errors: {batch.error_count} | Warnings: {batch.warning_count}</p>
-          {job && <p className="muted">Job: {job.status} ({job.progress_pct}%) {job.progress_message ? `— ${job.progress_message}` : ""} {job.error ? `— ${job.error}` : ""}</p>}
+        <section className="ls-panel">
+          <h3 className="ls-panel__title">Batch #{batch.id} — {batch.filename}</h3>
+          <p className="ls-muted">Status: <strong>{batch.status}</strong> {batch.type ? `| Type: ${batch.type}` : ""} | Rows: {batch.row_count} | Valid: {batch.valid_count} | Errors: {batch.error_count} | Warnings: {batch.warning_count}</p>
+          {job && <p className="ls-muted">Job: {job.status} ({job.progress_pct}%) {job.progress_message ? `— ${job.progress_message}` : ""} {job.error ? `— ${job.error}` : ""}</p>}
 
           <h4>2. Type</h4>
-          <div className="row-gap">
+          <div className="ls-flex-row">
             <select aria-label="Import type" value={type} onChange={(e) => setType(e.target.value)}>
               {IMPORT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            <button className="btn" onClick={() => void onSetType()} disabled={busy}>{strings.importsPage.setType}</button>
+            <button className="ls-button ls-button--secondary" onClick={() => void onSetType()} disabled={busy}>{strings.importsPage.setType}</button>
           </div>
-          <div className="row-gap" style={{ marginTop: 8, flexWrap: "wrap" }}>
+          <div className="ls-flex-row ls-mt-2">
             <span className="muted">Templates:</span>
             {["csv", "xlsx"].map((fmt) => (
-              <a key={fmt} href={importsApi.templateUrl(type, fmt as "csv" | "xlsx")} style={{ marginRight: 8 }}>{type}.{fmt}</a>
+              <a key={fmt} href={importsApi.templateUrl(type, fmt as "csv" | "xlsx")} className="ls-file-link">{type}.{fmt}</a>
             ))}
           </div>
 
           <h4>3. Mapping</h4>
-          {headers.length === 0 ? <p className="muted">Set type to load headers.</p> : (
+          {headers.length === 0 ? <p className="ls-muted">Set type to load headers.</p> : (
             <div>
               {targetCols.map((target) => (
-                <div key={target} className="row-gap" style={{ marginBottom: 6 }}>
-                  <label style={{ minWidth: 220 }}>{target}</label>
+                <div key={target} className="ls-flex-row ls-mb-1">
+                  <label className="ls-map-label">{target}</label>
                   <select aria-label={`Map ${target}`} value={mapping[target] || ""} onChange={(e) => setMapping({ ...mapping, [target]: e.target.value })}>
                     <option value="">(unmapped)</option>
                     {headers.map((h) => <option key={h} value={h}>{h}</option>)}
                   </select>
                 </div>
               ))}
-              <button className="btn" onClick={() => void onSaveMapping()} disabled={busy}>{strings.importsPage.saveMapping}</button>
+              <button className="ls-button ls-button--secondary" onClick={() => void onSaveMapping()} disabled={busy}>{strings.importsPage.saveMapping}</button>
             </div>
           )}
 
           <h4>4-6. Validate / Dry-run / Commit</h4>
           {(type === "attendance") && <p className="muted" role="note">attendance import is not supported (post-MVP).</p>}
           {(type === "demand_history") && <p className="muted" role="note">demand_history import is deferred (B14).</p>}
-          <div className="row-gap" style={{ flexWrap: "wrap" }}>
-            <button className="btn" onClick={() => void onValidate()} disabled={busy}>{strings.importsPage.validate}</button>
-            <button className="btn" onClick={() => void onDryRun()} disabled={busy}>{strings.importsPage.dryRun}</button>
+          <div className="ls-flex-row">
+            <button className="ls-button ls-button--secondary" onClick={() => void onValidate()} disabled={busy}>{strings.importsPage.validate}</button>
+            <button className="ls-button ls-button--secondary" onClick={() => void onDryRun()} disabled={busy}>{strings.importsPage.dryRun}</button>
             <label><input type="checkbox" checked={confirmCommit} onChange={(e) => setConfirmCommit(e.target.checked)} /> {strings.importsPage.confirmCommit}</label>
             <label><input type="checkbox" checked={allowPartial} onChange={(e) => setAllowPartial(e.target.checked)} /> {strings.importsPage.allowPartial}</label>
             <label><input type="checkbox" checked={deactivateMissing} onChange={(e) => setDeactivateMissing(e.target.checked)} /> {strings.importsPage.deactivateMissing}</label>
-            <button className="btn btn-primary" onClick={() => void onCommit()} disabled={busy || !confirmCommit}>{strings.importsPage.commit}</button>
-            <button className="btn" onClick={() => void onCancel()} disabled={busy}>{strings.importsPage.cancel}</button>
+            <button className="ls-button ls-button--primary" onClick={() => void onCommit()} disabled={busy || !confirmCommit}>{strings.importsPage.commit}</button>
+            <button className="ls-button ls-button--secondary" onClick={() => void onCancel()} disabled={busy}>{strings.importsPage.cancel}</button>
           </div>
 
           <h4>7. Summary / Errors</h4>
-          <div className="row-gap" style={{ flexWrap: "wrap" }}>
-            <a className="btn" href={importsApi.errorsCsvUrl(batch.id)}>{strings.importsPage.downloadErrors}</a>
-            <a className="btn" href={importsApi.originalUrl(batch.id)}>{strings.importsPage.downloadOriginal}</a>
+          <div className="ls-flex-row">
+            <a className="ls-button ls-button--secondary" href={importsApi.errorsCsvUrl(batch.id)}>{strings.importsPage.downloadErrors}</a>
+            <a className="ls-button ls-button--secondary" href={importsApi.originalUrl(batch.id)}>{strings.importsPage.downloadOriginal}</a>
             {Boolean((batch.result as any)?.invites?.count) && !((batch.result as any)?.invites?.downloaded_at) && (
-              <a className="btn" href={importsApi.invitesCsvUrl(batch.id)}>{strings.importsPage.downloadInvites}</a>
+              <a className="ls-button ls-button--secondary" href={importsApi.invitesCsvUrl(batch.id)}>{strings.importsPage.downloadInvites}</a>
             )}
           </div>
           {Boolean((batch.result as any)?.invites?.count) && (
-            <p className="muted">{strings.importsPage.invitesReady}: {(batch.result as any).invites.count}{(batch.result as any)?.invites?.downloaded_at ? ` (${strings.importsPage.invitesDownloaded})` : ""}</p>
+            <p className="ls-muted">{strings.importsPage.invitesReady}: {(batch.result as any).invites.count}{(batch.result as any)?.invites?.downloaded_at ? ` (${strings.importsPage.invitesDownloaded})` : ""}</p>
           )}
-          {batch.result && <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(batch.result, null, 2)}</pre>}
+          {batch.result && <pre>{JSON.stringify(batch.result, null, 2)}</pre>}
           {rows.length > 0 && (
-            <table className="table">
+            <div className="ls-table-wrap"><table className="ls-table">
               <thead><tr><th>{strings.importsPage.row}</th><th>{strings.importsPage.status}</th><th>{strings.importsPage.errors}</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}><td>{r.row_number}</td><td>{r.status}</td><td><code>{JSON.stringify(r.errors || [])}</code></td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       )}
 
-      <section className="card">
-        <h3>{strings.importsPage.importCenter}</h3>
+      <section className="ls-panel">
+        <h3 className="ls-panel__title">{strings.importsPage.importCenter}</h3>
         {loading ? <LoadingState label={strings.importsPage.loading} rows={3} /> : items.length === 0 ? <EmptyState message={strings.importsPage.empty} /> : (
-          <table className="table">
+          <div className="ls-table-wrap"><table className="ls-table">
             <thead><tr><th>{strings.importsPage.id}</th><th>{strings.importsPage.type}</th><th>{strings.importsPage.status}</th><th>{strings.importsPage.file}</th><th>{strings.importsPage.rows}</th><th>{strings.importsPage.errors}</th><th>{strings.importsPage.created}</th><th></th></tr></thead>
             <tbody>
               {items.map((b) => (
@@ -274,11 +274,11 @@ export function ImportsPage() {
                   <td>{b.row_count}</td>
                   <td>{b.error_count}</td>
                   <td>{b.created_at || "-"}</td>
-                  <td><button className="btn" onClick={() => void openBatch(b.id)}>{strings.importsPage.resume}</button></td>
+                  <td><button className="ls-button ls-button--secondary" onClick={() => void openBatch(b.id)}>{strings.importsPage.resume}</button></td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>
