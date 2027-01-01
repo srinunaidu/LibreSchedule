@@ -8,7 +8,7 @@ import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
 import { strings } from "../i18n/strings";
 
-function problemText(p: any): string {
+function problemText(p: { detail?: string | null; title?: string; message?: string } | null | undefined): string {
   if (!p) return "";
   return p.detail || p.message || p.title || "";
 }
@@ -64,7 +64,7 @@ function SimpleBars({ values, labels }: { values: number[]; labels: string[] }) 
   const pad = 24;
   const bw = values.length > 0 ? (w - pad * 2) / values.length : 10;
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Report chart" style={{ width: "100%", maxWidth: 720, height: 180 }}>
+    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={strings.reports.chartLabel} style={{ width: "100%", maxWidth: 720, height: 180 }}>
       <line x1={pad} y1={h - pad} x2={w - pad} y2={h - pad} stroke="currentColor" strokeOpacity="0.25" />
       {values.map((v, i) => {
         const val = Number.isFinite(v) ? v : 0;
@@ -137,11 +137,10 @@ export function ReportsPage() {
     });
     setLoading(false);
     if (res.ok) {
-      setReport(res.data as any);
+      setReport(res.data);
     } else {
-      const p = (res as any).problem;
-      if (p?.status === 403) setForbidden(true);
-      setError(problemText(p) || strings.reports.error);
+      if (res.error.status === 403) setForbidden(true);
+      setError(problemText(res.error) || strings.reports.error);
       setReport(null);
     }
   }
@@ -195,23 +194,23 @@ export function ReportsPage() {
     }
     if (tab === "absences") {
       return [
-        { label: "Absences", value: fmtNum(s.absence_count) },
-        { label: "Absence days", value: fmtNum(s.absence_days_total) },
-        { label: "Employees", value: fmtNum(s.unique_employees) },
+        { label: strings.reports.summaryAbsences, value: fmtNum(s.absence_count) },
+        { label: strings.reports.summaryAbsenceDays, value: fmtNum(s.absence_days_total) },
+        { label: strings.reports.summaryEmployees, value: fmtNum(s.unique_employees) },
       ];
     }
     if (tab === "hours") {
       return [
         { label: strings.reports.colScheduledHours, value: fmtNum(s.scheduled_hours) },
         { label: strings.reports.colOvertimeHours, value: fmtNum(s.overtime_hours) },
-        { label: "Employees", value: fmtNum(s.employee_count) },
+        { label: strings.reports.summaryEmployees, value: fmtNum(s.employee_count) },
       ];
     }
     return [
-      { label: "Scheduled rows", value: fmtNum(s.scheduled_rows) },
-      { label: "As scheduled", value: fmtNum(s.as_scheduled_count) },
-      { label: "Absent (time off)", value: fmtNum(s.absent_time_off_count) },
-      { label: "Missed due to absence", value: fmtNum(s.missed_due_to_approved_absence_count) },
+      { label: strings.reports.summaryScheduledRows, value: fmtNum(s.scheduled_rows) },
+      { label: strings.reports.summaryAsScheduled, value: fmtNum(s.as_scheduled_count) },
+      { label: strings.reports.summaryAbsentTimeOff, value: fmtNum(s.absent_time_off_count) },
+      { label: strings.reports.summaryMissedDueToAbsence, value: fmtNum(s.missed_due_to_approved_absence_count) },
     ];
   }, [report, tab]);
 
@@ -336,7 +335,7 @@ export function ReportsPage() {
                 <td>{String(r.date ?? "")}</td>
                 <td>{String(r.employee_name ?? "")}</td>
                 <td>{String(r.team_name ?? "—")}</td>
-                <td>{r.scheduled ? "Yes" : "No"}</td>
+                <td>{r.scheduled ? strings.reports.yes : strings.reports.no}</td>
                 <td>{String(r.actual ?? "")}</td>
                 <td>{String(r.time_off_type ?? "—")}</td>
               </tr>

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
@@ -139,7 +139,7 @@ def _date_range(date_from: date, date_to: date) -> list[date]:
     return [date_from + timedelta(days=i) for i in range(days + 1)]
 
 
-def _published_assignment_base(db: OrmSession, *, f: ReportFilters):
+def _published_assignment_base(db: OrmSession, *, f: ReportFilters) -> Any:
     # published schedules only, assignments in date range, site scoped
     q = (
         select(ScheduleAssignment, Schedule, ShiftTemplate, Employee)
@@ -194,7 +194,8 @@ def report_coverage(db: OrmSession, *, f: ReportFilters) -> dict[str, Any]:
     q = _published_assignment_base(db, f=f)
     rows = db.execute(q).all()
     by_day: dict[date, dict[str, int]] = {}
-    for a, _s, _tpl, _emp in rows:
+    for row in rows:
+        a, _s, _tpl, _emp = cast(tuple[ScheduleAssignment, Any, Any, Employee | None], row)
         d = a.date
         slot = by_day.setdefault(d, {"assigned": 0, "open": 0})
         if a.employee_id is None:
@@ -289,7 +290,8 @@ def report_fill_rate(db: OrmSession, *, f: ReportFilters) -> dict[str, Any]:
     q = _published_assignment_base(db, f=f)
     rows = db.execute(q).all()
     by_day: dict[date, dict[str, int]] = {}
-    for a, _s, _tpl, _emp in rows:
+    for row in rows:
+        a, _s, _tpl, _emp = cast(tuple[ScheduleAssignment, Any, Any, Employee | None], row)
         d = a.date
         slot = by_day.setdefault(d, {"filled": 0, "open": 0})
         if a.employee_id is None:
@@ -421,7 +423,8 @@ def _week_key(d: date) -> tuple[int, int]:
 
 
 def _scheduled_hours_for_assignment(tpl: ShiftTemplate) -> float:
-    minutes = max(0, int(tpl.duration_minutes) - int(tpl.break_minutes))
+    # duration_minutes is net (span minus break) per B05 contract validation.
+    minutes = max(0, int(tpl.duration_minutes))
     return round(minutes / 60.0, 4)
 
 
@@ -441,7 +444,8 @@ def report_hours(db: OrmSession, *, f: ReportFilters) -> dict[str, Any]:
 
     # accumulate per employee per week/day
     by_emp: dict[int, dict[str, Any]] = {}
-    for a, _s, tpl, emp in rows:
+    for row in rows:
+        a, _s, tpl, emp = cast(tuple[ScheduleAssignment, Any, ShiftTemplate, Employee | None], row)
         if emp is None:
             continue
         slot = by_emp.setdefault(
@@ -543,7 +547,7 @@ def report_hours(db: OrmSession, *, f: ReportFilters) -> dict[str, Any]:
         "weekly_hours_threshold": weekly_threshold_mode,
         "definition": {
             "scheduled_hours": (
-                "sum((duration_minutes-break_minutes)/60) over published assignments"
+                "sum(duration_minutes/60) over published assignments (net minutes)"
             ),
             "overtime_hours": ("weekly over contracted/fixed threshold (MVP default); else 0"),
             "scope": "published schedules only",
@@ -603,14 +607,15 @@ def report_scheduled_vs_actual(db: OrmSession, *, f: ReportFilters) -> dict[str,
     absent_count = 0
     as_scheduled_count = 0
 
-    for a, _s, _tpl, emp in rows:
-        if emp is None:
+    for row in rows:
+        a, _s, _tpl, emp_row = cast(tuple[ScheduleAssignment, Any, Any, Employee | None], row)
+        if emp_row is None:
             continue
-        key = (emp.id, a.date)
+        key = (emp_row.id, a.date)
         tof = time_off_by_emp_date.get(key)
         team_name = None
         # resolve team name lazily
-        if emp.team_id is not None:
+        if emp_row.team_id is not None:
             # look up from time off map or query; simple fallback
             team_name = None
         if tof is not None:
@@ -630,9 +635,9 @@ def report_scheduled_vs_actual(db: OrmSession, *, f: ReportFilters) -> dict[str,
         items.append(
             {
                 "date": a.date.isoformat(),
-                "employee_id": emp.id,
-                "employee_name": f"{emp.last_name}, {emp.first_name}",
-                "team_id": emp.team_id,
+                "employee_id": emp_row.id,
+                "employee_name": f"{emp_row.last_name}, {emp_row.first_name}",
+                "team_id": emp_row.team_id,
                 "team_name": team_name,
                 "assignment_id": a.id,
                 "shift_template_id": a.shift_template_id,

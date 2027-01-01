@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Iterator
 from datetime import date
 from typing import Any, Literal
 
@@ -24,6 +25,7 @@ from libreschedule.api.v1.deps_rbac import require_permission
 from libreschedule.core.audit import write_audit
 from libreschedule.errors import ProblemError
 from libreschedule.services.reports import (
+    ReportFilters,
     report_absences,
     report_coverage,
     report_fill_rate,
@@ -110,7 +112,7 @@ def _filters(
     date_to: date | None,
     page: int,
     page_size: int,
-):
+) -> ReportFilters:
     return validate_filters(
         site_id=site_id,
         team_id=team_id,
@@ -128,7 +130,7 @@ def _common_query(
     date_to: date | None = Query(default=None, description="End date (YYYY-MM-DD, inclusive)."),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-):
+) -> dict[str, Any]:
     return {
         "site_id": site_id,
         "team_id": team_id,
@@ -142,7 +144,7 @@ def _common_query(
 def _csv_response(
     *, filename: str, columns: list[str], rows: list[dict[str, Any]]
 ) -> StreamingResponse:
-    def _iter():
+    def _iter() -> Iterator[str]:
         buf = io.StringIO()
         writer = csv.DictWriter(buf, fieldnames=columns, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
@@ -217,7 +219,7 @@ REPORT_COLUMNS: dict[str, list[str]] = {
 }
 
 
-def _run_report(kind: str, db: OrmSession, f) -> dict[str, Any]:
+def _run_report(kind: str, db: OrmSession, f: ReportFilters) -> dict[str, Any]:
     if kind == "coverage":
         return report_coverage(db, f=f)
     if kind == "fill-rate":

@@ -24,12 +24,12 @@ describe("ReportsPage (B20)", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes("/api/v1/org/sites")) {
-        return { ok: true, json: async () => ({ items: [{ id: 1, name: "Main" }], total: 1, page: 1, page_size: 100 }) } as any;
+        return { ok: true, json: async () => ({ items: [{ id: 1, name: "Main" }], total: 1, page: 1, page_size: 100 }) } as unknown as Response;
       }
       if (url.includes("/api/v1/org/teams")) {
-        return { ok: true, json: async () => ({ items: [{ id: 10, name: "Team A", site_id: 1 }], total: 1, page: 1, page_size: 200 }) } as any;
+        return { ok: true, json: async () => ({ items: [{ id: 10, name: "Team A", site_id: 1 }], total: 1, page: 1, page_size: 200 }) } as unknown as Response;
       }
-      return { ok: false, json: async () => ({}) } as any;
+      return { ok: false, json: async () => ({}) } as unknown as Response;
     }));
     mocks.get.mockResolvedValue({
       ok: true,

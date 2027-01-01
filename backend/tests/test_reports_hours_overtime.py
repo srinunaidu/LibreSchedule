@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -93,7 +94,7 @@ def _csrf(client: TestClient) -> str:
     return str(client.get("/api/v1/auth/csrf").json()["csrf_token"])
 
 
-def _seed_org(client: TestClient, csrf: str):
+def _seed_org(client: TestClient, csrf: str) -> dict[str, Any]:
     s = client.post(
         "/api/v1/org/sites",
         json={"code": "S1", "name": "Site 1", "timezone": "UTC"},
@@ -136,7 +137,7 @@ def _seed_org(client: TestClient, csrf: str):
             "name": "Day 8h",
             "start_time": "09:00:00",
             "end_time": "17:00:00",
-            "duration_minutes": 480,
+            "duration_minutes": 450,
             "break_minutes": 30,
             "crosses_midnight": False,
         },
@@ -171,8 +172,13 @@ def _seed_org(client: TestClient, csrf: str):
 
 
 def _publish_schedule_with_assignment(
-    client: TestClient, csrf: str, *, org, date_str: str, employee_id: int | None
-):
+    client: TestClient,
+    csrf: str,
+    *,
+    org: dict[str, Any],
+    date_str: str,
+    employee_id: int | None,
+) -> int:
     week_start = "2026-01-05"  # Monday
     sch = client.post(
         "/api/v1/schedules",
@@ -196,7 +202,7 @@ def _publish_schedule_with_assignment(
         headers={"X-CSRF-Token": csrf, "Idempotency-Key": f"pub-{sid}-{date_str}-{employee_id}"},
     )
     assert pub.status_code == 200, pub.text
-    return sid
+    return int(sid)
 
 
 @requires_live_db

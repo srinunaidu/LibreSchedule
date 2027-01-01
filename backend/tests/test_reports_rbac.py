@@ -142,10 +142,8 @@ def test_reports_unauthenticated_401(client: TestClient) -> None:
     assert r.status_code == 401
 
 
-@requires_live_db
-def test_reports_openapi_declares_x_permission(client: TestClient) -> None:
-    schema = client.get("/openapi.json").json()
-    paths = schema["paths"]
+def test_reports_openapi_declares_x_permission() -> None:
+    paths = app.openapi()["paths"]
     for kind in ["coverage", "fill-rate", "absences", "hours", "scheduled-vs-actual"]:
         op = paths[f"/api/v1/reports/{kind}"]["get"]
         assert op.get("x-permission") == "reports.read"

@@ -256,6 +256,16 @@ export const strings = {
     summary: "Summary",
     notAvailable: "Not available",
     allTeams: "All teams",
+    chartLabel: "Report chart",
+    summaryAbsences: "Absences",
+    summaryAbsenceDays: "Absence days",
+    summaryEmployees: "Employees",
+    summaryScheduledRows: "Scheduled rows",
+    summaryAsScheduled: "As scheduled",
+    summaryAbsentTimeOff: "Absent (time off)",
+    summaryMissedDueToAbsence: "Missed due to absence",
+    yes: "Yes",
+    no: "No",
   },
 
   schedules: {
