@@ -12,9 +12,10 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from ortools.sat.python import cp_model
 from sqlalchemy import and_, func, select
@@ -53,6 +54,7 @@ logger = logging.getLogger("libreschedule.solver")
 
 SOLVER_VERSION = "b17-cpsat-v1"
 KIND_SOLVER_RUN = "solver.run"
+KIND_SOLVER_RUN_SITE_WEEK = "solver.run_site_week"
 
 DEFAULT_MAX_CONSECUTIVE_DAYS = 6
 DEFAULT_TIME_LIMIT_S = 30
@@ -1539,6 +1541,7 @@ def solve_team_week(
     job: Job | None = None,
     job_context: JobContext | None = None,
     solver_run: SolverRun | None = None,
+    set_schedule_solver_run_id: bool = True,
 ) -> tuple[SolverRun, dict[str, Any]]:
     params = dict(params or {})
     schedule = get_schedule_or_404(db, schedule_id)
@@ -1671,7 +1674,8 @@ def solve_team_week(
             new_assignments=result.assignments,
         )
 
-        schedule.solver_run_id = run.id
+        if set_schedule_solver_run_id:
+            schedule.solver_run_id = run.id
         run.status = "succeeded"
         run.objective_value = result.objective_value
         stats = dict(result.stats)
@@ -1903,5 +1907,625 @@ def _handle_solver_run(ctx: JobContext, job: Job) -> dict[str, Any]:
         raise
 
 
+# ---- B18 site-week orchestration ----
+
+
+def _resolve_site_week_time_limit(params: dict[str, Any]) -> int:
+    from libreschedule.config import get_settings
+
+    settings = get_settings()
+    if "site_week_time_limit_s" in params and params["site_week_time_limit_s"] is not None:
+        return max(1, int(params["site_week_time_limit_s"]))
+    return max(1, int(settings.solver_site_week_time_limit_s))
+
+
+def _resolve_parallelism() -> int:
+    from libreschedule.config import get_settings
+
+    return max(1, int(get_settings().solver_parallelism))
+
+
+class _CancelOnlyContext:
+    """Cancel/progress shim for per-team threads (no job progress writes)."""
+
+    def __init__(self, *, job_id: int | None, engine: Any, shared_event: Any) -> None:
+        self.job_id = job_id
+        self.engine = engine
+        self.cancel_event = shared_event
+
+    def cancel_requested(self) -> bool:
+        if self.cancel_event.is_set():
+            return True
+        if self.job_id is None or self.job_id < 0:
+            return False
+        from sqlalchemy import text as _text
+
+        with self.engine.connect() as conn:
+            row = conn.execute(
+                _text("SELECT cancel_requested FROM jobs WHERE id = :id"), {"id": self.job_id}
+            ).first()
+        if row is not None and bool(row[0]):
+            self.cancel_event.set()
+            return True
+        return False
+
+    def check_cancel(self) -> None:
+        if self.cancel_requested():
+            raise JobCancelled("cancelled")
+
+    def set_progress(self, pct: int, message: str | None = None) -> None:  # noqa: ARG002
+        return None
+
+
+def _team_week_scope_key(schedule_id: int, team_id: int) -> str:
+    return f"solver:schedule:{schedule_id}:team:{team_id}"
+
+
+def _active_team_ids_for_site(db: OrmSession, site_id: int) -> list[int]:
+    rows = list(
+        db.scalars(
+            select(Team.id)
+            .where(Team.site_id == site_id, Team.archived_at.is_(None))
+            .order_by(Team.id.asc())
+        ).all()
+    )
+    return [int(r) for r in rows]
+
+
+def enqueue_site_week_solver_run(
+    db: OrmSession,
+    *,
+    schedule_id: int,
+    created_by: int | None,
+    params: dict[str, Any] | None = None,
+    idempotency_key: str | None = None,
+) -> tuple[SolverRun, Job]:
+    params = dict(params or {})
+    schedule = get_schedule_or_404(db, schedule_id)
+    if schedule.status != ScheduleStatus.DRAFT:
+        raise ProblemError(
+            status=409, code="invalid_transition", detail="Schedule must be draft for solver."
+        )
+
+    scope_key = f"solver:site_week:schedule:{schedule_id}"
+    active = db.scalar(
+        select(Job).where(
+            Job.kind == KIND_SOLVER_RUN_SITE_WEEK,
+            Job.scope_key == scope_key,
+            Job.status.in_(["queued", "running"]),
+        )
+    )
+    if active is not None:
+        existing_run = _find_run_for_job(db, active.id)
+        if (
+            existing_run is not None
+            and idempotency_key
+            and (existing_run.params or {}).get("idempotency_key") == idempotency_key
+        ):
+            return existing_run, active
+        raise ProblemError(
+            status=409,
+            code="invalid_transition",
+            detail="An active site-week solver run already exists for this schedule.",
+        )
+
+    payload = {
+        "schedule_id": schedule_id,
+        "site_id": schedule.site_id,
+        "week_start": schedule.week_start.isoformat(),
+        "params": params,
+        "requested_by": created_by,
+        "idempotency_key": idempotency_key,
+    }
+    job = enqueue_job(
+        db,
+        kind=KIND_SOLVER_RUN_SITE_WEEK,
+        payload=payload,
+        scope_key=scope_key,
+        idempotency_key=idempotency_key,
+        priority=50,
+        max_attempts=1,
+        created_by=created_by,
+    )
+
+    run = _find_run_for_job(db, job.id)
+    if run is None:
+        run = SolverRun(
+            schedule_id=schedule.id,
+            site_id=schedule.site_id,
+            week_start=schedule.week_start,
+            status="queued",
+            params={
+                "kind": "site_week",
+                "solver_version": SOLVER_VERSION,
+                "idempotency_key": idempotency_key,
+                "job_id": job.id,
+                "schedule_id": schedule_id,
+                **{k: v for k, v in params.items() if k in (
+                    "demand_source", "forecast_run_id", "time_limit_s",
+                    "max_consecutive_days", "site_week_time_limit_s",
+                )},
+            },
+            solver_version=SOLVER_VERSION,
+        )
+        db.add(run)
+        db.flush()
+    return run, job
+
+
+def _aggregate_site_week_stats(
+    *, team_results: list[dict[str, Any]], teams_total: int, wall_time_s: float
+) -> dict[str, Any]:
+    succeeded = [r for r in team_results if r.get("status") == "succeeded"]
+    failed = [r for r in team_results if r.get("status") == "failed"]
+    cancelled = [r for r in team_results if r.get("status") == "cancelled"]
+    shortfall_total = sum(int(r.get("shortfall_total") or 0) for r in succeeded)
+    assigned_count = sum(int(r.get("assigned_count") or 0) for r in succeeded)
+    open_shift_count = sum(int(r.get("open_shift_count") or 0) for r in succeeded)
+    fallback = any(bool(r.get("fallback")) for r in succeeded)
+    fallback_count = sum(1 for r in succeeded if bool(r.get("fallback")))
+    stability_vals = [
+        float(r["stability_pct"])
+        for r in succeeded
+        if r.get("stability_pct") is not None
+    ]
+    stability_pct = (sum(stability_vals) / len(stability_vals)) if stability_vals else None
+    # fairness_spread aggregate: mean of per-team max_spread when present
+    spreads: list[float] = []
+    for r in succeeded:
+        fs = r.get("fairness_spread")
+        if isinstance(fs, dict):
+            vals = [float(v) for v in fs.values() if isinstance(v, (int, float))]
+            if vals:
+                spreads.append(max(vals))
+    fairness_spread = {
+        "mean_max_spread": (sum(spreads) / len(spreads)) if spreads else None,
+        "teams_with_spread": len(spreads),
+    }
+    return {
+        "kind": "site_week",
+        "solver_version": SOLVER_VERSION,
+        "teams_total": teams_total,
+        "teams_succeeded": len(succeeded),
+        "teams_failed": len(failed),
+        "teams_cancelled": len(cancelled),
+        "shortfall_total": shortfall_total,
+        "assigned_count": assigned_count,
+        "open_shift_count": open_shift_count,
+        "fallback": fallback,
+        "fallback_count": fallback_count,
+        "stability_pct": stability_pct,
+        "fairness_spread": fairness_spread,
+        "wall_time_s": round(wall_time_s, 3),
+        "team_results": team_results,
+    }
+
+
+def _solve_one_team_for_site_week(
+    *,
+    engine: Any,
+    job_id: int,
+    schedule_id: int,
+    team_id: int,
+    actor_user_id: int | None,
+    params: dict[str, Any],
+    shared_cancel: Any,
+    worker_id: str,
+) -> dict[str, Any]:
+    from sqlalchemy.orm import Session as _Session
+
+    _ = worker_id
+    started = time.monotonic()
+    try:
+        with _Session(engine) as session:
+            if job_id is not None and job_id >= 0:
+                job = session.get(Job, job_id)
+                if job is None:
+                    return {
+                        "team_id": team_id,
+                        "status": "failed",
+                        "error": "orchestration_job_not_found",
+                    }
+            ctx = _CancelOnlyContext(job_id=job_id, engine=engine, shared_event=shared_cancel)
+            # also honor shared cancel event early
+            ctx.check_cancel()
+            run, summary = solve_team_week(
+                session,
+                schedule_id=schedule_id,
+                team_id=team_id,
+                actor_user_id=actor_user_id,
+                params=params,
+                job=None,
+                job_context=cast("JobContext", ctx),
+                solver_run=None,
+                set_schedule_solver_run_id=False,
+            )
+            session.commit()
+            stats = run.stats or {}
+            return {
+                "team_id": team_id,
+                "status": "succeeded",
+                "solver_run_id": run.id,
+                "assigned_count": stats.get("assigned_count", 0),
+                "open_shift_count": stats.get("open_shift_count", 0),
+                "shortfall_total": stats.get("shortfall_total", 0),
+                "fallback": bool(stats.get("fallback", False)),
+                "stability_pct": stats.get("stability_pct"),
+                "fairness_spread": stats.get("fairness_spread"),
+                "wall_time_s": round(time.monotonic() - started, 3),
+            }
+    except JobCancelled:
+        return {
+            "team_id": team_id,
+            "status": "cancelled",
+            "error": "cancelled",
+            "wall_time_s": round(time.monotonic() - started, 3),
+        }
+    except ProblemError as exc:
+        return {
+            "team_id": team_id,
+            "status": "failed",
+            "error": exc.detail[:200],
+            "wall_time_s": round(time.monotonic() - started, 3),
+        }
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.exception("site_week_team_solve_failed", extra={"team_id": team_id})
+        from libreschedule.core.jobs import sanitize_error
+
+        return {
+            "team_id": team_id,
+            "status": "failed",
+            "error": sanitize_error(exc),
+            "wall_time_s": round(time.monotonic() - started, 3),
+        }
+
+
+def solve_site_week(
+    db: OrmSession,
+    *,
+    schedule_id: int,
+    actor_user_id: int | None,
+    params: dict[str, Any] | None = None,
+    job: Job | None = None,
+    job_context: JobContext | None = None,
+    solver_run: SolverRun | None = None,
+) -> tuple[SolverRun, dict[str, Any]]:
+    import threading as _threading
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    from libreschedule.db import get_engine
+
+    params = dict(params or {})
+    schedule = get_schedule_or_404(db, schedule_id)
+    if schedule.status != ScheduleStatus.DRAFT:
+        raise ProblemError(
+            status=409, code="invalid_transition", detail="Schedule must be draft for solver."
+        )
+
+    team_ids = _active_team_ids_for_site(db, schedule.site_id)
+    parallelism = min(_resolve_parallelism(), max(1, len(team_ids))) if team_ids else 1
+    site_week_cap_s = _resolve_site_week_time_limit(params)
+    start_mon = time.monotonic()
+    deadline = start_mon + site_week_cap_s
+
+    run_params = {
+        "kind": "site_week",
+        "schedule_id": schedule_id,
+        "site_id": schedule.site_id,
+        "week_start": schedule.week_start.isoformat(),
+        "team_ids": team_ids,
+        "parallelism": parallelism,
+        "site_week_time_limit_s": site_week_cap_s,
+        "solver_version": SOLVER_VERSION,
+        "requested_by": actor_user_id,
+        "idempotency_key": params.get("idempotency_key"),
+    }
+    if job is not None:
+        run_params["job_id"] = job.id
+
+    run = solver_run
+    if run is None:
+        run = SolverRun(
+            schedule_id=schedule.id,
+            site_id=schedule.site_id,
+            week_start=schedule.week_start,
+            status="running",
+            params=run_params,
+            solver_version=SOLVER_VERSION,
+            started_at=utcnow(),
+        )
+        db.add(run)
+        db.flush()
+    else:
+        run.status = "running"
+        run.params = {**(run.params or {}), **run_params}
+        run.solver_version = SOLVER_VERSION
+        run.started_at = run.started_at or utcnow()
+        db.flush()
+
+    # reflect aggregate run on schedule
+    schedule.solver_run_id = run.id
+    db.flush()
+
+    shared_cancel = _threading.Event()
+    team_results: list[dict[str, Any]] = []
+    total = len(team_ids)
+    completed = 0
+
+    def _progress() -> None:
+        if job_context is not None:
+            pct = int((completed / total) * 100) if total else 100
+            job_context.set_progress(pct, f"{completed}/{total} team-weeks")
+
+    def _explicit_cancel_requested() -> bool:
+        if job_context is not None and job_context.cancel_requested():
+            return True
+        if job is not None:
+            db.refresh(job, attribute_names=["cancel_requested"])
+            if bool(job.cancel_requested):
+                return True
+        return False
+
+    def _cap_hit() -> bool:
+        return time.monotonic() >= deadline
+
+    def _stop_reason() -> str:
+        return "cancelled" if _explicit_cancel_requested() else "site_week_time_cap"
+
+    def _should_stop() -> bool:
+        if shared_cancel.is_set():
+            return True
+        if _explicit_cancel_requested():
+            shared_cancel.set()
+            return True
+        if _cap_hit():
+            # cap hit: stop dispatching but do not conflate with explicit cancel
+            shared_cancel.set()
+            return True
+        return False
+
+    def _append_result(res: dict[str, Any]) -> None:
+        nonlocal completed
+        team_results.append(res)
+        completed += 1
+
+    def _drain_pending_futures(pending_map: dict[Any, int], *, reason: str) -> None:
+        # Signal stop; do not start new ones. Wait bounded for in-flight futures
+        # so they can observe cancel (best-effort, <=15s, within remaining budget).
+        shared_cancel.set()
+        if not pending_map:
+            return
+        remaining_budget = max(0.0, deadline - time.monotonic())
+        wait_s = min(15.0, remaining_budget if remaining_budget > 0 else 5.0)
+        end_wait = time.monotonic() + wait_s
+        for fut, tid in list(pending_map.items()):
+            if fut.done():
+                pending_map.pop(fut, None)
+                try:
+                    res = fut.result()
+                except JobCancelled:
+                    res = {"team_id": tid, "status": "cancelled", "error": reason}
+                except Exception as exc:  # pragma: no cover
+                    from libreschedule.core.jobs import sanitize_error
+
+                    res = {"team_id": tid, "status": "failed", "error": sanitize_error(exc)}
+                _append_result(res)
+                continue
+            # still running: wait bounded
+            remaining = max(0.0, end_wait - time.monotonic())
+            try:
+                res = fut.result(timeout=remaining)
+                pending_map.pop(fut, None)
+                _append_result(res)
+            except Exception:
+                pending_map.pop(fut, None)
+                if fut.done() and not fut.cancelled():
+                    try:
+                        res = fut.result()
+                    except Exception as exc:  # pragma: no cover
+                        from libreschedule.core.jobs import sanitize_error
+
+                        res = {"team_id": tid, "status": "failed", "error": sanitize_error(exc)}
+                    _append_result(res)
+                else:
+                    fut.cancel()
+                    _append_result({"team_id": tid, "status": "cancelled", "error": reason})
+
+    if total == 0:
+        _progress()
+    else:
+        engine = get_engine()
+        # submit in deterministic order; bound in-flight to parallelism
+        pending: dict[Any, int] = {}
+        it = iter(team_ids)
+        with ThreadPoolExecutor(max_workers=parallelism) as ex:
+            def _submit_next() -> bool:
+                try:
+                    tid = next(it)
+                except StopIteration:
+                    return False
+                fut = ex.submit(
+                    _solve_one_team_for_site_week,
+                    engine=engine,
+                    job_id=job.id if job is not None else -1,
+                    schedule_id=schedule_id,
+                    team_id=tid,
+                    actor_user_id=actor_user_id,
+                    params=params,
+                    shared_cancel=shared_cancel,
+                    worker_id=job_context.worker_id if job_context is not None else "",
+                )
+                pending[fut] = tid
+                return True
+
+            # prime
+            for _ in range(parallelism):
+                if _should_stop():
+                    break
+                if not _submit_next():
+                    break
+
+            while pending:
+                # wait for at least one to complete, but also enforce overall cap
+                remaining_cap = max(0.0, deadline - time.monotonic())
+                done_fut = None
+                try:
+                    for fut in as_completed(list(pending.keys()), timeout=max(0.1, remaining_cap)):
+                        done_fut = fut
+                        break
+                except Exception:
+                    done_fut = None
+
+                if done_fut is None:
+                    # cap/budget wait expired: stop and drain
+                    reason = _stop_reason()
+                    _drain_pending_futures(pending, reason=reason)
+                    _progress()
+                    break
+
+                tid = pending.pop(done_fut)
+                try:
+                    res = done_fut.result()
+                except Exception as exc:  # pragma: no cover
+                    from libreschedule.core.jobs import sanitize_error
+
+                    res = {"team_id": tid, "status": "failed", "error": sanitize_error(exc)}
+                _append_result(res)
+                _progress()
+                # persist progress on aggregate run (preserve aggregate fields)
+                run.stats = {
+                    **(run.stats or {}),
+                    "kind": "site_week",
+                    "teams_total": total,
+                    "completed": completed,
+                    "team_results": list(team_results),
+                    "cancelled": bool(_explicit_cancel_requested()),
+                }
+                db.flush()
+
+                # if cancelled or cap hit, stop dispatching remaining
+                if _explicit_cancel_requested() or _cap_hit() or shared_cancel.is_set():
+                    reason = _stop_reason()
+                    _drain_pending_futures(pending, reason=reason)
+                    _progress()
+                    break
+
+                # dispatch next if budget allows
+                if not _should_stop():
+                    _submit_next()
+
+        # mark any teams never submitted (cap/cancel before dispatch)
+        submitted_ids = {int(r["team_id"]) for r in team_results if "team_id" in r}
+        for tid in team_ids:
+            if tid not in submitted_ids:
+                reason = _stop_reason()
+                team_results.append({"team_id": tid, "status": "cancelled", "error": reason})
+                completed += 1
+
+    # final aggregate
+    wall = time.monotonic() - start_mon
+    explicit_cancel = _explicit_cancel_requested()
+    # normalize: if explicit cancel, mark non-succeeded as cancelled where appropriate
+    if explicit_cancel:
+        for r in team_results:
+            if r.get("status") not in {"succeeded", "failed"}:
+                r["status"] = "cancelled"
+                r["error"] = "cancelled"
+    agg = _aggregate_site_week_stats(team_results=team_results, teams_total=total, wall_time_s=wall)
+    agg["parallelism"] = parallelism
+    agg["site_week_time_limit_s"] = site_week_cap_s
+    agg["cancelled"] = bool(explicit_cancel)
+    run.objective_value = None
+    run.finished_at = utcnow()
+    # determine status
+    if explicit_cancel:
+        run.status = "cancelled"
+        run.stats = agg
+    elif any(r.get("status") == "failed" for r in team_results):
+        # partial failure: mark failed but keep per-team results
+        run.status = "failed"
+        run.stats = agg
+    elif any(r.get("status") == "cancelled" for r in team_results):
+        # cap-hit teams marked cancelled but no explicit cancel
+        run.status = "failed"
+        agg["failure_reason"] = "site_week_time_cap"
+        run.stats = agg
+    else:
+        run.status = "succeeded"
+        run.stats = agg
+
+    schedule.solver_run_id = run.id
+    db.flush()
+    if job_context is not None:
+        job_context.set_progress(100, f"{completed}/{total} team-weeks")
+
+    summary = {
+        "solver_run_id": run.id,
+        "schedule_id": schedule.id,
+        "kind": "site_week",
+        "status": run.status,
+        "teams_total": total,
+        "teams_succeeded": agg["teams_succeeded"],
+        "teams_failed": agg["teams_failed"],
+        "teams_cancelled": agg["teams_cancelled"],
+        "shortfall_total": agg["shortfall_total"],
+        "fallback": agg["fallback"],
+    }
+    if run.status == "cancelled":
+        raise JobCancelled("cancelled")
+    return run, summary
+
+
+def _handle_solver_run_site_week(ctx: JobContext, job: Job) -> dict[str, Any]:
+    payload = job.payload or {}
+    schedule_id = int(payload["schedule_id"])
+    params = dict(payload.get("params") or {})
+    requested_by = payload.get("requested_by")
+    actor_user_id = int(requested_by) if requested_by is not None else None
+
+    run = _find_run_for_job(ctx.db, job.id)
+    if run is None:
+        sched = get_schedule_or_404(ctx.db, schedule_id)
+        run = SolverRun(
+            schedule_id=sched.id,
+            site_id=sched.site_id,
+            week_start=sched.week_start,
+            status="queued",
+            params={
+                "kind": "site_week",
+                "job_id": job.id,
+                "solver_version": SOLVER_VERSION,
+                **params,
+            },
+            solver_version=SOLVER_VERSION,
+        )
+        ctx.db.add(run)
+        ctx.db.flush()
+
+    run.status = "running"
+    run.started_at = run.started_at or utcnow()
+    run.params = {**(run.params or {}), "job_id": job.id, "kind": "site_week"}
+    ctx.db.flush()
+
+    try:
+        _run, summary = solve_site_week(
+            ctx.db,
+            schedule_id=schedule_id,
+            actor_user_id=actor_user_id,
+            params=params,
+            job=job,
+            job_context=ctx,
+            solver_run=run,
+        )
+        return summary
+    except JobCancelled:
+        run.status = "cancelled"
+        run.finished_at = utcnow()
+        run.stats = {**(run.stats or {}), "cancelled": True, "kind": "site_week"}
+        ctx.db.flush()
+        raise
+
+
 def register_solver_handlers() -> None:
     register_handler(KIND_SOLVER_RUN, _handle_solver_run)
+    register_handler(KIND_SOLVER_RUN_SITE_WEEK, _handle_solver_run_site_week)

@@ -2119,6 +2119,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schedules/{schedule_id}/solve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a site-week solver orchestration run */
+        post: operations["schedules_solve_site_week"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -4495,6 +4512,21 @@ export interface components {
             name?: string | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** SiteWeekSolverRunCreateIn */
+        SiteWeekSolverRunCreateIn: {
+            /** Demand Source */
+            demand_source?: string | null;
+            /** Forecast Run Id */
+            forecast_run_id?: number | null;
+            /** Hours Deviation Enabled */
+            hours_deviation_enabled?: boolean | null;
+            /** Max Consecutive Days */
+            max_consecutive_days?: number | null;
+            /** Site Week Time Limit S */
+            site_week_time_limit_s?: number | null;
+            /** Time Limit S */
+            time_limit_s?: number | null;
         };
         /** SkillOut */
         SkillOut: {
@@ -10151,6 +10183,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedules_solve_site_week: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteWeekSolverRunCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolverRunCreateOut"];
                 };
             };
             /** @description Validation Error */

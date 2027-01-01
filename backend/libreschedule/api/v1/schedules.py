@@ -48,6 +48,7 @@ from libreschedule.services.schedule import (
 )
 from libreschedule.services.settings import default_for, ensure_known_key, validate_value
 from libreschedule.services.solver import (
+    enqueue_site_week_solver_run,
     enqueue_solver_run,
     get_solver_run_or_404,
     mark_solver_run_cancelled,
@@ -243,6 +244,14 @@ class SolverRunCreateIn(BaseModel):
 class SolverRunCreateOut(BaseModel):
     solver_run: SolverRunOut
     job_id: int
+
+class SiteWeekSolverRunCreateIn(BaseModel):
+    demand_source: str | None = None
+    forecast_run_id: int | None = None
+    time_limit_s: int | None = Field(default=None, ge=1, le=60)
+    max_consecutive_days: int | None = Field(default=None, ge=1, le=7)
+    hours_deviation_enabled: bool | None = None
+    site_week_time_limit_s: int | None = Field(default=None, ge=1, le=3600)
 
 
 class SolverRunListOut(BaseModel):
@@ -1152,7 +1161,72 @@ def solver_runs_cancel(
     return SolverRunOut.model_validate(run)
 
 
+
+@router.post(
+    "/schedules/{schedule_id}/solve",
+    operation_id="schedules_solve_site_week",
+    summary="Start a site-week solver orchestration run",
+    status_code=202,
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "solver_runs.start"},
+)
+def schedules_solve_site_week(
+    schedule_id: int,
+    payload: SiteWeekSolverRunCreateIn,
+    req: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ctx: AuthContext = Depends(require_permission("solver_runs.start")),
+    db: OrmSession = Depends(get_db),
+) -> SolverRunCreateOut:
+    if not idempotency_key:
+        raise ProblemError(
+            status=400,
+            code="validation_error",
+            detail="Idempotency-Key header is required.",
+            errors=[{"field": "Idempotency-Key", "code": "required"}],
+        )
+    params: dict[str, Any] = {
+        "demand_source": payload.demand_source,
+        "forecast_run_id": payload.forecast_run_id,
+        "time_limit_s": payload.time_limit_s,
+        "max_consecutive_days": payload.max_consecutive_days,
+        "site_week_time_limit_s": payload.site_week_time_limit_s,
+    }
+    if payload.hours_deviation_enabled is not None:
+        params["hours_deviation_enabled"] = payload.hours_deviation_enabled
+    params = {k: v for k, v in params.items() if v is not None}
+    params["idempotency_key"] = idempotency_key
+
+    run, job = enqueue_site_week_solver_run(
+        db,
+        schedule_id=schedule_id,
+        created_by=ctx.user.id,
+        params=params,
+        idempotency_key=idempotency_key,
+    )
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="solver.start",
+        resource_type="solver_run",
+        resource_id=run.id,
+        before=None,
+        after={
+            "id": run.id,
+            "schedule_id": run.schedule_id,
+            "kind": "site_week",
+            "status": run.status,
+            "job_id": job.id,
+        },
+    )
+    db.flush()
+    db.refresh(run)
+    return SolverRunCreateOut(solver_run=SolverRunOut.model_validate(run), job_id=job.id)
+
+
 # ---- Presets ----
+
 
 
 @router.post(
