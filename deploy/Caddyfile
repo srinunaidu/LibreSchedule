@@ -21,9 +21,10 @@
 	}
 
 	# Static SPA with client-side routing fallback.
+	# {path}/index.html serves prerendered public routes (e.g. /signin/index.html).
 	handle {
 		root * /srv
-		try_files {path} /index.html
+		try_files {path} {path}/index.html /index.html
 		file_server
 	}
 }
