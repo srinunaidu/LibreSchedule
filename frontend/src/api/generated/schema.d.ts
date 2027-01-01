@@ -2300,7 +2300,7 @@ export interface paths {
         /** List solver runs */
         get: operations["solver_runs_list"];
         put?: never;
-        /** Start a solver run (not available until B17) */
+        /** Start a solver run */
         post: operations["solver_runs_create"];
         delete?: never;
         options?: never;
@@ -2334,7 +2334,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel a solver run (not available until B17) */
+        /** Cancel a solver run */
         post: operations["solver_runs_cancel"];
         delete?: never;
         options?: never;
@@ -4554,6 +4554,29 @@ export interface components {
             detail: string;
             /** Status */
             status: string;
+        };
+        /** SolverRunCreateIn */
+        SolverRunCreateIn: {
+            /** Demand Source */
+            demand_source?: string | null;
+            /** Forecast Run Id */
+            forecast_run_id?: number | null;
+            /** Hours Deviation Enabled */
+            hours_deviation_enabled?: boolean | null;
+            /** Max Consecutive Days */
+            max_consecutive_days?: number | null;
+            /** Schedule Id */
+            schedule_id: number;
+            /** Team Id */
+            team_id: number;
+            /** Time Limit S */
+            time_limit_s?: number | null;
+        };
+        /** SolverRunCreateOut */
+        SolverRunCreateOut: {
+            /** Job Id */
+            job_id: number;
+            solver_run: components["schemas"]["SolverRunOut"];
         };
         /** SolverRunListOut */
         SolverRunListOut: {
@@ -10470,19 +10493,34 @@ export interface operations {
     solver_runs_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SolverRunCreateIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SolverRunCreateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10535,7 +10573,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SolverRunOut"];
                 };
             };
             /** @description Validation Error */

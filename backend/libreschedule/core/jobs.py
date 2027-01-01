@@ -158,6 +158,14 @@ def register_builtin_handlers() -> None:
     except Exception:
         logger.debug("b15_forecast_handlers_not_registered", exc_info=True)
 
+    # B17 solver handlers.
+    try:
+        from libreschedule.services.solver import register_solver_handlers
+
+        register_solver_handlers()
+    except Exception:
+        logger.debug("b17_solver_handlers_not_registered", exc_info=True)
+
 
 def _handle_test_sleep(ctx: JobContext, job: Job) -> dict[str, Any]:
     """Test/demo handler: sleeps in short steps, supports cancel/progress.

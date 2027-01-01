@@ -3594,6 +3594,60 @@ components:
       - status
       title: SmtpTestResponse
       type: object
+    SolverRunCreateIn:
+      properties:
+        demand_source:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Demand Source
+        forecast_run_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Forecast Run Id
+        hours_deviation_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Hours Deviation Enabled
+        max_consecutive_days:
+          anyOf:
+          - maximum: 7.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Max Consecutive Days
+        schedule_id:
+          title: Schedule Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+        time_limit_s:
+          anyOf:
+          - maximum: 60.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Time Limit S
+      required:
+      - schedule_id
+      - team_id
+      title: SolverRunCreateIn
+      type: object
+    SolverRunCreateOut:
+      properties:
+        job_id:
+          title: Job Id
+          type: integer
+        solver_run:
+          $ref: '#/components/schemas/SolverRunOut'
+      required:
+      - solver_run
+      - job_id
+      title: SolverRunCreateOut
+      type: object
     SolverRunListOut:
       properties:
         items:
@@ -9845,13 +9899,35 @@ paths:
       x-permission: solver_runs.read
     post:
       operationId: solver_runs_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolverRunCreateIn'
+        required: true
       responses:
-        '200':
+        '202':
           content:
             application/json:
-              schema: {}
+              schema:
+                $ref: '#/components/schemas/SolverRunCreateOut'
           description: Successful Response
-      summary: Start a solver run (not available until B17)
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Start a solver run
       tags:
       - schedules
       x-permission: solver_runs.start
@@ -9896,7 +9972,8 @@ paths:
         '200':
           content:
             application/json:
-              schema: {}
+              schema:
+                $ref: '#/components/schemas/SolverRunOut'
           description: Successful Response
         '422':
           content:
@@ -9904,7 +9981,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
-      summary: Cancel a solver run (not available until B17)
+      summary: Cancel a solver run
       tags:
       - schedules
       x-permission: solver_runs.cancel

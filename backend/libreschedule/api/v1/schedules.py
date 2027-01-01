@@ -47,6 +47,11 @@ from libreschedule.services.schedule import (
     update_assignment,
 )
 from libreschedule.services.settings import default_for, ensure_known_key, validate_value
+from libreschedule.services.solver import (
+    enqueue_solver_run,
+    get_solver_run_or_404,
+    mark_solver_run_cancelled,
+)
 
 router = APIRouter(tags=["schedules"])
 
@@ -223,6 +228,21 @@ class SolverRunOut(BaseModel):
     started_at: datetime | None = None
     finished_at: datetime | None = None
     created_at: datetime
+
+
+class SolverRunCreateIn(BaseModel):
+    schedule_id: int
+    team_id: int
+    demand_source: str | None = None
+    forecast_run_id: int | None = None
+    time_limit_s: int | None = Field(default=None, ge=1, le=60)
+    max_consecutive_days: int | None = Field(default=None, ge=1, le=7)
+    hours_deviation_enabled: bool | None = None
+
+
+class SolverRunCreateOut(BaseModel):
+    solver_run: SolverRunOut
+    job_id: int
 
 
 class SolverRunListOut(BaseModel):
@@ -1029,36 +1049,107 @@ def solver_runs_get(
 @router.post(
     "/solver-runs",
     operation_id="solver_runs_create",
-    summary="Start a solver run (not available until B17)",
+    summary="Start a solver run",
+    status_code=202,
     dependencies=[Depends(require_csrf)],
     openapi_extra={"x-permission": "solver_runs.start"},
 )
 def solver_runs_create(
-    _ctx: AuthContext = Depends(require_permission("solver_runs.start")),
-) -> None:
-    raise ProblemError(
-        status=501,
-        code="solver_not_available",
-        detail="Solver execution is not available until B17.",
+    payload: SolverRunCreateIn,
+    req: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ctx: AuthContext = Depends(require_permission("solver_runs.start")),
+    db: OrmSession = Depends(get_db),
+) -> SolverRunCreateOut:
+    if not idempotency_key:
+        raise ProblemError(
+            status=400,
+            code="validation_error",
+            detail="Idempotency-Key header is required.",
+            errors=[{"field": "Idempotency-Key", "code": "required"}],
+        )
+    params: dict[str, Any] = {
+        "demand_source": payload.demand_source,
+        "forecast_run_id": payload.forecast_run_id,
+        "time_limit_s": payload.time_limit_s,
+        "max_consecutive_days": payload.max_consecutive_days,
+    }
+    if payload.hours_deviation_enabled is not None:
+        params["hours_deviation_enabled"] = payload.hours_deviation_enabled
+    params = {k: v for k, v in params.items() if v is not None}
+    params["idempotency_key"] = idempotency_key
+
+    run, job = enqueue_solver_run(
+        db,
+        schedule_id=payload.schedule_id,
+        team_id=payload.team_id,
+        created_by=ctx.user.id,
+        params=params,
+        idempotency_key=idempotency_key,
     )
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="solver.start",
+        resource_type="solver_run",
+        resource_id=run.id,
+        before=None,
+        after={
+            "id": run.id,
+            "schedule_id": run.schedule_id,
+            "team_id": payload.team_id,
+            "status": run.status,
+            "job_id": job.id,
+            "params": run.params,
+        },
+    )
+    db.flush()
+    db.refresh(run)
+    return SolverRunCreateOut(solver_run=SolverRunOut.model_validate(run), job_id=job.id)
 
 
 @router.post(
     "/solver-runs/{solver_run_id}/cancel",
     operation_id="solver_runs_cancel",
-    summary="Cancel a solver run (not available until B17)",
+    summary="Cancel a solver run",
     dependencies=[Depends(require_csrf)],
     openapi_extra={"x-permission": "solver_runs.cancel"},
 )
 def solver_runs_cancel(
     solver_run_id: int,
-    _ctx: AuthContext = Depends(require_permission("solver_runs.cancel")),
-) -> None:
-    raise ProblemError(
-        status=501,
-        code="solver_not_available",
-        detail="Solver execution is not available until B17.",
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("solver_runs.cancel")),
+    db: OrmSession = Depends(get_db),
+) -> SolverRunOut:
+    from libreschedule.core.jobs import request_cancel as request_job_cancel
+    from libreschedule.models.job import Job
+
+    run = get_solver_run_or_404(db, solver_run_id)
+    before = {"id": run.id, "status": run.status}
+    # request cancel on linked job if any
+    job_id = (run.params or {}).get("job_id") if isinstance(run.params, dict) else None
+    if isinstance(job_id, int):
+        job = db.get(Job, job_id)
+        if job is not None:
+            # job may already be terminal; still mark run cancelled if not terminal
+            import contextlib
+            with contextlib.suppress(ProblemError):
+                request_job_cancel(db, job)
+    run = mark_solver_run_cancelled(db, solver_run_id)
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="solver.cancel",
+        resource_type="solver_run",
+        resource_id=run.id,
+        before=before,
+        after={"id": run.id, "status": run.status, "job_id": job_id},
     )
+    db.flush()
+    db.refresh(run)
+    return SolverRunOut.model_validate(run)
 
 
 # ---- Presets ----
