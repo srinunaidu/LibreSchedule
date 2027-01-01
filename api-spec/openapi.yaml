@@ -2626,6 +2626,41 @@ components:
           type: string
       title: ReadinessResponse
       type: object
+    ReportResponse:
+      additionalProperties: true
+      properties:
+        definition:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Definition
+        items:
+          items:
+            additionalProperties: true
+            type: object
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        summary:
+          additionalProperties: true
+          title: Summary
+          type: object
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      - summary
+      title: ReportResponse
+      type: object
     ScheduleIn:
       properties:
         notes:
@@ -9100,6 +9135,483 @@ paths:
       tags:
       - workforce
       x-permission: pattern_assignments.update
+  /api/v1/reports/absences:
+    get:
+      operationId: reports_absences
+      parameters:
+      - description: Site ID (required).
+        in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Site ID (required).
+          title: Site Id
+      - description: Team ID (optional).
+        in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Team ID (optional).
+          title: Team Id
+      - description: Start date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD (inclusive).
+          title: Date From
+      - description: End date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD (inclusive).
+          title: Date To
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Absences report (approved time off only)
+      tags:
+      - reports
+      x-permission: reports.read
+  /api/v1/reports/coverage:
+    get:
+      operationId: reports_coverage
+      parameters:
+      - description: Site ID (required).
+        in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Site ID (required).
+          title: Site Id
+      - description: Team ID (optional).
+        in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Team ID (optional).
+          title: Team Id
+      - description: Start date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD (inclusive).
+          title: Date From
+      - description: End date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD (inclusive).
+          title: Date To
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Coverage report (published schedules only)
+      tags:
+      - reports
+      x-permission: reports.read
+  /api/v1/reports/fill-rate:
+    get:
+      operationId: reports_fill_rate
+      parameters:
+      - description: Site ID (required).
+        in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Site ID (required).
+          title: Site Id
+      - description: Team ID (optional).
+        in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Team ID (optional).
+          title: Team Id
+      - description: Start date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD (inclusive).
+          title: Date From
+      - description: End date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD (inclusive).
+          title: Date To
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Fill rate report (published schedules only)
+      tags:
+      - reports
+      x-permission: reports.read
+  /api/v1/reports/hours:
+    get:
+      operationId: reports_hours
+      parameters:
+      - description: Site ID (required).
+        in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Site ID (required).
+          title: Site Id
+      - description: Team ID (optional).
+        in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Team ID (optional).
+          title: Team Id
+      - description: Start date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD (inclusive).
+          title: Date From
+      - description: End date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD (inclusive).
+          title: Date To
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Hours and overtime report (published schedules only, no monetary values)
+      tags:
+      - reports
+      x-permission: reports.read
+  /api/v1/reports/scheduled-vs-actual:
+    get:
+      operationId: reports_scheduled_vs_actual
+      parameters:
+      - description: Site ID (required).
+        in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Site ID (required).
+          title: Site Id
+      - description: Team ID (optional).
+        in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Team ID (optional).
+          title: Team Id
+      - description: Start date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD (inclusive).
+          title: Date From
+      - description: End date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD (inclusive).
+          title: Date To
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Scheduled vs actual report (actual = approved time off only)
+      tags:
+      - reports
+      x-permission: reports.read
+  /api/v1/reports/{kind}/export:
+    get:
+      operationId: reports_export_csv
+      parameters:
+      - in: path
+        name: kind
+        required: true
+        schema:
+          title: Kind
+          type: string
+      - description: Site ID (required).
+        in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Site ID (required).
+          title: Site Id
+      - description: Team ID (optional).
+        in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Team ID (optional).
+          title: Team Id
+      - description: Start date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD (inclusive).
+          title: Date From
+      - description: End date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD (inclusive).
+          title: Date To
+      - description: Export format (csv only).
+        in: query
+        name: format
+        required: false
+        schema:
+          default: csv
+          description: Export format (csv only).
+          title: Format
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export report as CSV (published schedules only; audited)
+      tags:
+      - reports
+      x-permission: reports.export
   /api/v1/schedule-change-requests:
     get:
       operationId: schedule_change_requests_list
