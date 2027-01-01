@@ -13,6 +13,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
 COPY frontend/tsconfig.json frontend/vite.config.ts frontend/eslint.config.js frontend/index.html ./
+COPY frontend/public ./public
 COPY frontend/src ./src
 
 RUN npm run build
