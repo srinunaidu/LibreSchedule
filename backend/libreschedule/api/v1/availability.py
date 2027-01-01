@@ -757,6 +757,46 @@ def list_my_overrides(
     openapi_extra={"x-permission": "availability.create_self"},
     dependencies=[Depends(require_csrf)],
 )
+def _b16_availability_impact(
+    db, *, employee_id: int, dates: list, ctx, request, source_type: str, source_id: int | None
+):
+    from libreschedule.models.schedule import ChangeRequestKind
+    from libreschedule.services.schedule import create_change_requests_for_published_impacts
+
+    crs = create_change_requests_for_published_impacts(
+        db,
+        employee_id=employee_id,
+        dates=dates,
+        kind=ChangeRequestKind.AVAILABILITY_CHANGE,
+        source_type=source_type,
+        source_id=source_id,
+        requested_by_user_id=ctx.user.id,
+    )
+    for cr in crs:
+        write_audit(
+            db,
+            action="schedule_change_request.create",
+            resource_type="schedule_change_request",
+            resource_id=cr.id,
+            before=None,
+            after={
+                "id": cr.id,
+                "schedule_id": cr.schedule_id,
+                "employee_id": cr.employee_id,
+                "kind": cr.kind.value,
+                "status": cr.status.value,
+                "source_type": cr.source_type,
+                "source_id": cr.source_id,
+            },
+            actor_user_id=ctx.user.id,
+            actor_role=ctx.user.role_code,
+            ip=client_ip(request),
+            user_agent=client_user_agent(request),
+            request_id=request_id(request),
+        )
+    return crs
+
+
 def create_my_override(
     body: AvailabilityOverrideIn,
     request: Request,
@@ -799,7 +839,21 @@ def create_my_override(
         before=None,
         after=_override_snapshot(row),
     )
-    return AvailabilityOverrideOut.model_validate(row).model_dump()
+    crs = _b16_availability_impact(
+        db,
+        employee_id=employee_id,
+        dates=[row.date],
+        ctx=ctx,
+        request=request,
+        source_type="availability_override",
+        source_id=row.id,
+    )
+    out = AvailabilityOverrideOut.model_validate(row).model_dump()
+    if crs:
+        out["change_request_id"] = crs[0].id
+        out["change_request_ids"] = [c.id for c in crs]
+        out["message"] = "Availability saved; published shift impact requires Analyst review."
+    return out
 
 
 @router.patch(

@@ -151,6 +151,20 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "forecast_overrides.create": frozenset({ADMIN, ANALYST}),
     "forecast_overrides.update": frozenset({ADMIN, ANALYST}),
     "forecast_overrides.delete": frozenset({ADMIN, ANALYST}),
+    # schedules (B16)
+    "schedules.read": frozenset({ADMIN, ANALYST}),
+    "schedules.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "schedules.create": frozenset({ADMIN, ANALYST}),
+    "schedules.update": frozenset({ADMIN, ANALYST}),
+    "schedules.publish": frozenset({ADMIN, ANALYST}),
+    "schedules.delete": frozenset({ADMIN}),
+    "schedule_change_requests.read": frozenset({ADMIN, ANALYST}),
+    "schedule_change_requests.decide": frozenset({ADMIN, ANALYST}),
+    "schedule_change_requests.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "solver_runs.read": frozenset({ADMIN, ANALYST}),
+    "solver_runs.start": frozenset({ADMIN, ANALYST}),
+    "solver_runs.cancel": frozenset({ADMIN, ANALYST}),
+    "schedule_presets.apply": frozenset({ADMIN}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

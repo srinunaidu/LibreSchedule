@@ -55,6 +55,114 @@ components:
       - sha256
       title: ApplyOut
       type: object
+    AssignmentIn:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+        locked:
+          default: false
+          title: Locked
+          type: boolean
+        shift_template_id:
+          title: Shift Template Id
+          type: integer
+        source:
+          default: manual
+          maxLength: 64
+          title: Source
+          type: string
+      required:
+      - shift_template_id
+      - date
+      title: AssignmentIn
+      type: object
+    AssignmentListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AssignmentOut'
+          title: Items
+          type: array
+      required:
+      - items
+      title: AssignmentListOut
+      type: object
+    AssignmentOut:
+      properties:
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        date:
+          format: date
+          title: Date
+          type: string
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+        id:
+          title: Id
+          type: integer
+        locked:
+          title: Locked
+          type: boolean
+        schedule_id:
+          title: Schedule Id
+          type: integer
+        shift_template_id:
+          title: Shift Template Id
+          type: integer
+        source:
+          title: Source
+          type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - schedule_id
+      - shift_template_id
+      - date
+      - locked
+      - source
+      - updated_at
+      title: AssignmentOut
+      type: object
+    AssignmentPatch:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+        locked:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Locked
+        shift_template_id:
+          title: Shift Template Id
+          type: integer
+      required:
+      - shift_template_id
+      - date
+      title: AssignmentPatch
+      type: object
     AuditEntry:
       description: Audit row shape (already redacted server-side).
       properties:
@@ -355,6 +463,16 @@ components:
       - file
       title: Body_imports_upload
       type: object
+    Body_me_availability_overrides_create:
+      properties:
+        dates:
+          items: {}
+          title: Dates
+          type: array
+      required:
+      - dates
+      title: Body_me_availability_overrides_create
+      type: object
     BulkAssignIn:
       properties:
         effective_from:
@@ -412,6 +530,134 @@ components:
       - new_password
       title: ChangePasswordRequest
       type: object
+    ChangeRequestDecisionIn:
+      properties:
+        decision_note:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Decision Note
+      title: ChangeRequestDecisionIn
+      type: object
+    ChangeRequestDecisionOut:
+      properties:
+        change_request:
+          $ref: '#/components/schemas/ChangeRequestOut'
+        draft_schedule:
+          anyOf:
+          - $ref: '#/components/schemas/ScheduleOut'
+          - type: 'null'
+      required:
+      - change_request
+      title: ChangeRequestDecisionOut
+      type: object
+    ChangeRequestKind:
+      enum:
+      - availability_change
+      - time_off_touch
+      title: ChangeRequestKind
+      type: string
+    ChangeRequestListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ChangeRequestOut'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      required:
+      - items
+      title: ChangeRequestListOut
+      type: object
+    ChangeRequestOut:
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        decided_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Decided At
+        decided_by_user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Decided By User Id
+        decision_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Note
+        employee_id:
+          title: Employee Id
+          type: integer
+        id:
+          title: Id
+          type: integer
+        kind:
+          $ref: '#/components/schemas/ChangeRequestKind'
+        requested_by_user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Requested By User Id
+        schedule_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Schedule Id
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        source_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Source Id
+        source_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Type
+        status:
+          $ref: '#/components/schemas/ChangeRequestStatus'
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+        week_start:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Week Start
+      required:
+      - id
+      - employee_id
+      - kind
+      - status
+      - created_at
+      - updated_at
+      title: ChangeRequestOut
+      type: object
+    ChangeRequestStatus:
+      enum:
+      - pending_review
+      - approved
+      - rejected
+      - cancelled
+      title: ChangeRequestStatus
+      type: string
     CompleteOut:
       properties:
         setup_completed:
@@ -1941,6 +2187,61 @@ components:
           type: string
       title: LogoutResponse
       type: object
+    MeScheduleItem:
+      properties:
+        assignment_id:
+          title: Assignment Id
+          type: integer
+        date:
+          format: date
+          title: Date
+          type: string
+        locked:
+          title: Locked
+          type: boolean
+        schedule_id:
+          title: Schedule Id
+          type: integer
+        shift_template_id:
+          title: Shift Template Id
+          type: integer
+        site_id:
+          title: Site Id
+          type: integer
+        source:
+          title: Source
+          type: string
+        week_start:
+          format: date
+          title: Week Start
+          type: string
+      required:
+      - assignment_id
+      - schedule_id
+      - site_id
+      - week_start
+      - date
+      - shift_template_id
+      - source
+      - locked
+      title: MeScheduleItem
+      type: object
+    MeScheduleOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MeScheduleItem'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      required:
+      - items
+      title: MeScheduleOut
+      type: object
     NamedIn:
       properties:
         code:
@@ -2224,6 +2525,20 @@ components:
       - shift_template_id
       title: PatternSlotOut
       type: object
+    PresetApplyIn:
+      properties:
+        preset:
+          enum:
+          - balanced
+          - fairness_first
+          - coverage_first
+          - conservative_overtime
+          title: Preset
+          type: string
+      required:
+      - preset
+      title: PresetApplyIn
+      type: object
     PresetMetaOut:
       properties:
         code:
@@ -2321,6 +2636,124 @@ components:
           type: string
       title: ReadinessResponse
       type: object
+    ScheduleIn:
+      properties:
+        notes:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Notes
+        site_id:
+          title: Site Id
+          type: integer
+        week_start:
+          format: date
+          title: Week Start
+          type: string
+      required:
+      - site_id
+      - week_start
+      title: ScheduleIn
+      type: object
+    ScheduleListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ScheduleOut'
+          title: Items
+          type: array
+        limit:
+          title: Limit
+          type: integer
+        offset:
+          title: Offset
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: ScheduleListOut
+      type: object
+    ScheduleOut:
+      properties:
+        archived_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Archived At
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        id:
+          title: Id
+          type: integer
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        published_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Published At
+        published_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Published By
+        site_id:
+          title: Site Id
+          type: integer
+        solver_run_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Solver Run Id
+        status:
+          $ref: '#/components/schemas/ScheduleStatus'
+        supersedes_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Supersedes Id
+        version:
+          title: Version
+          type: integer
+        week_start:
+          format: date
+          title: Week Start
+          type: string
+      required:
+      - id
+      - site_id
+      - week_start
+      - version
+      - status
+      - created_at
+      title: ScheduleOut
+      type: object
+    ScheduleStatus:
+      enum:
+      - draft
+      - published
+      - archived
+      - superseded
+      title: ScheduleStatus
+      type: string
     SettingOut:
       properties:
         is_default:
@@ -3170,6 +3603,96 @@ components:
       required:
       - status
       title: SmtpTestResponse
+      type: object
+    SolverRunListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SolverRunOut'
+          title: Items
+          type: array
+        limit:
+          title: Limit
+          type: integer
+        offset:
+          title: Offset
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: SolverRunListOut
+      type: object
+    SolverRunOut:
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        finished_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Finished At
+        id:
+          title: Id
+          type: integer
+        objective_value:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Objective Value
+        params:
+          additionalProperties: true
+          title: Params
+          type: object
+        schedule_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Schedule Id
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        solver_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Solver Version
+        started_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Started At
+        stats:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Stats
+        status:
+          title: Status
+          type: string
+        week_start:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Week Start
+      required:
+      - id
+      - status
+      - params
+      - created_at
+      title: SolverRunOut
       type: object
     SystemStatusOut:
       properties:
@@ -6506,20 +7029,53 @@ paths:
       x-permission: availability.read_self
     post:
       operationId: me_availability_overrides_create
+      parameters:
+      - in: query
+        name: db
+        required: true
+        schema:
+          title: Db
+      - in: query
+        name: employee_id
+        required: true
+        schema:
+          title: Employee Id
+          type: integer
+      - in: query
+        name: ctx
+        required: true
+        schema:
+          title: Ctx
+      - in: query
+        name: request
+        required: true
+        schema:
+          title: Request
+      - in: query
+        name: source_type
+        required: true
+        schema:
+          title: Source Type
+          type: string
+      - in: query
+        name: source_id
+        required: true
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Source Id
       requestBody:
         content:
-          application/json:
+          multipart/form-data:
             schema:
-              $ref: '#/components/schemas/AvailabilityOverrideIn'
+              $ref: '#/components/schemas/Body_me_availability_overrides_create'
         required: true
       responses:
         '201':
           content:
             application/json:
-              schema:
-                additionalProperties: true
-                title: Response Me Availability Overrides Create
-                type: object
+              schema: {}
           description: Successful Response
         '422':
           content:
@@ -6721,6 +7277,135 @@ paths:
       tags:
       - workforce
       x-permission: employee_skills.read_self
+  /api/v1/me/schedule:
+    get:
+      operationId: me_schedule_list
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: From
+      - in: query
+        name: to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: To
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List my published schedule assignments
+      tags:
+      - schedules
+      x-permission: schedules.read_self
+  /api/v1/me/schedule-change-requests:
+    get:
+      operationId: me_schedule_change_requests_list
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeRequestListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List my schedule change requests
+      tags:
+      - schedules
+      x-permission: schedule_change_requests.read_self
+  /api/v1/me/schedule/assignments/{assignment_id}:
+    get:
+      operationId: me_schedule_get
+      parameters:
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeScheduleItem'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get one of my published schedule assignments
+      tags:
+      - schedules
+      x-permission: schedules.read_self
   /api/v1/me/time-off:
     get:
       operationId: me_time_off_list
@@ -8364,6 +9049,553 @@ paths:
       tags:
       - workforce
       x-permission: pattern_assignments.update
+  /api/v1/schedule-change-requests:
+    get:
+      operationId: schedule_change_requests_list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ChangeRequestStatus'
+          - type: 'null'
+          title: Status
+      - in: query
+        name: employee_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeRequestListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List schedule change requests
+      tags:
+      - schedules
+      x-permission: schedule_change_requests.read
+  /api/v1/schedule-change-requests/{request_id}:
+    get:
+      operationId: schedule_change_requests_get
+      parameters:
+      - in: path
+        name: request_id
+        required: true
+        schema:
+          title: Request Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a schedule change request
+      tags:
+      - schedules
+      x-permission: schedule_change_requests.read
+  /api/v1/schedule-change-requests/{request_id}/approve:
+    post:
+      operationId: schedule_change_requests_approve
+      parameters:
+      - in: path
+        name: request_id
+        required: true
+        schema:
+          title: Request Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeRequestDecisionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeRequestDecisionOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Approve a schedule change request (creates draft version idempotently)
+      tags:
+      - schedules
+      x-permission: schedule_change_requests.decide
+  /api/v1/schedule-change-requests/{request_id}/reject:
+    post:
+      operationId: schedule_change_requests_reject
+      parameters:
+      - in: path
+        name: request_id
+        required: true
+        schema:
+          title: Request Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeRequestDecisionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeRequestDecisionOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Reject a schedule change request
+      tags:
+      - schedules
+      x-permission: schedule_change_requests.decide
+  /api/v1/schedule-presets/apply:
+    post:
+      operationId: schedule_presets_apply
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresetApplyIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Schedule Presets Apply
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Apply a named schedule/solver settings preset
+      tags:
+      - schedules
+      x-permission: schedule_presets.apply
+  /api/v1/schedules:
+    get:
+      operationId: schedules_list
+      parameters:
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: week_start
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Week Start
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/ScheduleStatus'
+          - type: 'null'
+          title: Status
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          title: Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List schedules
+      tags:
+      - schedules
+      x-permission: schedules.read
+    post:
+      operationId: schedules_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create a draft schedule
+      tags:
+      - schedules
+      x-permission: schedules.create
+  /api/v1/schedules/{schedule_id}:
+    delete:
+      operationId: schedules_delete
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Schedules Delete
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete a draft schedule
+      tags:
+      - schedules
+      x-permission: schedules.delete
+    get:
+      operationId: schedules_get
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a schedule
+      tags:
+      - schedules
+      x-permission: schedules.read
+  /api/v1/schedules/{schedule_id}/archive:
+    post:
+      operationId: schedules_archive
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive a published schedule
+      tags:
+      - schedules
+      x-permission: schedules.update
+  /api/v1/schedules/{schedule_id}/assignments:
+    get:
+      operationId: schedule_assignments_list
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List schedule assignments
+      tags:
+      - schedules
+      x-permission: schedules.read
+    post:
+      operationId: schedule_assignments_create
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create a draft schedule assignment (or open shift)
+      tags:
+      - schedules
+      x-permission: schedules.update
+  /api/v1/schedules/{schedule_id}/assignments/{assignment_id}:
+    delete:
+      operationId: schedule_assignments_delete
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Schedule Assignments Delete
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete a draft schedule assignment
+      tags:
+      - schedules
+      x-permission: schedules.update
+    patch:
+      operationId: schedule_assignments_update
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update a draft schedule assignment
+      tags:
+      - schedules
+      x-permission: schedules.update
+  /api/v1/schedules/{schedule_id}/new-version:
+    post:
+      operationId: schedules_new_version
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create a new draft version from a published schedule
+      tags:
+      - schedules
+      x-permission: schedules.create
+  /api/v1/schedules/{schedule_id}/publish:
+    post:
+      operationId: schedules_publish
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Publish a draft schedule
+      tags:
+      - schedules
+      x-permission: schedules.publish
   /api/v1/settings:
     get:
       operationId: settings_list
@@ -8600,6 +9832,125 @@ paths:
       tags:
       - setup
       x-permission: setup.write
+  /api/v1/solver-runs:
+    get:
+      operationId: solver_runs_list
+      parameters:
+      - in: query
+        name: schedule_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Schedule Id
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          title: Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolverRunListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List solver runs
+      tags:
+      - schedules
+      x-permission: solver_runs.read
+    post:
+      operationId: solver_runs_create
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+      summary: Start a solver run (not available until B17)
+      tags:
+      - schedules
+      x-permission: solver_runs.start
+  /api/v1/solver-runs/{solver_run_id}:
+    get:
+      operationId: solver_runs_get
+      parameters:
+      - in: path
+        name: solver_run_id
+        required: true
+        schema:
+          title: Solver Run Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolverRunOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a solver run
+      tags:
+      - schedules
+      x-permission: solver_runs.read
+  /api/v1/solver-runs/{solver_run_id}/cancel:
+    post:
+      operationId: solver_runs_cancel
+      parameters:
+      - in: path
+        name: solver_run_id
+        required: true
+        schema:
+          title: Solver Run Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Cancel a solver run (not available until B17)
+      tags:
+      - schedules
+      x-permission: solver_runs.cancel
   /api/v1/system/status:
     get:
       operationId: system_status

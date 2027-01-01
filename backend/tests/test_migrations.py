@@ -89,3 +89,27 @@ def test_ac_b09_1_time_off_migration_0010_has_tables_constraints_indexes() -> No
     assert "fk_time_off_requests_type_id" in sql
     assert "fk_time_off_requests_decided_by" in sql
     assert "fk_time_off_days_request_id" in sql
+
+def test_ac_b16_1_schedules_migration_0014_has_tables_constraints_indexes() -> None:
+    sql = _generate_upgrade_sql()
+    for table in ["schedules", "schedule_assignments", "solver_runs", "schedule_change_requests"]:
+        assert f"CREATE TABLE {table}" in sql, table
+    # enums
+    assert "CREATE TYPE schedule_status" in sql
+    assert "CREATE TYPE change_request_kind" in sql
+    assert "CREATE TYPE change_request_status" in sql
+    # key constraints/indexes
+    assert "uq_schedules_site_week_version" in sql
+    assert "uq_schedules_site_week_active" in sql
+    assert "ck_schedules_week_start_monday" in sql
+    assert "ix_schedule_assignments_schedule_date" in sql
+    assert "ix_schedule_assignments_employee_date" in sql
+    assert "uq_schedule_assignments_employee_day" in sql
+    assert "ix_solver_runs_schedule_id" in sql
+    assert "ix_schedule_change_requests_status_created" in sql
+    assert "ix_schedule_change_requests_employee_status" in sql
+    # FKs
+    assert "fk_schedules_site_id" in sql
+    assert "fk_schedule_assignments_schedule_id" in sql
+    assert "fk_schedule_change_requests_employee_id" in sql
+
