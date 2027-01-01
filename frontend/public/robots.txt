@@ -1,0 +1,31 @@
+User-agent: *
+Allow: /
+
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /my-schedule
+Disallow: /my-availability
+Disallow: /me/
+Disallow: /associates
+Disallow: /org/
+Disallow: /holidays
+Disallow: /demand
+Disallow: /forecast
+Disallow: /schedules
+Disallow: /reports
+Disallow: /settings
+Disallow: /time-off
+Disallow: /audit-log
+Disallow: /imports
+Disallow: /system-status
+Disallow: /users
+Disallow: /admin/
+Disallow: /setup
+Disallow: /backups
+Disallow: /home
+Disallow: /change-password
+Disallow: /403
+Disallow: /404
+Disallow: /500
+
+Sitemap: https://openschedule.in/sitemap.xml
