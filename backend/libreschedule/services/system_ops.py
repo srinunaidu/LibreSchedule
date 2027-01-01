@@ -88,8 +88,9 @@ def perform_update_check(db: OrmSession, *, actor_user_id: int | None) -> dict[s
         }
         return _save_setting_value(db, key="update_check", value=value, updated_by=actor_user_id)
 
-    url = settings.update_check_url.strip() or f"https://api.github.com/repos/{repo}/releases/latest"
+    url = settings.update_check_url.strip()
     timeout = float(settings.update_check_timeout_seconds)
+    repo_url = f"https://github.com/{repo}"
     result: dict[str, Any] = {
         **cfg,
         "enabled": True,
@@ -102,30 +103,77 @@ def perform_update_check(db: OrmSession, *, actor_user_id: int | None) -> dict[s
         "compare_url": cfg.get("compare_url"),
     }
     try:
-        req = Request(
-            url,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "User-Agent": "LibreSchedule-UpdateCheck",
-            },
-        )
-        with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - URL is operator-configured repo metadata endpoint
-            body = resp.read(1024 * 1024)
-        data = json.loads(body.decode("utf-8"))
-        tag = str(data.get("tag_name") or data.get("name") or "").strip() or None
-        html_url = str(data.get("html_url") or "").strip() or None
-        compare_url = html_url
-        if not compare_url and tag:
-            compare_url = f"https://github.com/{repo}/releases/tag/{tag}"
-        result["latest"] = tag
-        result["compare_url"] = compare_url
-        result["status"] = "ok"
-        result["last_error"] = None
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+        if url:
+            data = _fetch_github_json(url, timeout)
+            _apply_release_metadata(result, repo, data)
+        else:
+            releases_url = f"https://api.github.com/repos/{repo}/releases/latest"
+            try:
+                data = _fetch_github_json(releases_url, timeout)
+                _apply_release_metadata(result, repo, data)
+            except HTTPError as exc:
+                if exc.code != 404:
+                    raise
+                # Repositories without any published GitHub release return 404
+                # for /releases/latest. Fall back to the newest tag, then to a
+                # normal "no releases yet" result instead of surfacing an error.
+                latest_tag = _fetch_latest_tag(repo, timeout)
+                result["latest"] = latest_tag
+                result["compare_url"] = (
+                    f"{repo_url}/tree/{latest_tag}" if latest_tag else f"{repo_url}/releases"
+                )
+                result["status"] = "ok"
+                result["last_error"] = None
+    except HTTPError as exc:
+        result["status"] = "error"
+        result["last_error"] = f"could not check: HTTP {exc.code}"
+        # keep previous latest/compare_url
+    except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
         result["status"] = "error"
         result["last_error"] = f"could not check: {type(exc).__name__}"
         # keep previous latest/compare_url
     return _save_setting_value(db, key="update_check", value=result, updated_by=actor_user_id)
+
+
+def _fetch_github_json(url: str, timeout: float) -> Any:
+    req = Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "LibreSchedule-UpdateCheck",
+        },
+    )
+    with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - operator-configurable metadata endpoint
+        body = resp.read(1024 * 1024)
+    return json.loads(body.decode("utf-8"))
+
+
+def _apply_release_metadata(result: dict[str, Any], repo: str, data: Any) -> None:
+    if not isinstance(data, dict):
+        raise ValueError("update check response was not a JSON object")
+    tag = str(data.get("tag_name") or data.get("name") or "").strip() or None
+    html_url = str(data.get("html_url") or "").strip() or None
+    compare_url = html_url
+    if not compare_url and tag:
+        compare_url = f"https://github.com/{repo}/releases/tag/{tag}"
+    result["latest"] = tag
+    result["compare_url"] = compare_url
+    result["status"] = "ok"
+    result["last_error"] = None
+
+
+def _fetch_latest_tag(repo: str, timeout: float) -> str | None:
+    tags_url = f"https://api.github.com/repos/{repo}/tags?per_page=1"
+    try:
+        data = _fetch_github_json(tags_url, timeout)
+    except HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        tag = str(data[0].get("name") or "").strip()
+        return tag or None
+    return None
 
 
 def get_update_check_summary(db: OrmSession) -> dict[str, Any]:

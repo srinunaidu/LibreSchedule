@@ -212,7 +212,10 @@ export function SystemStatusPage() {
                 </div>
                 <div>
                   <dt>{s.latest}</dt>
-                  <dd>{status.update_check.latest || s.none}</dd>
+                  <dd>
+                    {status.update_check.latest ||
+                      (status.update_check.status === "ok" ? s.noReleasesYet : s.none)}
+                  </dd>
                 </div>
                 <div>
                   <dt>{s.checkedAt}</dt>
@@ -226,7 +229,7 @@ export function SystemStatusPage() {
               {status.update_check.compare_url ? (
                 <p className="ls-mt-4 ls-mb-0">
                   <a href={status.update_check.compare_url} target="_blank" rel="noreferrer">
-                    {s.compare}
+                    {status.update_check.latest ? s.compare : s.viewReleases}
                   </a>
                 </p>
               ) : null}

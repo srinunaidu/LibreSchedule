@@ -7,6 +7,7 @@ import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.error import HTTPError
 
 import pytest
 from fastapi.testclient import TestClient
@@ -333,6 +334,139 @@ def test_update_check_mocked_success(client: TestClient, monkeypatch: pytest.Mon
     assert body["latest"] == "v9.9.9"
     assert body["compare_url"].endswith("/v9.9.9")
     assert body["checked_at"]
+    get_settings.cache_clear()
+
+
+def _run_queued_update_check(client: TestClient) -> None:
+    r = client.post("/api/v1/system/update-check", headers={"X-CSRF-Token": _csrf(client)})
+    assert r.status_code == 202, r.text
+
+    from libreschedule.core.jobs import claim_next_job, register_builtin_handlers
+    from libreschedule.db import get_engine
+    from libreschedule.worker.runner import Worker
+    from sqlalchemy.orm import Session as OrmSession
+
+    register_builtin_handlers()
+    engine = get_engine()
+    worker = Worker(
+        worker_id="test-worker",
+        poll_seconds=0.1,
+        heartbeat_seconds=1.0,
+        stale_seconds=120.0,
+    )
+    with OrmSession(engine) as db:
+        claimed = claim_next_job(db, worker_id=worker.worker_id)
+        if claimed is not None:
+            jid = claimed.id
+            db.commit()
+            worker._execute_job(engine, jid)
+
+
+@requires_live_db
+def test_update_check_no_releases_falls_back_to_latest_tag(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _create_user("admin@example.com", "admin")
+    monkeypatch.setenv("UPDATE_CHECK_ENABLED", "true")
+    from libreschedule.config import get_settings
+
+    get_settings.cache_clear()
+
+    calls: list[str] = []
+
+    class _Resp:
+        def __init__(self, payload: object) -> None:
+            self._payload = payload
+
+        def __enter__(self) -> _Resp:
+            return self
+
+        def __exit__(self, *_a: object) -> None:
+            return None
+
+        def read(self, _n: int = -1) -> bytes:
+            return json.dumps(self._payload).encode()
+
+    def _fake_urlopen(req: object, **_k: object) -> _Resp:
+        url = getattr(req, "full_url", "")
+        calls.append(str(url))
+        if str(url).endswith("/releases/latest"):
+            raise HTTPError(str(url), 404, "Not Found", {}, None)  # type: ignore[arg-type]
+        if str(url).endswith("/tags?per_page=1"):
+            return _Resp([{"name": "v0.2.0"}])
+        raise AssertionError(f"unexpected URL: {url}")
+
+    monkeypatch.setattr("libreschedule.services.system_ops.urlopen", _fake_urlopen)
+    _login(client, "admin@example.com")
+    csrf = _csrf(client)
+    r = client.put(
+        "/api/v1/settings/update_check",
+        json={"value": {"enabled": True, "repo": "example/repo"}},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r.status_code == 200, r.text
+
+    _run_queued_update_check(client)
+
+    r = client.get("/api/v1/system/update-check")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["latest"] == "v0.2.0"
+    assert body["compare_url"] == "https://github.com/example/repo/tree/v0.2.0"
+    assert body["last_error"] is None
+    assert any(url.endswith("/releases/latest") for url in calls)
+    assert any(url.endswith("/tags?per_page=1") for url in calls)
+    get_settings.cache_clear()
+
+
+@requires_live_db
+def test_update_check_no_releases_or_tags_is_not_an_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _create_user("admin@example.com", "admin")
+    monkeypatch.setenv("UPDATE_CHECK_ENABLED", "true")
+    from libreschedule.config import get_settings
+
+    get_settings.cache_clear()
+
+    class _Resp:
+        def __enter__(self) -> _Resp:
+            return self
+
+        def __exit__(self, *_a: object) -> None:
+            return None
+
+        def read(self, _n: int = -1) -> bytes:
+            return b"[]"
+
+    def _fake_urlopen(req: object, **_k: object) -> _Resp:
+        url = str(getattr(req, "full_url", ""))
+        if url.endswith("/releases/latest"):
+            raise HTTPError(url, 404, "Not Found", {}, None)  # type: ignore[arg-type]
+        if url.endswith("/tags?per_page=1"):
+            return _Resp()
+        raise AssertionError(f"unexpected URL: {url}")
+
+    monkeypatch.setattr("libreschedule.services.system_ops.urlopen", _fake_urlopen)
+    _login(client, "admin@example.com")
+    csrf = _csrf(client)
+    r = client.put(
+        "/api/v1/settings/update_check",
+        json={"value": {"enabled": True, "repo": "example/repo"}},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r.status_code == 200, r.text
+
+    _run_queued_update_check(client)
+
+    r = client.get("/api/v1/system/update-check")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["latest"] is None
+    assert body["compare_url"] == "https://github.com/example/repo/releases"
+    assert body["last_error"] is None
     get_settings.cache_clear()
 
 

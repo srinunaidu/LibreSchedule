@@ -722,6 +722,8 @@ export const strings = {
     updateCheckDisabled: "Update checks are disabled.",
     latest: "Latest",
     current: "Current",
+    noReleasesYet: "No releases published yet",
+    viewReleases: "View releases",
     checkedAt: "Checked at",
     compare: "Compare",
     status: "Status",
