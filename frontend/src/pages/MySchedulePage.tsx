@@ -32,11 +32,11 @@ export function MySchedulePage() {
           </div>
         ) : (
           <table className="ls-table">
-            <thead><tr><th>Date</th><th>Shift template</th><th>Source</th><th>Locked</th></tr></thead>
+            <thead><tr><th>{strings.schedules.date}</th><th>{strings.schedules.colShiftTemplate}</th><th>{strings.schedules.colSource}</th><th>{strings.schedules.colLocked}</th></tr></thead>
             <tbody>
               {items.map((a) => (
                 <tr key={a.assignment_id}>
-                  <td>{a.date}</td><td>{a.shift_template_id}</td><td>{a.source}</td><td>{a.locked ? "yes" : "no"}</td>
+                  <td>{a.date}</td><td>{a.shift_template_id}</td><td>{a.source}</td><td>{a.locked ? strings.schedules.yes : strings.schedules.no}</td>
                 </tr>
               ))}
             </tbody>

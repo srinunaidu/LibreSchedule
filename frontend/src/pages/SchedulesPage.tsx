@@ -58,12 +58,12 @@ export function SchedulesPage() {
 
       <section className="ls-panel">
         <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-          <label>Status
+          <label>{strings.schedules.status}
             <select className="ls-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">All</option>
-              <option value="draft">draft</option>
-              <option value="published">published</option>
-              <option value="archived">archived</option>
+              <option value="">{strings.schedules.allStatuses}</option>
+              <option value="draft">{strings.schedules.statusDraft}</option>
+              <option value="published">{strings.schedules.statusPublished}</option>
+              <option value="archived">{strings.schedules.statusArchived}</option>
             </select>
           </label>
         </div>

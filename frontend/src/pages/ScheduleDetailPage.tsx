@@ -81,14 +81,14 @@ export function ScheduleDetailPage() {
         <h3 className="ls-panel__title">{strings.schedules.assignments}</h3>
         {isDraft && (
           <form onSubmit={addAssignment} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginBottom: 12 }}>
-            <label>{strings.schedules.employeeId}<input className="ls-input" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} placeholder="(open shift)" /></label>
+            <label>{strings.schedules.employeeId}<input className="ls-input" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} placeholder={strings.schedules.openShiftPlaceholder} /></label>
             <label>{strings.schedules.shiftTemplateId}<input className="ls-input" value={shiftTemplateId} onChange={(e) => setShiftTemplateId(e.target.value)} required /></label>
             <label>{strings.schedules.date}<input className="ls-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
             <button className="ls-button ls-button--primary" type="submit">{strings.schedules.addAssignment}</button>
           </form>
         )}
         <table className="ls-table">
-          <thead><tr><th>ID</th><th>Date</th><th>Employee</th><th>Shift template</th><th>Source</th><th>Locked</th><th></th></tr></thead>
+          <thead><tr><th>{strings.schedules.colId}</th><th>{strings.schedules.date}</th><th>{strings.schedules.colEmployee}</th><th>{strings.schedules.colShiftTemplate}</th><th>{strings.schedules.colSource}</th><th>{strings.schedules.colLocked}</th><th></th></tr></thead>
           <tbody>
             {assignments.map((a) => (
               <tr key={a.id}>

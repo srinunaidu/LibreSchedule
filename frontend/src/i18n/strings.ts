@@ -235,6 +235,18 @@ export const strings = {
     date: "Date",
     remove: "Remove",
     publishedReadonly: "Published schedules are read-only. Create a new version to edit.",
+    allStatuses: "All",
+    statusDraft: "Draft",
+    statusPublished: "Published",
+    statusArchived: "Archived",
+    openShiftPlaceholder: "(open shift)",
+    colId: "ID",
+    colEmployee: "Employee",
+    colShiftTemplate: "Shift template",
+    colSource: "Source",
+    colLocked: "Locked",
+    yes: "Yes",
+    no: "No",
   },
 
   ui: {
