@@ -174,6 +174,13 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     # profile self-service (B21)
     "profile.read_self": frozenset({ADMIN, ANALYST, ESS}),
     "profile.update_self": frozenset({ADMIN, ANALYST, ESS}),
+    # swap requests (B22)
+    "swap_requests.read": frozenset({ADMIN, ANALYST}),
+    "swap_requests.decide": frozenset({ADMIN, ANALYST}),
+    "swap_requests.read_self": frozenset({ADMIN, ANALYST, ESS}),
+    "swap_requests.create_self": frozenset({ADMIN, ANALYST, ESS}),
+    "swap_requests.accept_self": frozenset({ADMIN, ANALYST, ESS}),
+    "swap_requests.withdraw_self": frozenset({ADMIN, ANALYST, ESS}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,

@@ -58,6 +58,7 @@ class ScheduleDefaultsSettings(StrictModel):
     publish_lead_days: int = Field(default=7, ge=0, le=30)
     auto_create_open_shifts: bool = False
     solver_time_cap_seconds: int = Field(default=60, ge=5, le=300)
+    swap_expiry_hours: int = Field(default=48, ge=1, le=336)
 
 
 class ScheduleConstraintsSettings(StrictModel):

@@ -42,6 +42,7 @@ from libreschedule.models.schedule import (
 )
 from libreschedule.models.setting import Setting
 from libreschedule.models.signup import SignupRequest, SignupStatus
+from libreschedule.models.swap import SwapKind, SwapRequest, SwapStatus
 from libreschedule.models.time_off import (
     PartialDay,
     TimeOffDay,
@@ -80,6 +81,9 @@ __all__ = [
     "JobRole",
     "JobStatus",
     "Notification",
+    "SwapKind",
+    "SwapRequest",
+    "SwapStatus",
     "PartialDay",
     "PatternAssignment",
     "Role",
