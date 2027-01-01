@@ -2182,6 +2182,14 @@ components:
         assignment_id:
           title: Assignment Id
           type: integer
+        change_kind:
+          anyOf:
+          - enum:
+            - new
+            - changed
+            type: string
+          - type: 'null'
+          title: Change Kind
         date:
           format: date
           title: Date
@@ -2266,6 +2274,71 @@ components:
           - type: 'null'
           title: Name
       title: NamedPatch
+      type: object
+    NotificationListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/NotificationOut'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        unread_count:
+          title: Unread Count
+          type: integer
+      required:
+      - items
+      - unread_count
+      title: NotificationListOut
+      type: object
+    NotificationOut:
+      properties:
+        body:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Body
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          title: Id
+          type: integer
+        kind:
+          title: Kind
+          type: string
+        link:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Link
+        payload:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Payload
+        read_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Read At
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+      required:
+      - id
+      - kind
+      - created_at
+      title: NotificationOut
       type: object
     OverrideCreateIn:
       properties:
@@ -2593,6 +2666,16 @@ components:
       - detail
       title: ProblemDocument
       type: object
+    ProfileUpdateIn:
+      properties:
+        display_name:
+          anyOf:
+          - maxLength: 255
+            type: string
+          - type: 'null'
+          title: Display Name
+      title: ProfileUpdateIn
+      type: object
     QueueCountsOut:
       properties:
         cancelled:
@@ -2616,6 +2699,15 @@ components:
           title: Succeeded
           type: integer
       title: QueueCountsOut
+      type: object
+    ReadAllOut:
+      properties:
+        updated:
+          title: Updated
+          type: integer
+      required:
+      - updated
+      title: ReadAllOut
       type: object
     ReadinessResponse:
       properties:
@@ -7363,6 +7455,158 @@ paths:
       tags:
       - workforce
       x-permission: employee_skills.read_self
+  /api/v1/me/notifications:
+    get:
+      operationId: me_notifications_list
+      parameters:
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: unread_only
+        required: false
+        schema:
+          default: false
+          title: Unread Only
+          type: boolean
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List my notifications
+      tags:
+      - notifications
+      x-permission: notifications.read_self
+  /api/v1/me/notifications/read-all:
+    post:
+      operationId: me_notifications_read_all
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadAllOut'
+          description: Successful Response
+      summary: Mark all my notifications read
+      tags:
+      - notifications
+      x-permission: notifications.update_self
+  /api/v1/me/notifications/{notification_id}:
+    get:
+      operationId: me_notifications_get
+      parameters:
+      - in: path
+        name: notification_id
+        required: true
+        schema:
+          title: Notification Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get one of my notifications
+      tags:
+      - notifications
+      x-permission: notifications.read_self
+  /api/v1/me/notifications/{notification_id}/read:
+    post:
+      operationId: me_notifications_read
+      parameters:
+      - in: path
+        name: notification_id
+        required: true
+        schema:
+          title: Notification Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Mark a notification read
+      tags:
+      - notifications
+      x-permission: notifications.update_self
+  /api/v1/me/profile:
+    get:
+      operationId: me_profile_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+      summary: Get my profile
+      tags:
+      - me
+      x-permission: profile.read_self
+    patch:
+      operationId: me_profile_update
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update my profile (self-only, no role escalation)
+      tags:
+      - me
+      x-permission: profile.update_self
   /api/v1/me/schedule:
     get:
       operationId: me_schedule_list
