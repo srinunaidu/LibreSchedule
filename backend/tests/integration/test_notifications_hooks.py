@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -150,7 +151,7 @@ def _mk_shift_template(client: TestClient, csrf: str, site_id: int) -> int:
 
 def _mk_employee(
     client: TestClient, csrf: str, site_id: int, team_id: int, role_id: int, number: str
-) -> dict:
+) -> dict[str, Any]:
     r = client.post(
         "/api/v1/employees",
         json={
@@ -165,7 +166,8 @@ def _mk_employee(
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
-    return r.json()
+    data: dict[str, Any] = r.json()
+    return data
 
 
 @requires_live_db
@@ -207,7 +209,9 @@ def test_publish_creates_notifications_for_affected_employees(client: TestClient
         assert len(rows) == 1
         assert rows[0].kind == "schedule_published"
         assert rows[0].link == "/my-schedule"
-        assert rows[0].payload["schedule_id"] == sid
+        payload = rows[0].payload
+        assert payload is not None
+        assert payload["schedule_id"] == sid
 
 
 @requires_live_db

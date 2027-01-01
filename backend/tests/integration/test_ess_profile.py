@@ -92,7 +92,12 @@ def test_profile_self_update_no_escalation(client: TestClient) -> None:
     # attempt to escalate role/employee_id should not change them
     r2 = client.patch(
         "/api/v1/me/profile",
-        json={"display_name": "New Name", "role_code": "admin", "employee_id": 999, "active": False},
+        json={
+            "display_name": "New Name",
+            "role_code": "admin",
+            "employee_id": 999,
+            "active": False,
+        },
         headers={"X-CSRF-Token": csrf},
     )
     assert r2.status_code == 200

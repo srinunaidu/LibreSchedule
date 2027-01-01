@@ -32,6 +32,7 @@ from libreschedule.models.schedule import (
     SolverRun,
 )
 from libreschedule.models.setting import Setting
+from libreschedule.services.notifications import notify_schedule_published
 from libreschedule.services.schedule import (
     add_assignment,
     archive_schedule,
@@ -53,7 +54,6 @@ from libreschedule.services.solver import (
     get_solver_run_or_404,
     mark_solver_run_cancelled,
 )
-from libreschedule.services.notifications import notify_schedule_published
 
 router = APIRouter(tags=["schedules"])
 
@@ -778,15 +778,18 @@ def me_schedule_list(
         rows = rows[:limit]
         next_cursor = _encode_cursor(rows[-1][0].id)
 
-    # B21: change/new badges derived from diff vs prior published version for same site/week.
+    # B21: change/new badges from diff vs prior PUBLISHED version (same site/week).
     prior_cache: dict[int, dict[tuple[int, str], int] | None] = {}
+
     def _prior_map(schedule: Schedule) -> dict[tuple[int, str], int] | None:
-        # Returns {(employee_id,date_iso): shift_template_id} for prior version, or None if first publish.
+        # {(employee_id,date_iso): shift_template_id} for prior published version.
         if schedule.id in prior_cache:
             return prior_cache[schedule.id]
         prior = None
         if schedule.supersedes_id is not None:
-            prior = db.get(Schedule, schedule.supersedes_id)
+            candidate = db.get(Schedule, schedule.supersedes_id)
+            if candidate is not None and candidate.status == ScheduleStatus.PUBLISHED:
+                prior = candidate
         if prior is None:
             prior = db.scalar(
                 select(Schedule)
@@ -794,6 +797,7 @@ def me_schedule_list(
                     Schedule.site_id == schedule.site_id,
                     Schedule.week_start == schedule.week_start,
                     Schedule.version < schedule.version,
+                    Schedule.status == ScheduleStatus.PUBLISHED,
                 )
                 .order_by(Schedule.version.desc())
                 .limit(1)
@@ -808,7 +812,9 @@ def me_schedule_list(
                 ScheduleAssignment.employee_id == ctx.user.employee_id,
             )
         ).all():
-            amap[(int(pa.employee_id), pa.date.isoformat())] = int(pa.shift_template_id)
+            if pa.employee_id is None or pa.shift_template_id is None:
+                continue
+            amap[(pa.employee_id, pa.date.isoformat())] = pa.shift_template_id
         prior_cache[schedule.id] = amap
         return amap
 
@@ -819,11 +825,13 @@ def me_schedule_list(
         if pmap is None:
             change_kind = "new"
         else:
-            key = (int(a.employee_id), a.date.isoformat())
+            if a.employee_id is None or a.shift_template_id is None:
+                continue
+            key = (a.employee_id, a.date.isoformat())
             prev = pmap.get(key)
             if prev is None:
                 change_kind = "new"
-            elif prev != int(a.shift_template_id):
+            elif prev != a.shift_template_id:
                 change_kind = "changed"
         items.append(
             MeScheduleItem(
