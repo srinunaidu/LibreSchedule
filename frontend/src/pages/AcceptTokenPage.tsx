@@ -8,6 +8,7 @@ import { resetCsrfToken } from "../api/csrf";
 import { meQueryKey } from "../auth/AuthProvider";
 import { roleHome } from "../auth/guards";
 import { Alert } from "../components/Alert";
+import { BrandLogo } from "../components/Brand";
 import { ErrorSummary, type FieldError } from "../components/ErrorSummary";
 import { strings } from "../i18n/strings";
 
@@ -70,6 +71,7 @@ export function AcceptTokenPage({ mode }: { mode: "invite" | "reset" }) {
   return (
     <div className="ls-auth">
       <div className="ls-auth-card">
+        <BrandLogo tone="light" className="ls-auth-logo" />
         <h1 className="ls-title">{copy.title}</h1>
         <p className="ls-subtitle">{copy.subtitle}</p>
         {banner ? <Alert kind="error">{banner}</Alert> : null}

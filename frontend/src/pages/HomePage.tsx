@@ -3,7 +3,8 @@ import { Link, Navigate } from "react-router";
 
 import { asRoleCode } from "../api";
 import { useAuth } from "../auth/AuthProvider";
-import { roleHome } from "../auth/guards";
+import { PageLoader, roleHome } from "../auth/guards";
+import { BrandLogo } from "../components/Brand";
 import { strings } from "../i18n/strings";
 
 function HeroIllustration() {
@@ -338,11 +339,7 @@ export function HomePage() {
   const { user, status } = useAuth();
 
   if (status === "loading") {
-    return (
-      <div className="ls-shell-loader" role="status">
-        <span className="ls-visually-hidden">{strings.common.loading}</span>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (user) {
@@ -358,19 +355,7 @@ export function HomePage() {
       <header className="ls-landing-nav">
         <div className="ls-landing-nav__inner">
           <Link className="ls-landing-brand" to="/" aria-label={strings.app.name}>
-            <span className="ls-landing-brand__mark" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-                <rect x="3" y="4" width="18" height="17" rx="3" fill="#1f5fbf" />
-                <path d="M8 2v4M16 2v4M3 9h18" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
-                <rect x="7" y="12" width="3" height="3" rx="0.7" fill="#ffffff" opacity="0.9" />
-                <rect x="12" y="12" width="5" height="3" rx="0.7" fill="#ffffff" opacity="0.55" />
-                <rect x="7" y="16.5" width="5" height="1.5" rx="0.7" fill="#ffffff" opacity="0.55" />
-              </svg>
-            </span>
-            <span className="ls-landing-brand__text">
-              <span className="ls-landing-brand__name">{strings.app.name}</span>
-              <span className="ls-landing-brand__tagline">{strings.app.tagline}</span>
-            </span>
+            <BrandLogo tone="light" className="ls-landing-brand__logo" />
           </Link>
 
           <nav className="ls-landing-nav__links" aria-label={strings.app.name}>
@@ -585,7 +570,7 @@ export function HomePage() {
       <footer className="ls-landing-footer">
         <div className="ls-landing-footer__inner">
           <div className="ls-landing-footer__brand">
-            <span className="ls-landing-footer__name">{strings.app.name}</span>
+            <BrandLogo tone="light" className="ls-landing-footer__logo" />
             <span className="ls-landing-footer__sep" aria-hidden="true">
               {"·"}
             </span>

@@ -6,6 +6,7 @@ import { orgApi, type OrgRow } from "../../api/org";
 import { workforceApi, type Row } from "../../api/workforce";
 import { unwrap } from "../../api/problems";
 import { Alert } from "../../components/Alert";
+import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { useAuth } from "../../auth/AuthProvider";
 import { AvailabilityPanel } from "../availability/AvailabilityPanel";
@@ -85,13 +86,15 @@ export function AssociateDetailPage() {
   const patternName = (pid: number) => patternItems.find((p) => p.id === pid)?.name ?? String(pid);
 
   return (
-    <div>
-      <h2>{employee.first_name} {employee.last_name} ({employee.employee_number})</h2>
+    <div className="ls-page-stack">
+      <PageHeader
+        title={`${employee.first_name} ${employee.last_name} (${employee.employee_number})`}
+      />
       {archived ? <Alert kind="info">{strings.workforce.archived}</Alert> : null}
       {msg ? <Alert kind="info">{msg}</Alert> : null}
       {err ? <Alert kind="error">{err}</Alert> : null}
 
-      <div role="tablist" aria-label={strings.workforce.title}>
+      <div className="ls-tabs" role="tablist" aria-label={strings.workforce.title}>
         {([
           ["overview", strings.workforce.overview],
           ["skills", strings.workforce.skills],
@@ -99,15 +102,24 @@ export function AssociateDetailPage() {
           ["availability", strings.workforce.availability],
           ["timeoff", strings.workforce.timeOff],
         ] as [Tab, string][]).map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} aria-controls={`tab-${k}`} id={`tabbtn-${k}`} type="button" onClick={() => setTab(k)}>
+          <button
+            key={k}
+            className={tab === k ? "ls-tabs__tab ls-tabs__tab--active" : "ls-tabs__tab"}
+            role="tab"
+            aria-selected={tab === k}
+            aria-controls={`tab-${k}`}
+            id={`tabbtn-${k}`}
+            type="button"
+            onClick={() => setTab(k)}
+          >
             {label}
           </button>
         ))}
       </div>
 
       {tab === "overview" ? (
-        <section role="tabpanel" id="tab-overview" aria-labelledby="tabbtn-overview">
-          <dl>
+        <section role="tabpanel" id="tab-overview" aria-labelledby="tabbtn-overview" className="ls-panel">
+          <dl className="ls-detail-grid">
             <dt>{strings.workforce.employeeNumber}</dt><dd>{employee.employee_number}</dd>
             <dt>{strings.workforce.email}</dt><dd>{employee.email ?? ""}</dd>
             <dt>{strings.workforce.site}</dt><dd>{String(employee.site_id)}</dd>
@@ -122,10 +134,10 @@ export function AssociateDetailPage() {
       ) : null}
 
       {tab === "skills" ? (
-        <section role="tabpanel" id="tab-skills" aria-labelledby="tabbtn-skills">
+        <section role="tabpanel" id="tab-skills" aria-labelledby="tabbtn-skills" className="ls-panel ls-page-stack">
           <h3>{strings.workforce.skills}</h3>
           {!archived ? (
-            <form onSubmit={addSkill} aria-label={strings.workforce.addSkill}>
+            <form className="ls-form-grid" onSubmit={addSkill} aria-label={strings.workforce.addSkill}>
               <label>{strings.workforce.skills}
                 <select value={skillId} onChange={(e) => setSkillId(e.target.value)} required>
                   <option value="">—</option>
@@ -137,7 +149,7 @@ export function AssociateDetailPage() {
             </form>
           ) : null}
           {skillItems.length === 0 ? <p>{strings.workforce.noSkills}</p> : (
-            <table>
+            <div className="ls-table-wrap"><table className="ls-table">
               <thead><tr><th>{strings.workforce.skills}</th><th>{strings.workforce.level}</th><th>{strings.common.actions}</th></tr></thead>
               <tbody>
                 {skillItems.map((s) => (
@@ -148,16 +160,16 @@ export function AssociateDetailPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       ) : null}
 
       {tab === "patterns" ? (
-        <section role="tabpanel" id="tab-patterns" aria-labelledby="tabbtn-patterns">
+        <section role="tabpanel" id="tab-patterns" aria-labelledby="tabbtn-patterns" className="ls-panel ls-page-stack">
           <h3>{strings.workforce.patternAssignments}</h3>
           {!archived ? (
-            <form onSubmit={addAssignment} aria-label={strings.workforce.assignPattern}>
+            <form className="ls-form-grid" onSubmit={addAssignment} aria-label={strings.workforce.assignPattern}>
               <label>{strings.workforce.pattern}
                 <select value={patternId} onChange={(e) => setPatternId(e.target.value)} required>
                   <option value="">—</option>
@@ -170,7 +182,7 @@ export function AssociateDetailPage() {
             </form>
           ) : null}
           {assignmentItems.length === 0 ? <p>{strings.workforce.noAssignments}</p> : (
-            <table>
+            <div className="ls-table-wrap"><table className="ls-table">
               <thead><tr><th>{strings.workforce.pattern}</th><th>{strings.workforce.effectiveFrom}</th><th>{strings.workforce.effectiveTo}</th><th>{strings.common.actions}</th></tr></thead>
               <tbody>
                 {assignmentItems.map((a) => (
@@ -182,20 +194,20 @@ export function AssociateDetailPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       ) : null}
 
       {tab === "availability" ? (
-        <section role="tabpanel" id="tab-availability" aria-labelledby="tabbtn-availability">
+        <section role="tabpanel" id="tab-availability" aria-labelledby="tabbtn-availability" className="ls-panel ls-page-stack">
           <h3>{strings.workforce.availability}</h3>
           <AvailabilityPanel mode={{ kind: "onbehalf", employeeId: id, canCreateDelete: canCreateDeleteAvailability, canEdit: canEditAvailability }} />
         </section>
       ) : null}
 
       {tab === "timeoff" ? (
-        <section role="tabpanel" id="tab-timeoff" aria-labelledby="tabbtn-timeoff">
+        <section role="tabpanel" id="tab-timeoff" aria-labelledby="tabbtn-timeoff" className="ls-panel ls-page-stack">
           <h3>{strings.workforce.timeOff}</h3>
           <p>{strings.workforce.timeOffPlaceholder}</p>
         </section>

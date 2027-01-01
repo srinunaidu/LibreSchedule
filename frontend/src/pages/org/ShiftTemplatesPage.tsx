@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
 
@@ -21,10 +22,10 @@ export function ShiftTemplatesPage() {
     if(res.ok){ setMsg(strings.org.saved); setEditing(null); await qc.invalidateQueries({queryKey:["org","shift-templates"]}); } else setErr(res.error.detail);
   }
   async function toggleArchive(row:OrgRow){ const res = row.archived_at? await orgApi.restore("shift-templates", row.id): await orgApi.archive("shift-templates", row.id); if(res.ok){ setMsg(row.archived_at?strings.org.restoredMsg:strings.org.archivedMsg); await qc.invalidateQueries({queryKey:["org","shift-templates"]}); } else setErr(res.error.detail); }
-  return <div>
-    <h2>{strings.org.shiftTemplatesTitle}</h2>
+  return <div className="ls-page-stack">
+    <PageHeader title={strings.org.shiftTemplatesTitle} />
     {msg?<Alert kind="info">{msg}</Alert>:null}{err?<Alert kind="error">{err}</Alert>:null}
-    <form onSubmit={save} aria-label={strings.org.shiftTemplatesTitle}>
+    <form className="ls-form-grid" onSubmit={save} aria-label={strings.org.shiftTemplatesTitle}>
       <label>{strings.org.site}<select value={form.site_id} onChange={(e)=>setForm({...form,site_id:e.target.value})} required><option value="">{strings.org.site}</option>{(sites.data?.items??[]).map((s:OrgRow)=><option key={s.id} value={s.id}>{s.code}</option>)}</select></label>
       <label>{strings.org.shiftBlock}<select value={form.shift_block_id} onChange={(e)=>setForm({...form,shift_block_id:e.target.value})} required><option value="">{strings.org.shiftBlock}</option>{(blocks.data?.items??[]).map((s:OrgRow)=><option key={s.id} value={s.id}>{s.code}</option>)}</select></label>
       <label>{strings.org.code}<input value={form.code} onChange={(e)=>setForm({...form,code:e.target.value})} required /></label>
@@ -40,8 +41,8 @@ export function ShiftTemplatesPage() {
     {list.isPending ? <p>{strings.common.loading}</p> : null}
     {list.isError ? <p>{strings.org.loadError}</p> : null}
     {list.data && list.data.items.length === 0 ? <p>{strings.org.empty}</p> : null}
-    {list.data && list.data.items.length > 0 ? <table><thead><tr><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.org.startTime}</th><th>{strings.org.endTime}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead><tbody>
+    {list.data && list.data.items.length > 0 ? <div className="ls-table-wrap"><table className="ls-table"><thead><tr><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.org.startTime}</th><th>{strings.org.endTime}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead><tbody>
       {list.data.items.map((row:OrgRow)=>(<tr key={row.id}><td>{row.code}</td><td>{row.name}</td><td>{row.start_time}</td><td>{row.end_time}</td><td>{row.archived_at?strings.org.archived:strings.org.active}</td><td><button type="button" onClick={()=>{setEditing(row.id); setForm({...row, site_id:String(row.site_id), shift_block_id:String(row.shift_block_id), required_skill_id: row.required_skill_id==null?"":String(row.required_skill_id)});}}>{strings.org.edit}</button> <button type="button" onClick={()=>void toggleArchive(row)}>{row.archived_at?strings.org.restore:strings.org.archive}</button></td></tr>))}
-    </tbody></table> : null}
+    </tbody></table></div> : null}
   </div>;
 }

@@ -3,7 +3,8 @@ import { Link, Navigate, useParams } from "react-router";
 
 import { asRoleCode } from "../api";
 import { useAuth } from "../auth/AuthProvider";
-import { roleHome } from "../auth/guards";
+import { PageLoader, roleHome } from "../auth/guards";
+import { BrandLogo } from "../components/Brand";
 import { strings } from "../i18n/strings";
 
 export function SignupReceivedPage() {
@@ -11,11 +12,7 @@ export function SignupReceivedPage() {
   const { user, status } = useAuth();
 
   if (status === "loading") {
-    return (
-      <div className="ls-shell-loader" role="status">
-        <span className="ls-visually-hidden">{strings.common.loading}</span>
-      </div>
-    );
+    return <PageLoader />;
   }
   if (user) {
     return <Navigate to={roleHome(asRoleCode(user.role_code))} replace />;
@@ -24,7 +21,7 @@ export function SignupReceivedPage() {
   return (
     <main className="ls-public-page" id="main-content">
       <div className="ls-public-card ls-public-card--narrow">
-        <p className="ls-eyebrow">{strings.app.name}</p>
+        <BrandLogo tone="light" className="ls-public-logo" />
         <h1 className="ls-public-title">{strings.signupReceived.title}</h1>
         <p className="ls-public-lead">{strings.signupReceived.heading}</p>
         <p>{strings.signupReceived.body}</p>

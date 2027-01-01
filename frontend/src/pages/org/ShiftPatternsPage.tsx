@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
 
@@ -32,10 +33,10 @@ export function ShiftPatternsPage() {
   function addSlot(){ setSlots((prev)=>[...prev,{week_index:0, weekday:1, shift_template_id:null}]); }
   async function saveSlots(){ if(selected==null) return; setMsg(null); setErr(null); const res = await orgApi.replaceSlots(selected, slots.map(s=>({week_index:Number(s.week_index), weekday:Number(s.weekday), shift_template_id: s.shift_template_id==null?null:Number(s.shift_template_id)}))); if(res.ok){ setMsg(strings.org.saved); setSlots(res.data as Slot[]);} else setErr(res.error.detail); }
 
-  return <div>
-    <h2>{strings.org.shiftPatternsTitle}</h2>
+  return <div className="ls-page-stack">
+    <PageHeader title={strings.org.shiftPatternsTitle} />
     {msg?<Alert kind="info">{msg}</Alert>:null}{err?<Alert kind="error">{err}</Alert>:null}
-    <form onSubmit={save} aria-label={strings.org.shiftPatternsTitle}>
+    <form className="ls-form-grid" onSubmit={save} aria-label={strings.org.shiftPatternsTitle}>
       <label>{strings.org.site}<select value={form.site_id} onChange={(e)=>setForm({...form,site_id:e.target.value})} required><option value="">{strings.org.site}</option>{(sites.data?.items??[]).map((s:OrgRow)=><option key={s.id} value={s.id}>{s.code}</option>)}</select></label>
       <label>{strings.org.team}<select value={form.team_id} onChange={(e)=>setForm({...form,team_id:e.target.value})}><option value="">{strings.org.off}</option>{(teams.data?.items??[]).map((s:OrgRow)=><option key={s.id} value={s.id}>{s.code}</option>)}</select></label>
       <label>{strings.org.code}<input value={form.code} onChange={(e)=>setForm({...form,code:e.target.value})} required /></label>
@@ -47,25 +48,25 @@ export function ShiftPatternsPage() {
     {list.isPending ? <p>{strings.common.loading}</p> : null}
     {list.isError ? <p>{strings.org.loadError}</p> : null}
     {list.data && list.data.items.length === 0 ? <p>{strings.org.empty}</p> : null}
-    {list.data && list.data.items.length > 0 ? <table><thead><tr><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.org.cycleWeeks}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead><tbody>
+    {list.data && list.data.items.length > 0 ? <div className="ls-table-wrap"><table className="ls-table"><thead><tr><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.org.cycleWeeks}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead><tbody>
       {list.data.items.map((row:OrgRow)=>(<tr key={row.id}><td>{row.code}</td><td>{row.name}</td><td>{row.cycle_weeks}</td><td>{row.archived_at?strings.org.archived:strings.org.active}</td><td>
         <button type="button" onClick={()=>{setEditing(row.id); setForm({site_id:String(row.site_id), team_id: row.team_id==null?"":String(row.team_id), code:row.code,name:row.name,cycle_weeks:row.cycle_weeks,anchor_date:row.anchor_date});}}>{strings.org.edit}</button>
         <button type="button" onClick={()=>void toggleArchive(row)}>{row.archived_at?strings.org.restore:strings.org.archive}</button>
         <button type="button" onClick={()=>void loadSlots(row.id)}>{strings.org.slots}</button>
       </td></tr>))}
-    </tbody></table> : null}
+    </tbody></table></div> : null}
 
-    {selected!=null ? <div>
+    {selected!=null ? <div className="ls-panel ls-page-stack">
       <h3>{strings.org.slots}</h3>
-      <button type="button" onClick={addSlot}>{strings.org.addSlot}</button>
-      <table><thead><tr><th>{strings.org.weekIndex}</th><th>{strings.org.weekday}</th><th>{strings.org.template}</th></tr></thead><tbody>
+      <button className="ls-button ls-button--secondary ls-button--sm" type="button" onClick={addSlot}>{strings.org.addSlot}</button>
+      <div className="ls-table-wrap"><table className="ls-table"><thead><tr><th>{strings.org.weekIndex}</th><th>{strings.org.weekday}</th><th>{strings.org.template}</th></tr></thead><tbody>
         {slots.map((s,i)=>(<tr key={`${i}-${s.week_index}-${s.weekday}`}>
           <td><input type="number" min={0} value={s.week_index} onChange={(e)=>updateSlot(i,{week_index:Number(e.target.value)})} /></td>
           <td><input type="number" min={1} max={7} value={s.weekday} onChange={(e)=>updateSlot(i,{weekday:Number(e.target.value)})} /></td>
           <td><select value={s.shift_template_id ?? ""} onChange={(e)=>updateSlot(i,{shift_template_id: e.target.value===""?null:Number(e.target.value)})}><option value="">{strings.org.off}</option>{(templates.data?.items??[]).map((t:OrgRow)=><option key={t.id} value={t.id}>{t.code}</option>)}</select></td>
         </tr>))}
-      </tbody></table>
-      <button type="button" onClick={()=>void saveSlots()}>{strings.org.saveSlots}</button>
+      </tbody></table></div>
+      <button className="ls-button ls-button--primary" type="button" onClick={()=>void saveSlots()}>{strings.org.saveSlots}</button>
     </div> : null}
   </div>;
 }

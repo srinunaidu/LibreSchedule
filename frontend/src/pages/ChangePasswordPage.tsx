@@ -8,6 +8,7 @@ import { resetCsrfToken } from "../api/csrf";
 import { meQueryKey, useAuth } from "../auth/AuthProvider";
 import { roleHome } from "../auth/guards";
 import { Alert } from "../components/Alert";
+import { BrandLogo } from "../components/Brand";
 import { ErrorSummary, type FieldError } from "../components/ErrorSummary";
 import { strings } from "../i18n/strings";
 
@@ -73,6 +74,7 @@ export function ChangePasswordPage() {
   return (
     <div className="ls-auth">
       <div className="ls-auth-card">
+        <BrandLogo tone="light" className="ls-auth-logo" />
         <h1 className="ls-title">{strings.changePassword.title}</h1>
         {user?.must_change_password ? (
           <Alert kind="warning">{strings.changePassword.mustChangeBanner}</Alert>

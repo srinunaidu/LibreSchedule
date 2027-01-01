@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
 import { ROLE_HOME, asRoleCode, type RoleCode } from "../api";
+import { BrandLogo } from "../components/Brand";
 import { strings } from "../i18n/strings";
 import { useAuth } from "./AuthProvider";
 
@@ -25,8 +26,13 @@ export function roleHome(role: RoleCode): string {
 
 export function PageLoader() {
   return (
-    <div className="ls-shell-loader" role="status">
-      <span className="ls-visually-hidden">{strings.common.loading}</span>
+    <div className="ls-shell-loader" role="status" aria-live="polite">
+      <div className="ls-loader-card">
+        <BrandLogo tone="light" className="ls-loader-logo" />
+        <span className="ls-loader-spinner" aria-hidden="true" />
+        <span className="ls-loader-text">{strings.app.tagline}</span>
+        <span className="ls-visually-hidden">{strings.common.loading}</span>
+      </div>
     </div>
   );
 }

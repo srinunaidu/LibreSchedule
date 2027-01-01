@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
 
@@ -24,11 +25,11 @@ export function ShiftBlocksPage() {
     const res = row.archived_at ? await orgApi.restore("shift-blocks", row.id) : await orgApi.archive("shift-blocks", row.id);
     if (res.ok) { setMsg(row.archived_at ? strings.org.restoredMsg : strings.org.archivedMsg); await qc.invalidateQueries({ queryKey:["org","shift-blocks"] }); } else setErr(res.error.detail);
   }
-  return <div>
-    <h2>{strings.org.shiftBlocksTitle}</h2>
+  return <div className="ls-page-stack">
+    <PageHeader title={strings.org.shiftBlocksTitle} />
     {msg ? <Alert kind="info">{msg}</Alert> : null}
     {err ? <Alert kind="error">{err}</Alert> : null}
-    <form onSubmit={save} aria-label={strings.org.shiftBlocksTitle}>
+    <form className="ls-form-grid" onSubmit={save} aria-label={strings.org.shiftBlocksTitle}>
       <label>{strings.org.site}<select value={form.site_id} onChange={(e)=>setForm({...form,site_id:e.target.value})} required><option value="">{strings.org.site}</option>{(sites.data?.items??[]).map((s:OrgRow)=><option key={s.id} value={s.id}>{s.code}</option>)}</select></label>
       <label>{strings.org.code}<input value={form.code} onChange={(e)=>setForm({...form,code:e.target.value})} required /></label>
       <label>{strings.org.name}<input value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} required /></label>
@@ -41,8 +42,8 @@ export function ShiftBlocksPage() {
     {list.isPending ? <p>{strings.common.loading}</p> : null}
     {list.isError ? <p>{strings.org.loadError}</p> : null}
     {list.data && list.data.items.length === 0 ? <p>{strings.org.empty}</p> : null}
-    {list.data && list.data.items.length > 0 ? <table><thead><tr><th>{strings.org.site}</th><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.org.windowStart}</th><th>{strings.org.windowEnd}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead><tbody>
+    {list.data && list.data.items.length > 0 ? <div className="ls-table-wrap"><table className="ls-table"><thead><tr><th>{strings.org.site}</th><th>{strings.org.code}</th><th>{strings.org.name}</th><th>{strings.org.windowStart}</th><th>{strings.org.windowEnd}</th><th>{strings.common.status}</th><th>{strings.common.actions}</th></tr></thead><tbody>
       {list.data.items.map((row:OrgRow)=>(<tr key={row.id}><td>{row.site_id}</td><td>{row.code}</td><td>{row.name}</td><td>{row.window_start}</td><td>{row.window_end}</td><td>{row.archived_at?strings.org.archived:strings.org.active}</td><td><button type="button" onClick={()=>{setEditing(row.id); setForm({site_id:String(row.site_id),code:row.code,name:row.name,window_start:row.window_start,window_end:row.window_end,sort_order:row.sort_order});}}>{strings.org.edit}</button> <button type="button" onClick={()=>void toggleArchive(row)}>{row.archived_at?strings.org.restore:strings.org.archive}</button></td></tr>))}
-    </tbody></table> : null}
+    </tbody></table></div> : null}
   </div>;
 }

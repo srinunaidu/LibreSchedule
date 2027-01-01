@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Link } from "react-router";
 
+import { BrandLogo } from "../components/Brand";
 import { strings } from "../i18n/strings";
 
 function ErrorCard({
@@ -17,6 +18,7 @@ function ErrorCard({
   return (
     <div className="ls-error-page">
       <div className="ls-error-card">
+        <BrandLogo tone="light" className="ls-error-logo" />
         <p className="ls-error-code">{code}</p>
         <h1 className="ls-error-title">{title}</h1>
         <p className="ls-error-body">{body}</p>

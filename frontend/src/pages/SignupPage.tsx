@@ -5,7 +5,8 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { asRoleCode } from "../api";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
-import { roleHome } from "../auth/guards";
+import { PageLoader, roleHome } from "../auth/guards";
+import { BrandLogo } from "../components/Brand";
 import { ErrorSummary, type FieldError } from "../components/ErrorSummary";
 import { strings } from "../i18n/strings";
 
@@ -20,11 +21,7 @@ export function SignupPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (status === "loading") {
-    return (
-      <div className="ls-shell-loader" role="status">
-        <span className="ls-visually-hidden">{strings.common.loading}</span>
-      </div>
-    );
+    return <PageLoader />;
   }
   if (user) {
     return <Navigate to={roleHome(asRoleCode(user.role_code))} replace />;
@@ -76,7 +73,7 @@ export function SignupPage() {
   return (
     <main className="ls-public-page" id="main-content">
       <div className="ls-public-card ls-public-card--narrow">
-        <p className="ls-eyebrow">{strings.app.name}</p>
+        <BrandLogo tone="light" className="ls-public-logo" />
         <h1 className="ls-public-title">{strings.signup.title}</h1>
         <p className="ls-public-lead">{strings.signup.subtitle}</p>
 

@@ -65,7 +65,7 @@ export function CreateUserPage() {
   }
 
   return (
-    <div>
+    <div className="ls-page-stack">
       <header className="ls-page-header">
         <div>
           <h2 className="ls-page-header__title">{strings.users.createUser}</h2>
@@ -91,7 +91,7 @@ export function CreateUserPage() {
           </button>
         </>
       ) : (
-        <form className="ls-form" onSubmit={onSubmit} noValidate>
+        <form className="ls-panel ls-form" onSubmit={onSubmit} noValidate>
           <ErrorSummary errors={fieldErrors} />
           <div className="ls-field">
             <label className="ls-label" htmlFor="create-email">

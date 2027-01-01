@@ -6,6 +6,7 @@ import { asRoleCode } from "../api";
 import { roleHome } from "../auth/guards";
 import { useAuth } from "../auth/AuthProvider";
 import { Alert } from "../components/Alert";
+import { BrandLogo } from "../components/Brand";
 import { ErrorSummary, type FieldError } from "../components/ErrorSummary";
 import { strings, t } from "../i18n/strings";
 
@@ -85,6 +86,7 @@ export function SignInPage() {
   return (
     <div className="ls-auth">
       <div className="ls-auth-card">
+        <BrandLogo tone="light" className="ls-auth-logo" />
         <h1 className="ls-title">{strings.signIn.title}</h1>
         <p className="ls-subtitle">{strings.signIn.subtitle}</p>
 
