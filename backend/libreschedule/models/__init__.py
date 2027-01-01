@@ -31,6 +31,15 @@ from libreschedule.models.org import (
     Skill,
     Team,
 )
+from libreschedule.models.schedule import (
+    ChangeRequestKind,
+    ChangeRequestStatus,
+    Schedule,
+    ScheduleAssignment,
+    ScheduleChangeRequest,
+    ScheduleStatus,
+    SolverRun,
+)
 from libreschedule.models.setting import Setting
 from libreschedule.models.signup import SignupRequest, SignupStatus
 from libreschedule.models.time_off import (
@@ -51,6 +60,8 @@ __all__ = [
     "AuditLog",
     "AvailabilityOverride",
     "AvailabilityRule",
+    "ChangeRequestKind",
+    "ChangeRequestStatus",
     "DemandHistory",
     "Employee",
     "Forecast",
@@ -74,6 +85,10 @@ __all__ = [
     "Role",
     "RuleKind",
     "Session",
+    "Schedule",
+    "ScheduleAssignment",
+    "ScheduleChangeRequest",
+    "ScheduleStatus",
     "Setting",
     "ShiftBlock",
     "ShiftPattern",
@@ -83,6 +98,7 @@ __all__ = [
     "SignupStatus",
     "Site",
     "Skill",
+    "SolverRun",
     "Team",
     "TimeOffDay",
     "TimeOffRequest",

@@ -638,7 +638,53 @@ def create_my_time_off(
         before=None,
         after=request_snapshot(row),
     )
-    return _req_out(row)
+    # B16/Q6: if request touches published assignments, create change request(s).
+    from datetime import timedelta
+
+    from libreschedule.models.schedule import ChangeRequestKind
+    from libreschedule.services.schedule import create_change_requests_for_published_impacts
+
+    dates = [
+        body.start_date + timedelta(days=i)
+        for i in range((body.end_date - body.start_date).days + 1)
+    ]
+    crs = create_change_requests_for_published_impacts(
+        db,
+        employee_id=employee_id,
+        dates=dates,
+        kind=ChangeRequestKind.TIME_OFF_TOUCH,
+        source_type="time_off_request",
+        source_id=row.id,
+        requested_by_user_id=ctx.user.id,
+    )
+    for cr in crs:
+        write_audit(
+            db,
+            action="schedule_change_request.create",
+            resource_type="schedule_change_request",
+            resource_id=cr.id,
+            before=None,
+            after={
+                "id": cr.id,
+                "schedule_id": cr.schedule_id,
+                "employee_id": cr.employee_id,
+                "kind": cr.kind.value,
+                "status": cr.status.value,
+                "source_type": cr.source_type,
+                "source_id": cr.source_id,
+            },
+            actor_user_id=ctx.user.id,
+            actor_role=ctx.user.role_code,
+            ip=client_ip(request),
+            user_agent=client_user_agent(request),
+            request_id=request_id(request),
+        )
+    out = _req_out(row)
+    if crs:
+        out["change_request_id"] = crs[0].id
+        out["change_request_ids"] = [c.id for c in crs]
+        out["message"] = "Time-off submitted; published shift impact requires Analyst review."
+    return out
 
 
 @router.post(
