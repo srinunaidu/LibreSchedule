@@ -165,6 +165,9 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "solver_runs.start": frozenset({ADMIN, ANALYST}),
     "solver_runs.cancel": frozenset({ADMIN, ANALYST}),
     "schedule_presets.apply": frozenset({ADMIN}),
+    # reports (B20)
+    "reports.read": frozenset({ADMIN, ANALYST}),
+    "reports.export": frozenset({ADMIN, ANALYST}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,
@@ -180,6 +183,7 @@ ANALYST_AUDIT_ACTION_PREFIXES: Final[frozenset[str]] = frozenset(
         "solver.",
         "availability.",
         "attendance.",
+        "report.",
     }
 )
 

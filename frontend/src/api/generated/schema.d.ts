@@ -1911,6 +1911,108 @@ export interface paths {
         patch: operations["pattern_assignments_update"];
         trace?: never;
     };
+    "/api/v1/reports/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Absences report (approved time off only) */
+        get: operations["reports_absences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coverage report (published schedules only) */
+        get: operations["reports_coverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/fill-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fill rate report (published schedules only) */
+        get: operations["reports_fill_rate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hours and overtime report (published schedules only, no monetary values) */
+        get: operations["reports_hours"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/scheduled-vs-actual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scheduled vs actual report (actual = approved time off only) */
+        get: operations["reports_scheduled_vs_actual"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{kind}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export report as CSV (published schedules only; audited) */
+        get: operations["reports_export_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedule-change-requests": {
         parameters: {
             query?: never;
@@ -4047,6 +4149,27 @@ export interface components {
              * @constant
              */
             status: "ready";
+        };
+        /** ReportResponse */
+        ReportResponse: {
+            /** Definition */
+            definition?: string | null;
+            /** Items */
+            items: {
+                [key: string]: unknown;
+            }[];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Summary */
+            summary: {
+                [key: string]: unknown;
+            };
+            /** Total */
+            total: number;
+        } & {
+            [key: string]: unknown;
         };
         /** ScheduleIn */
         ScheduleIn: {
@@ -9649,6 +9772,248 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PatternAssignmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_absences: {
+        parameters: {
+            query?: {
+                /** @description Site ID (required). */
+                site_id?: number | null;
+                /** @description Team ID (optional). */
+                team_id?: number | null;
+                /** @description Start date YYYY-MM-DD (inclusive). */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD (inclusive). */
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_coverage: {
+        parameters: {
+            query?: {
+                /** @description Site ID (required). */
+                site_id?: number | null;
+                /** @description Team ID (optional). */
+                team_id?: number | null;
+                /** @description Start date YYYY-MM-DD (inclusive). */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD (inclusive). */
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_fill_rate: {
+        parameters: {
+            query?: {
+                /** @description Site ID (required). */
+                site_id?: number | null;
+                /** @description Team ID (optional). */
+                team_id?: number | null;
+                /** @description Start date YYYY-MM-DD (inclusive). */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD (inclusive). */
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_hours: {
+        parameters: {
+            query?: {
+                /** @description Site ID (required). */
+                site_id?: number | null;
+                /** @description Team ID (optional). */
+                team_id?: number | null;
+                /** @description Start date YYYY-MM-DD (inclusive). */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD (inclusive). */
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_scheduled_vs_actual: {
+        parameters: {
+            query?: {
+                /** @description Site ID (required). */
+                site_id?: number | null;
+                /** @description Team ID (optional). */
+                team_id?: number | null;
+                /** @description Start date YYYY-MM-DD (inclusive). */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD (inclusive). */
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_export_csv: {
+        parameters: {
+            query?: {
+                /** @description Site ID (required). */
+                site_id?: number | null;
+                /** @description Team ID (optional). */
+                team_id?: number | null;
+                /** @description Start date YYYY-MM-DD (inclusive). */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD (inclusive). */
+                date_to?: string | null;
+                /** @description Export format (csv only). */
+                format?: string;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
