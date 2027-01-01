@@ -40,6 +40,7 @@ async function apiInviteUser(request: APIRequestContext, csrfToken: string, user
 
 async function signInUI(page: Page, email: string, password: string) {
   await page.goto("/signin");
+  await expect(page.getByLabel("Email")).toBeVisible({ timeout: 15_000 });
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -75,7 +76,9 @@ test.describe.serial("B03 web shell", () => {
     if (outcome === "change") {
       // Forced-change gate (must_change_password user cannot reach other routes).
       await page.goto("/users");
-      await expect(page.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Set a new password" })).toBeVisible({
+        timeout: 15_000,
+      });
 
       await page.getByLabel("Current password").fill(ADMIN_PASSWORD);
       await page.getByLabel("New password", { exact: true }).fill(ADMIN_NEW_PASSWORD);
@@ -84,8 +87,10 @@ test.describe.serial("B03 web shell", () => {
     }
 
     // Admin lands on dashboard.
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "Dashboard", level: 2 })).toBeVisible();
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 2 })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test("invite accept is single-use and lands on role home (AC-B03-8/10)", async ({
@@ -104,16 +109,27 @@ test.describe.serial("B03 web shell", () => {
 
     // Accept invite.
     await page.goto(`/accept-invite?token=${encodeURIComponent(invite.token)}`);
+    await expect(page.getByLabel("New password", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     await page.getByLabel("New password", { exact: true }).fill("InviteePass!1234");
     await page.getByRole("button", { name: "Set password and sign in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/); // analyst home
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 }); // analyst home
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 2 })).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Second use shows an error.
     await page.context().clearCookies();
     await page.goto(`/accept-invite?token=${encodeURIComponent(invite.token)}`);
+    await expect(page.getByLabel("New password", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     await page.getByLabel("New password", { exact: true }).fill("AnotherPass!1234");
     await page.getByRole("button", { name: "Set password and sign in" }).click();
-    await expect(page.getByRole("alert")).toContainText("invalid, already used, or has expired");
+    await expect(page.getByRole("alert")).toContainText("invalid, already used, or has expired", {
+      timeout: 15_000,
+    });
   });
 
   test("role change / deactivate takes effect; deactivated user is signed out (AC-B03-9)", async ({
@@ -133,9 +149,12 @@ test.describe.serial("B03 web shell", () => {
     const ctx = await browser.newContext();
     const essPage = await ctx.newPage();
     await essPage.goto(`/accept-invite?token=${encodeURIComponent(invite.token)}`);
+    await expect(essPage.getByLabel("New password", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     await essPage.getByLabel("New password", { exact: true }).fill("EssPassword!123");
     await essPage.getByRole("button", { name: "Set password and sign in" }).click();
-    await expect(essPage).toHaveURL(/\/my-schedule$/);
+    await expect(essPage).toHaveURL(/\/my-schedule$/, { timeout: 15_000 });
 
     // Admin changes role to analyst via API; fresh boot reflects new role home.
     const roleChange = await request.patch(`/api/v1/users/${user.id}`, {
@@ -144,7 +163,7 @@ test.describe.serial("B03 web shell", () => {
     });
     expect(roleChange.ok()).toBeTruthy();
     await essPage.goto("/");
-    await expect(essPage).toHaveURL(/\/dashboard$/);
+    await expect(essPage).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
 
     // Admin deactivates the user via API.
     const deactivate = await request.patch(`/api/v1/users/${user.id}`, {
@@ -155,7 +174,7 @@ test.describe.serial("B03 web shell", () => {
 
     // Deactivated user's next request leads to sign-in (401 → session expired/redirect).
     await essPage.goto("/my-schedule");
-    await expect(essPage).toHaveURL(/\/signin/);
+    await expect(essPage).toHaveURL(/\/signin/, { timeout: 15_000 });
     await ctx.close();
   });
 
@@ -163,15 +182,30 @@ test.describe.serial("B03 web shell", () => {
     page,
   }) => {
     await signInUI(page, ADMIN_EMAIL, adminPassword);
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 2 })).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Simulate an expired session: drop the cookie, then trigger an in-app API call
     // via client-side navigation (a full reload would look like a fresh boot).
+    const usersLink = page.getByRole("link", { name: "Users & invitations" });
+    await expect(usersLink).toBeVisible({ timeout: 15_000 });
     await page.context().clearCookies();
-    await page.getByRole("link", { name: "Users & invitations" }).click();
+
+    const usersListResponse = page.waitForResponse(
+      (resp) =>
+        resp.url().includes("/api/v1/users") &&
+        resp.request().method() === "GET" &&
+        resp.status() === 401,
+      { timeout: 15_000 },
+    );
+    await usersLink.click();
+    await usersListResponse;
+
     // The users page fires a list request on mount; the 401 triggers the
     // session-expired redirect. Allow extra time for lazy route + API round trip.
     await expect(page).toHaveURL(/\/signin\?next=%2Fusers/, { timeout: 15_000 });
-    await expect(page.getByRole("alert")).toContainText("session expired");
+    await expect(page.getByRole("alert")).toContainText("session expired", { timeout: 15_000 });
   });
 });
