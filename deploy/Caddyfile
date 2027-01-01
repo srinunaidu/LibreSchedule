@@ -36,6 +36,19 @@
 	# {path}/index.html serves prerendered public routes (e.g. /signin/index.html).
 	handle {
 		root * /srv
+
+		# Vite emits content-hashed assets; cache them aggressively.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		# Small crawl/social assets; short cache so updates appear quickly.
+		@seo_assets path /robots.txt /sitemap.xml /og-image.png /favicon.png /apple-touch-icon.png /brand/* /.well-known/*
+		header @seo_assets Cache-Control "public, max-age=300"
+
+		# Never let browsers serve a stale SPA/HTML shell after a deploy.
+		@html_shell not path /assets/* /robots.txt /sitemap.xml /og-image.png /favicon.png /apple-touch-icon.png /brand/* /.well-known/*
+		header @html_shell Cache-Control "no-store, max-age=0"
+
 		try_files {path} {path}/index.html /index.html
 		file_server
 	}
