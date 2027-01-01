@@ -3,11 +3,10 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import os
 from collections.abc import Iterator
 from datetime import date as _date
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
