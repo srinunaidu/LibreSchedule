@@ -11,6 +11,7 @@ from libreschedule.api.v1 import (
     availability,
     backups,
     demand,
+    forecasts,
     holidays,
     imports,
     jobs,
@@ -34,6 +35,7 @@ api_router.include_router(org.router)
 api_router.include_router(workforce.router)
 api_router.include_router(holidays.router)
 api_router.include_router(demand.router)
+api_router.include_router(forecasts.router)
 api_router.include_router(settings.router)
 api_router.include_router(availability.router)
 api_router.include_router(time_off.router)

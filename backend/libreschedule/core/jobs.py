@@ -150,6 +150,14 @@ def register_builtin_handlers() -> None:
     except Exception:
         logger.debug("b14_demand_handlers_not_registered", exc_info=True)
 
+    # B15 forecast handlers.
+    try:
+        from libreschedule.services.forecasting import register_forecast_handlers
+
+        register_forecast_handlers()
+    except Exception:
+        logger.debug("b15_forecast_handlers_not_registered", exc_info=True)
+
 
 def _handle_test_sleep(ctx: JobContext, job: Job) -> dict[str, Any]:
     """Test/demo handler: sleeps in short steps, supports cancel/progress.

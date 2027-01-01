@@ -141,6 +141,16 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "imports.commit": frozenset({ADMIN, ANALYST}),
     "imports.download": frozenset({ADMIN, ANALYST}),
     "imports.templates.read": frozenset({ADMIN, ANALYST}),
+    # forecasting (B15)
+    "forecast_runs.read": frozenset({ADMIN, ANALYST}),
+    "forecast_runs.create": frozenset({ADMIN, ANALYST}),
+    "forecast_runs.cancel": frozenset({ADMIN, ANALYST}),
+    "forecasts.read": frozenset({ADMIN, ANALYST}),
+    "forecast_evaluations.read": frozenset({ADMIN, ANALYST}),
+    "forecast_overrides.read": frozenset({ADMIN, ANALYST}),
+    "forecast_overrides.create": frozenset({ADMIN, ANALYST}),
+    "forecast_overrides.update": frozenset({ADMIN, ANALYST}),
+    "forecast_overrides.delete": frozenset({ADMIN, ANALYST}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,
