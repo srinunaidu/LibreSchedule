@@ -158,6 +158,14 @@ def register_builtin_handlers() -> None:
     except Exception:
         logger.debug("b15_forecast_handlers_not_registered", exc_info=True)
 
+    # B22 swap expiry handler.
+    try:
+        from libreschedule.services.swaps import register_swap_handlers
+
+        register_swap_handlers()
+    except Exception:
+        logger.debug("b22_swap_handlers_not_registered", exc_info=True)
+
     # B17 solver handlers.
     try:
         from libreschedule.services.solver import register_solver_handlers

@@ -506,6 +506,33 @@ components:
       - assignment_ids
       title: BulkAssignOut
       type: object
+    CandidateOut:
+      properties:
+        assignment_id:
+          title: Assignment Id
+          type: integer
+        date:
+          format: date
+          title: Date
+          type: string
+        employee_display_name:
+          title: Employee Display Name
+          type: string
+        shift_template_name:
+          title: Shift Template Name
+          type: string
+        team_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Team Name
+      required:
+      - employee_display_name
+      - date
+      - shift_template_name
+      - assignment_id
+      title: CandidateOut
+      type: object
     ChangePasswordRequest:
       properties:
         current_password:
@@ -714,16 +741,6 @@ components:
       required:
       - reachable
       title: DbStatusOut
-      type: object
-    DecisionIn:
-      properties:
-        decision_note:
-          anyOf:
-          - maxLength: 2000
-            type: string
-          - type: 'null'
-          title: Decision Note
-      title: DecisionIn
       type: object
     DemandBulkResult:
       properties:
@@ -2340,6 +2357,89 @@ components:
       - created_at
       title: NotificationOut
       type: object
+    OpenGiveawayOut:
+      properties:
+        assignment_id:
+          title: Assignment Id
+          type: integer
+        date:
+          title: Date
+          type: string
+        requester_employee_id:
+          title: Requester Employee Id
+          type: integer
+        schedule_id:
+          title: Schedule Id
+          type: integer
+        shift_template_id:
+          title: Shift Template Id
+          type: integer
+        shift_template_name:
+          title: Shift Template Name
+          type: string
+        swap_request_id:
+          title: Swap Request Id
+          type: integer
+        week_start:
+          title: Week Start
+          type: string
+      required:
+      - swap_request_id
+      - schedule_id
+      - assignment_id
+      - date
+      - shift_template_id
+      - shift_template_name
+      - week_start
+      - requester_employee_id
+      title: OpenGiveawayOut
+      type: object
+    OpenShiftOut:
+      properties:
+        assignment_id:
+          title: Assignment Id
+          type: integer
+        date:
+          title: Date
+          type: string
+        schedule_id:
+          title: Schedule Id
+          type: integer
+        shift_template_id:
+          title: Shift Template Id
+          type: integer
+        shift_template_name:
+          title: Shift Template Name
+          type: string
+        week_start:
+          title: Week Start
+          type: string
+      required:
+      - assignment_id
+      - schedule_id
+      - date
+      - shift_template_id
+      - shift_template_name
+      - week_start
+      title: OpenShiftOut
+      type: object
+    OpenShiftsOut:
+      properties:
+        giveaways:
+          items:
+            $ref: '#/components/schemas/OpenGiveawayOut'
+          title: Giveaways
+          type: array
+        open_shifts:
+          items:
+            $ref: '#/components/schemas/OpenShiftOut'
+          title: Open Shifts
+          type: array
+      required:
+      - open_shifts
+      - giveaways
+      title: OpenShiftsOut
+      type: object
     OverrideCreateIn:
       properties:
         date:
@@ -3905,6 +4005,154 @@ components:
       - created_at
       title: SolverRunOut
       type: object
+    SwapCreateIn:
+      properties:
+        kind:
+          $ref: '#/components/schemas/SwapKind'
+        reason:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
+        requester_assignment_id:
+          title: Requester Assignment Id
+          type: integer
+        target_assignment_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Target Assignment Id
+        target_employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Target Employee Id
+      required:
+      - requester_assignment_id
+      - kind
+      title: SwapCreateIn
+      type: object
+    SwapKind:
+      enum:
+      - swap
+      - giveaway
+      title: SwapKind
+      type: string
+    SwapListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SwapRequestOut'
+          title: Items
+          type: array
+        limit:
+          title: Limit
+          type: integer
+        offset:
+          title: Offset
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: SwapListOut
+      type: object
+    SwapRequestOut:
+      properties:
+        accepted_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Accepted At
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        decided_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Decided At
+        decided_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Decided By
+        decision_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Note
+        expires_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Expires At
+        id:
+          title: Id
+          type: integer
+        kind:
+          $ref: '#/components/schemas/SwapKind'
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        requester_assignment_id:
+          title: Requester Assignment Id
+          type: integer
+        requester_employee_id:
+          title: Requester Employee Id
+          type: integer
+        schedule_id:
+          title: Schedule Id
+          type: integer
+        status:
+          $ref: '#/components/schemas/SwapStatus'
+        target_assignment_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Target Assignment Id
+        target_employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Target Employee Id
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - schedule_id
+      - requester_employee_id
+      - requester_assignment_id
+      - kind
+      - status
+      - created_at
+      - updated_at
+      title: SwapRequestOut
+      type: object
+    SwapStatus:
+      enum:
+      - open
+      - accepted
+      - pending_approval
+      - approved
+      - declined
+      - withdrawn
+      - expired
+      title: SwapStatus
+      type: string
     SystemStatusOut:
       properties:
         db:
@@ -4355,6 +4603,26 @@ components:
           - type: 'null'
           title: Last Heartbeat At
       title: WorkerStatusOut
+      type: object
+    libreschedule__api__v1__swaps__DecisionIn:
+      properties:
+        decision_note:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Decision Note
+      title: DecisionIn
+      type: object
+    libreschedule__api__v1__time_off__DecisionIn:
+      properties:
+        decision_note:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Decision Note
+      title: DecisionIn
       type: object
 info:
   description: Self-hosted workforce scheduling API.
@@ -7568,6 +7836,62 @@ paths:
       tags:
       - notifications
       x-permission: notifications.update_self
+  /api/v1/me/open-shifts:
+    get:
+      operationId: me_open_shifts_list
+      parameters:
+      - in: query
+        name: schedule_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Schedule Id
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenShiftsOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List open shifts and giveaways
+      tags:
+      - swaps
+      x-permission: swap_requests.read_self
+  /api/v1/me/open-shifts/{assignment_id}/claim:
+    post:
+      operationId: me_open_shift_claim
+      parameters:
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Claim an open shift
+      tags:
+      - swaps
+      x-permission: swap_requests.accept_self
   /api/v1/me/profile:
     get:
       operationId: me_profile_get
@@ -7736,6 +8060,185 @@ paths:
       tags:
       - schedules
       x-permission: schedules.read_self
+  /api/v1/me/swap-candidates:
+    get:
+      operationId: me_swap_candidates_list
+      parameters:
+      - in: query
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: query
+        name: date
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date
+      - in: query
+        name: shift_template_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Template Id
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CandidateOut'
+                title: Response Me Swap Candidates List
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List eligible swap candidates (minimal view)
+      tags:
+      - swaps
+      x-permission: swap_requests.read_self
+  /api/v1/me/swap-requests:
+    get:
+      operationId: me_swap_requests_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/SwapRequestOut'
+                title: Response Me Swap Requests List
+                type: array
+          description: Successful Response
+      summary: List my swap requests
+      tags:
+      - swaps
+      x-permission: swap_requests.read_self
+    post:
+      operationId: me_swap_requests_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwapCreateIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create swap/giveaway request
+      tags:
+      - swaps
+      x-permission: swap_requests.create_self
+  /api/v1/me/swap-requests/{swap_id}:
+    get:
+      operationId: me_swap_requests_get
+      parameters:
+      - in: path
+        name: swap_id
+        required: true
+        schema:
+          title: Swap Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get my swap request
+      tags:
+      - swaps
+      x-permission: swap_requests.read_self
+  /api/v1/me/swap-requests/{swap_id}/accept:
+    post:
+      operationId: me_swap_requests_accept
+      parameters:
+      - in: path
+        name: swap_id
+        required: true
+        schema:
+          title: Swap Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Accept a swap/giveaway request
+      tags:
+      - swaps
+      x-permission: swap_requests.accept_self
+  /api/v1/me/swap-requests/{swap_id}/withdraw:
+    post:
+      operationId: me_swap_requests_withdraw
+      parameters:
+      - in: path
+        name: swap_id
+        required: true
+        schema:
+          title: Swap Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Withdraw my swap request
+      tags:
+      - swaps
+      x-permission: swap_requests.withdraw_self
   /api/v1/me/time-off:
     get:
       operationId: me_time_off_list
@@ -7825,7 +8328,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DecisionIn'
+              $ref: '#/components/schemas/libreschedule__api__v1__time_off__DecisionIn'
         required: true
       responses:
         '200':
@@ -10822,6 +11325,190 @@ paths:
       tags:
       - schedules
       x-permission: solver_runs.cancel
+  /api/v1/swap-requests:
+    get:
+      operationId: swap_requests_list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/SwapStatus'
+          - type: 'null'
+          title: Status
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: week_start
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Week Start
+      - in: query
+        name: kind
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/SwapKind'
+          - type: 'null'
+          title: Kind
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          title: Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List swap requests
+      tags:
+      - swaps
+      x-permission: swap_requests.read
+  /api/v1/swap-requests/{swap_id}:
+    get:
+      operationId: swap_requests_get
+      parameters:
+      - in: path
+        name: swap_id
+        required: true
+        schema:
+          title: Swap Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get swap request
+      tags:
+      - swaps
+      x-permission: swap_requests.read
+  /api/v1/swap-requests/{swap_id}/approve:
+    post:
+      operationId: swap_requests_approve
+      parameters:
+      - in: path
+        name: swap_id
+        required: true
+        schema:
+          title: Swap Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/libreschedule__api__v1__swaps__DecisionIn'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Approve swap request
+      tags:
+      - swaps
+      x-permission: swap_requests.decide
+  /api/v1/swap-requests/{swap_id}/decline:
+    post:
+      operationId: swap_requests_decline
+      parameters:
+      - in: path
+        name: swap_id
+        required: true
+        schema:
+          title: Swap Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/libreschedule__api__v1__swaps__DecisionIn'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequestOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Decline swap request
+      tags:
+      - swaps
+      x-permission: swap_requests.decide
   /api/v1/system/status:
     get:
       operationId: system_status
@@ -10996,7 +11683,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DecisionIn'
+              $ref: '#/components/schemas/libreschedule__api__v1__time_off__DecisionIn'
         required: true
       responses:
         '200':
@@ -11031,7 +11718,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DecisionIn'
+              $ref: '#/components/schemas/libreschedule__api__v1__time_off__DecisionIn'
         required: true
       responses:
         '200':
@@ -11066,7 +11753,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DecisionIn'
+              $ref: '#/components/schemas/libreschedule__api__v1__time_off__DecisionIn'
         required: true
       responses:
         '200':

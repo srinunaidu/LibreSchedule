@@ -1334,6 +1334,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/open-shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List open shifts and giveaways */
+        get: operations["me_open_shifts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/open-shifts/{assignment_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim an open shift */
+        post: operations["me_open_shift_claim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/profile": {
         parameters: {
             query?: never;
@@ -1397,6 +1431,92 @@ export interface paths {
         get: operations["me_schedule_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/swap-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List eligible swap candidates (minimal view) */
+        get: operations["me_swap_candidates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/swap-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List my swap requests */
+        get: operations["me_swap_requests_list"];
+        put?: never;
+        /** Create swap/giveaway request */
+        post: operations["me_swap_requests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/swap-requests/{swap_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my swap request */
+        get: operations["me_swap_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/swap-requests/{swap_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a swap/giveaway request */
+        post: operations["me_swap_requests_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/swap-requests/{swap_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw my swap request */
+        post: operations["me_swap_requests_withdraw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2547,6 +2667,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/swap-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List swap requests */
+        get: operations["swap_requests_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/swap-requests/{swap_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get swap request */
+        get: operations["swap_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/swap-requests/{swap_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve swap request */
+        post: operations["swap_requests_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/swap-requests/{swap_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline swap request */
+        post: operations["swap_requests_decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/status": {
         parameters: {
             query?: never;
@@ -3076,6 +3264,22 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** CandidateOut */
+        CandidateOut: {
+            /** Assignment Id */
+            assignment_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Employee Display Name */
+            employee_display_name: string;
+            /** Shift Template Name */
+            shift_template_name: string;
+            /** Team Name */
+            team_name?: string | null;
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -3181,11 +3385,6 @@ export interface components {
             migration_head?: string | null;
             /** Reachable */
             reachable: boolean;
-        };
-        /** DecisionIn */
-        DecisionIn: {
-            /** Decision Note */
-            decision_note?: string | null;
         };
         /** DemandBulkResult */
         DemandBulkResult: {
@@ -4060,6 +4259,47 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** OpenGiveawayOut */
+        OpenGiveawayOut: {
+            /** Assignment Id */
+            assignment_id: number;
+            /** Date */
+            date: string;
+            /** Requester Employee Id */
+            requester_employee_id: number;
+            /** Schedule Id */
+            schedule_id: number;
+            /** Shift Template Id */
+            shift_template_id: number;
+            /** Shift Template Name */
+            shift_template_name: string;
+            /** Swap Request Id */
+            swap_request_id: number;
+            /** Week Start */
+            week_start: string;
+        };
+        /** OpenShiftOut */
+        OpenShiftOut: {
+            /** Assignment Id */
+            assignment_id: number;
+            /** Date */
+            date: string;
+            /** Schedule Id */
+            schedule_id: number;
+            /** Shift Template Id */
+            shift_template_id: number;
+            /** Shift Template Name */
+            shift_template_name: string;
+            /** Week Start */
+            week_start: string;
+        };
+        /** OpenShiftsOut */
+        OpenShiftsOut: {
+            /** Giveaways */
+            giveaways: components["schemas"]["OpenGiveawayOut"][];
+            /** Open Shifts */
+            open_shifts: components["schemas"]["OpenShiftOut"][];
+        };
         /** OverrideCreateIn */
         OverrideCreateIn: {
             /**
@@ -4909,6 +5149,78 @@ export interface components {
             /** Week Start */
             week_start?: string | null;
         };
+        /** SwapCreateIn */
+        SwapCreateIn: {
+            kind: components["schemas"]["SwapKind"];
+            /** Reason */
+            reason?: string | null;
+            /** Requester Assignment Id */
+            requester_assignment_id: number;
+            /** Target Assignment Id */
+            target_assignment_id?: number | null;
+            /** Target Employee Id */
+            target_employee_id?: number | null;
+        };
+        /**
+         * SwapKind
+         * @enum {string}
+         */
+        SwapKind: "swap" | "giveaway";
+        /** SwapListOut */
+        SwapListOut: {
+            /** Items */
+            items: components["schemas"]["SwapRequestOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** SwapRequestOut */
+        SwapRequestOut: {
+            /** Accepted At */
+            accepted_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Decided By */
+            decided_by?: number | null;
+            /** Decision Note */
+            decision_note?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Id */
+            id: number;
+            kind: components["schemas"]["SwapKind"];
+            /** Reason */
+            reason?: string | null;
+            /** Requester Assignment Id */
+            requester_assignment_id: number;
+            /** Requester Employee Id */
+            requester_employee_id: number;
+            /** Schedule Id */
+            schedule_id: number;
+            status: components["schemas"]["SwapStatus"];
+            /** Target Assignment Id */
+            target_assignment_id?: number | null;
+            /** Target Employee Id */
+            target_employee_id?: number | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * SwapStatus
+         * @enum {string}
+         */
+        SwapStatus: "open" | "accepted" | "pending_approval" | "approved" | "declined" | "withdrawn" | "expired";
         /** SystemStatusOut */
         SystemStatusOut: {
             db: components["schemas"]["DbStatusOut"];
@@ -5164,6 +5476,16 @@ export interface components {
             healthy: boolean;
             /** Last Heartbeat At */
             last_heartbeat_at?: string | null;
+        };
+        /** DecisionIn */
+        libreschedule__api__v1__swaps__DecisionIn: {
+            /** Decision Note */
+            decision_note?: string | null;
+        };
+        /** DecisionIn */
+        libreschedule__api__v1__time_off__DecisionIn: {
+            /** Decision Note */
+            decision_note?: string | null;
         };
     };
     responses: never;
@@ -8276,6 +8598,68 @@ export interface operations {
             };
         };
     };
+    me_open_shifts_list: {
+        parameters: {
+            query?: {
+                schedule_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenShiftsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_open_shift_claim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_profile_get: {
         parameters: {
             query?: never;
@@ -8427,6 +8811,187 @@ export interface operations {
             };
         };
     };
+    me_swap_candidates_list: {
+        parameters: {
+            query: {
+                schedule_id: number;
+                date?: string | null;
+                shift_template_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_swap_requests_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"][];
+                };
+            };
+        };
+    };
+    me_swap_requests_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_swap_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                swap_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_swap_requests_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                swap_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_swap_requests_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                swap_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_time_off_list: {
         parameters: {
             query?: {
@@ -8508,7 +9073,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionIn"];
+                "application/json": components["schemas"]["libreschedule__api__v1__time_off__DecisionIn"];
             };
         };
         responses: {
@@ -11320,6 +11885,147 @@ export interface operations {
             };
         };
     };
+    swap_requests_list: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SwapStatus"] | null;
+                site_id?: number | null;
+                week_start?: string | null;
+                kind?: components["schemas"]["SwapKind"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                swap_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_requests_approve: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                swap_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["libreschedule__api__v1__swaps__DecisionIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_requests_decline: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                swap_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["libreschedule__api__v1__swaps__DecisionIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     system_status: {
         parameters: {
             query?: never;
@@ -11464,7 +12170,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionIn"];
+                "application/json": components["schemas"]["libreschedule__api__v1__time_off__DecisionIn"];
             };
         };
         responses: {
@@ -11501,7 +12207,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionIn"];
+                "application/json": components["schemas"]["libreschedule__api__v1__time_off__DecisionIn"];
             };
         };
         responses: {
@@ -11538,7 +12244,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionIn"];
+                "application/json": components["schemas"]["libreschedule__api__v1__time_off__DecisionIn"];
             };
         };
         responses: {

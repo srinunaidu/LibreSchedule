@@ -10,15 +10,29 @@ import { strings } from "../../i18n/strings";
 import { makeUser, renderWithRouter } from "../../test/testUtils";
 
 describe("B21 ESS smoke", () => {
-  it("renders swaps placeholder (read-only)", async () => {
+  it("renders swaps page (B22)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/v1/me/swap-requests")) {
+          return new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.includes("/api/v1/me/open-shifts")) {
+          return new Response(JSON.stringify({ open_shifts: [], giveaways: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response(JSON.stringify({ detail: "not found" }), { status: 404, headers: { "Content-Type": "application/json" } });
+      }) as unknown as typeof fetch,
+    );
     renderWithRouter(
       <Routes>
         <Route path="/me/swaps" element={<SwapsPlaceholderPage />} />
       </Routes>,
       { initialPath: "/me/swaps", user: makeUser({ role_code: "ess" }) },
     );
-    expect(await screen.findByText(strings.swapsPlaceholder.emptyTitle)).toBeInTheDocument();
-    expect(screen.getByText(strings.swapsPlaceholder.emptyBody)).toBeInTheDocument();
+    expect(await screen.findByText(strings.swaps.title)).toBeInTheDocument();
+    expect(await screen.findByText(strings.swaps.emptyMine)).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("renders notifications inbox", async () => {
