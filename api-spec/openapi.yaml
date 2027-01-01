@@ -3497,6 +3497,46 @@ components:
           title: Timezone
       title: SitePatch
       type: object
+    SiteWeekSolverRunCreateIn:
+      properties:
+        demand_source:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Demand Source
+        forecast_run_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Forecast Run Id
+        hours_deviation_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Hours Deviation Enabled
+        max_consecutive_days:
+          anyOf:
+          - maximum: 7.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Max Consecutive Days
+        site_week_time_limit_s:
+          anyOf:
+          - maximum: 3600.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Site Week Time Limit S
+        time_limit_s:
+          anyOf:
+          - maximum: 60.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Time Limit S
+      title: SiteWeekSolverRunCreateIn
+      type: object
     SkillOut:
       properties:
         archived_at:
@@ -9607,6 +9647,47 @@ paths:
       tags:
       - schedules
       x-permission: schedules.publish
+  /api/v1/schedules/{schedule_id}/solve:
+    post:
+      operationId: schedules_solve_site_week
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteWeekSolverRunCreateIn'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolverRunCreateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Start a site-week solver orchestration run
+      tags:
+      - schedules
+      x-permission: solver_runs.start
   /api/v1/settings:
     get:
       operationId: settings_list

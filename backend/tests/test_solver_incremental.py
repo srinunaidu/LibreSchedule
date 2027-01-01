@@ -100,7 +100,13 @@ def test_incremental_regenerate_only_target_team() -> None:
         t2 = Team(site_id=site.id, code="T2", name="T2")
         db.add_all([t1, t2])
         db.flush()
-        block = ShiftBlock(site_id=site.id, code="DAY", name="Day")
+        block = ShiftBlock(
+            site_id=site.id,
+            code="DAY",
+            name="Day",
+            window_start=time(9, 0),
+            window_end=time(17, 0),
+        )
         db.add(block)
         db.flush()
         tmpl = ShiftTemplate(
@@ -119,11 +125,15 @@ def test_incremental_regenerate_only_target_team() -> None:
             site_id=site.id, team_id=t1.id, job_role_id=role.id,
             employee_number="E1", first_name="A", last_name="A",
             employment_status=EmploymentStatus.ACTIVE,
+            contracted_hours_per_week=40,
+            max_hours_per_week=40,
         )
         e2 = Employee(
             site_id=site.id, team_id=t2.id, job_role_id=role.id,
             employee_number="E2", first_name="B", last_name="B",
             employment_status=EmploymentStatus.ACTIVE,
+            contracted_hours_per_week=40,
+            max_hours_per_week=40,
         )
         db.add_all([e1, e2])
         db.flush()

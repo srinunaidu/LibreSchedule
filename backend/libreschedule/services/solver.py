@@ -2257,18 +2257,79 @@ def solve_site_week(
             pct = int((completed / total) * 100) if total else 100
             job_context.set_progress(pct, f"{completed}/{total} team-weeks")
 
-    def _cancelled() -> bool:
-        if shared_cancel.is_set():
-            return True
+    def _explicit_cancel_requested() -> bool:
         if job_context is not None and job_context.cancel_requested():
-            shared_cancel.set()
             return True
         if job is not None:
             db.refresh(job, attribute_names=["cancel_requested"])
             if bool(job.cancel_requested):
-                shared_cancel.set()
                 return True
         return False
+
+    def _cap_hit() -> bool:
+        return time.monotonic() >= deadline
+
+    def _stop_reason() -> str:
+        return "cancelled" if _explicit_cancel_requested() else "site_week_time_cap"
+
+    def _should_stop() -> bool:
+        if shared_cancel.is_set():
+            return True
+        if _explicit_cancel_requested():
+            shared_cancel.set()
+            return True
+        if _cap_hit():
+            # cap hit: stop dispatching but do not conflate with explicit cancel
+            shared_cancel.set()
+            return True
+        return False
+
+    def _append_result(res: dict[str, Any]) -> None:
+        nonlocal completed
+        team_results.append(res)
+        completed += 1
+
+    def _drain_pending_futures(pending_map: dict[Any, int], *, reason: str) -> None:
+        # Signal stop; do not start new ones. Wait bounded for in-flight futures
+        # so they can observe cancel (best-effort, <=15s, within remaining budget).
+        shared_cancel.set()
+        if not pending_map:
+            return
+        remaining_budget = max(0.0, deadline - time.monotonic())
+        wait_s = min(15.0, remaining_budget if remaining_budget > 0 else 5.0)
+        end_wait = time.monotonic() + wait_s
+        for fut, tid in list(pending_map.items()):
+            if fut.done():
+                pending_map.pop(fut, None)
+                try:
+                    res = fut.result()
+                except JobCancelled:
+                    res = {"team_id": tid, "status": "cancelled", "error": reason}
+                except Exception as exc:  # pragma: no cover
+                    from libreschedule.core.jobs import sanitize_error
+
+                    res = {"team_id": tid, "status": "failed", "error": sanitize_error(exc)}
+                _append_result(res)
+                continue
+            # still running: wait bounded
+            remaining = max(0.0, end_wait - time.monotonic())
+            try:
+                res = fut.result(timeout=remaining)
+                pending_map.pop(fut, None)
+                _append_result(res)
+            except Exception:
+                pending_map.pop(fut, None)
+                if fut.done() and not fut.cancelled():
+                    try:
+                        res = fut.result()
+                    except Exception as exc:  # pragma: no cover
+                        from libreschedule.core.jobs import sanitize_error
+
+                        res = {"team_id": tid, "status": "failed", "error": sanitize_error(exc)}
+                    _append_result(res)
+                else:
+                    fut.cancel()
+                    _append_result({"team_id": tid, "status": "cancelled", "error": reason})
 
     if total == 0:
         _progress()
@@ -2299,9 +2360,7 @@ def solve_site_week(
 
             # prime
             for _ in range(parallelism):
-                if _cancelled():
-                    break
-                if time.monotonic() >= deadline:
+                if _should_stop():
                     break
                 if not _submit_next():
                     break
@@ -2309,126 +2368,83 @@ def solve_site_week(
             while pending:
                 # wait for at least one to complete, but also enforce overall cap
                 remaining_cap = max(0.0, deadline - time.monotonic())
-                done = None
+                done_fut = None
                 try:
                     for fut in as_completed(list(pending.keys()), timeout=max(0.1, remaining_cap)):
-                        done = fut
+                        done_fut = fut
                         break
                 except Exception:
-                    done = None
-                if done is None:
-                    shared_cancel.set()
-                    for pfut in list(pending.keys()):
-                        tid2 = pending.pop(pfut)
-                        if pfut.done() and not pfut.cancelled():
-                            try:
-                                res = pfut.result()
-                            except Exception as exc:
-                                from libreschedule.core.jobs import sanitize_error
-                                res = {
-                                    "team_id": tid2,
-                                    "status": "failed",
-                                    "error": sanitize_error(exc),
-                                }
-                            team_results.append(res)
-                        else:
-                            team_results.append(
-                                {
-                                    "team_id": tid2,
-                                    "status": "cancelled",
-                                    "error": "site_week_time_cap",
-                                }
-                            )
-                        completed += 1
+                    done_fut = None
+
+                if done_fut is None:
+                    # cap/budget wait expired: stop and drain
+                    reason = _stop_reason()
+                    _drain_pending_futures(pending, reason=reason)
                     _progress()
                     break
-                else:
-                    tid = pending.pop(done)
-                    try:
-                        res = done.result()
-                    except Exception as exc:  # pragma: no cover
-                        from libreschedule.core.jobs import sanitize_error
 
-                        res = {"team_id": tid, "status": "failed", "error": sanitize_error(exc)}
-                    team_results.append(res)
-                    completed += 1
-                    _progress()
-                    # persist progress on aggregate run
-                    run.stats = {
-                        "kind": "site_week",
-                        "teams_total": total,
-                        "completed": completed,
-                        "team_results": list(team_results),
-                    }
-                    db.flush()
+                tid = pending.pop(done_fut)
+                try:
+                    res = done_fut.result()
+                except Exception as exc:  # pragma: no cover
+                    from libreschedule.core.jobs import sanitize_error
+
+                    res = {"team_id": tid, "status": "failed", "error": sanitize_error(exc)}
+                _append_result(res)
+                _progress()
+                # persist progress on aggregate run (preserve aggregate fields)
+                run.stats = {
+                    **(run.stats or {}),
+                    "kind": "site_week",
+                    "teams_total": total,
+                    "completed": completed,
+                    "team_results": list(team_results),
+                    "cancelled": bool(_explicit_cancel_requested()),
+                }
+                db.flush()
 
                 # if cancelled or cap hit, stop dispatching remaining
-                if _cancelled() or time.monotonic() >= deadline:
-                    shared_cancel.set()
-                    # cancel pending futures (best-effort; running threads are cooperative)
-                    for fut in pending:
-                        fut.cancel()
-                    # drain already-finished ones
-                    for fut in list(pending.keys()):
-                        tid = pending.pop(fut)
-                        if fut.done() and not fut.cancelled():
-                            try:
-                                res = fut.result()
-                            except Exception as exc:
-                                from libreschedule.core.jobs import sanitize_error
-
-                                res = {
-                                "team_id": tid,
-                                "status": "failed",
-                                "error": sanitize_error(exc),
-                            }
-                            team_results.append(res)
-                            completed += 1
-                        else:
-                            reason = (
-                                "site_week_time_cap"
-                                if time.monotonic() >= deadline and not _cancelled()
-                                else "cancelled"
-                            )
-                            team_results.append(
-                                {"team_id": tid, "status": "cancelled", "error": reason}
-                            )
-                            completed += 1
+                if _explicit_cancel_requested() or _cap_hit() or shared_cancel.is_set():
+                    reason = _stop_reason()
+                    _drain_pending_futures(pending, reason=reason)
                     _progress()
                     break
 
                 # dispatch next if budget allows
-                if not _cancelled() and time.monotonic() < deadline:
+                if not _should_stop():
                     _submit_next()
 
         # mark any teams never submitted (cap/cancel before dispatch)
-        submitted_ids = {r.get("team_id") for r in team_results}
+        submitted_ids = {int(r["team_id"]) for r in team_results if "team_id" in r}
         for tid in team_ids:
             if tid not in submitted_ids:
-                reason = "cancelled" if _cancelled() else "site_week_time_cap"
+                reason = _stop_reason()
                 team_results.append({"team_id": tid, "status": "cancelled", "error": reason})
                 completed += 1
 
     # final aggregate
     wall = time.monotonic() - start_mon
-    # normalize: if cancelled, mark non-succeeded as cancelled where appropriate
-    if _cancelled():
+    explicit_cancel = _explicit_cancel_requested()
+    # normalize: if explicit cancel, mark non-succeeded as cancelled where appropriate
+    if explicit_cancel:
         for r in team_results:
             if r.get("status") not in {"succeeded", "failed"}:
                 r["status"] = "cancelled"
+                r["error"] = "cancelled"
     agg = _aggregate_site_week_stats(team_results=team_results, teams_total=total, wall_time_s=wall)
     agg["parallelism"] = parallelism
     agg["site_week_time_limit_s"] = site_week_cap_s
-    agg["cancelled"] = bool(_cancelled())
-    run.stats = agg
+    agg["cancelled"] = bool(explicit_cancel)
     run.objective_value = None
     run.finished_at = utcnow()
     # determine status
-    if _cancelled():
+    if explicit_cancel:
         run.status = "cancelled"
+        run.stats = agg
     elif any(r.get("status") == "failed" for r in team_results):
         # partial failure: mark failed but keep per-team results
         run.status = "failed"
+        run.stats = agg
     elif any(r.get("status") == "cancelled" for r in team_results):
         # cap-hit teams marked cancelled but no explicit cancel
         run.status = "failed"
@@ -2436,6 +2452,7 @@ def solve_site_week(
         run.stats = agg
     else:
         run.status = "succeeded"
+        run.stats = agg
 
     schedule.solver_run_id = run.id
     db.flush()

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import os
 from collections.abc import Iterator
 from datetime import date as _date
@@ -13,6 +15,7 @@ from libreschedule.api.v1 import auth as auth_module
 from libreschedule.core.jobs import JobContext, get_handler, register_builtin_handlers
 from libreschedule.core.security import hash_password
 from libreschedule.db import get_engine
+from libreschedule.models.job import Job
 from libreschedule.services.solver import (
     KIND_SOLVER_RUN_SITE_WEEK,
     enqueue_site_week_solver_run,
@@ -203,13 +206,15 @@ def test_site_week_fanout_creates_per_team_runs(client: TestClient) -> None:
 
     # execute handler directly (simulates worker)
     with OrmSession(get_engine()) as db:
-        job = db.get(__import__("libreschedule.models.job", fromlist=["Job"]).Job, job_id)
-        assert job is not None
-        ctx = JobContext(db=db, job=job, worker_id="test-worker")
+        job_row = db.get(Job, job_id)
+        assert job_row is not None
+        ctx = JobContext(db=db, job=job_row, worker_id="test-worker")
         handler = get_handler(KIND_SOLVER_RUN_SITE_WEEK)
         assert handler is not None
-        summary = handler(ctx, job)
+        summary_raw = handler(ctx, job_row)
         db.commit()
+    assert isinstance(summary_raw, dict)
+    summary: dict[str, Any] = summary_raw
 
     assert summary["kind"] == "site_week"
     assert summary["teams_total"] == 2
@@ -225,10 +230,13 @@ def test_site_week_fanout_creates_per_team_runs(client: TestClient) -> None:
         agg = db.get(SolverRun, agg_run_id)
         assert agg is not None
         assert agg.status == "succeeded"
-        assert agg.params["kind"] == "site_week"
-        assert agg.stats["teams_total"] == 2
-        assert len(agg.stats["team_results"]) == 2
-        team_run_ids = {r["solver_run_id"] for r in agg.stats["team_results"]}
+        params: dict[str, Any] = dict(agg.params or {})
+        stats: dict[str, Any] = dict(agg.stats or {})
+        assert params["kind"] == "site_week"
+        assert stats["teams_total"] == 2
+        team_results = list(stats["team_results"])
+        assert len(team_results) == 2
+        team_run_ids = {r["solver_run_id"] for r in team_results}
         per_team = [r for r in runs if r.id != agg_run_id]
         assert {r.id for r in per_team} == team_run_ids
         assert all((r.params or {}).get("team_id") in team_ids for r in per_team)
@@ -301,13 +309,13 @@ def test_site_week_cancel_stops(client: TestClient) -> None:
     from libreschedule.core.jobs import JobCancelled
 
     with OrmSession(get_engine()) as db:
-        job = db.get(__import__("libreschedule.models.job", fromlist=["Job"]).Job, job_id)
-        assert job is not None
-        ctx = JobContext(db=db, job=job, worker_id="test-worker")
+        job_row = db.get(Job, job_id)
+        assert job_row is not None
+        ctx = JobContext(db=db, job=job_row, worker_id="test-worker")
         handler = get_handler(KIND_SOLVER_RUN_SITE_WEEK)
         assert handler is not None
         with pytest.raises(JobCancelled):
-            handler(ctx, job)
+            handler(ctx, job_row)
         db.commit()
 
     with OrmSession(get_engine()) as db:
@@ -316,4 +324,5 @@ def test_site_week_cancel_stops(client: TestClient) -> None:
         agg = db.get(SolverRun, agg_run_id)
         assert agg is not None
         assert agg.status == "cancelled"
-        assert (agg.stats or {}).get("cancelled") is True
+        stats: dict[str, Any] = dict(agg.stats or {})
+        assert stats.get("cancelled") is True
