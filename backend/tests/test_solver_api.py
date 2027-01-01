@@ -174,7 +174,7 @@ def test_solver_rbac_ess_denied(client: TestClient) -> None:
     scheds = client.get("/api/v1/schedules")
     schedule_id = scheds.json()["items"][0]["id"]
 
-    _create_user("ess@example.com", "employee")
+    _create_user("ess@example.com", "ess")
     _login(client, "ess@example.com")
     csrf2 = _csrf(client)
     r = client.post(

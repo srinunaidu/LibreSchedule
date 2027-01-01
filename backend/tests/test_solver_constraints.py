@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from typing import Any
 
 from libreschedule.models.availability import RuleKind
 from libreschedule.models.time_off import PartialDay
@@ -10,6 +11,7 @@ from libreschedule.services.solver import (
     DemandInput,
     EmpInput,
     LockedAssignment,
+    SolveResult,
     TmplInput,
     solve_team_week_core,
 )
@@ -70,9 +72,9 @@ def _solve(
     employees: list[EmpInput],
     templates: list[TmplInput],
     demand: list[DemandInput],
-    **kw,
-):
-    base = dict(
+    **kw: Any,
+) -> SolveResult:
+    base: dict[str, Any] = dict(
         site_id=1,
         team_id=1,
         week_start=ws,
@@ -159,7 +161,10 @@ def test_one_shift_per_day() -> None:
     demand = [_demand(mon, block=1, n=1), _demand(mon, block=2, n=1)]
     res = _solve(ws=ws, employees=employees, templates=templates, demand=demand)
     emp_mon = [a for a in res.assignments if a["employee_id"] == 1 and a["date"] == mon]
-    assert len(emp_mon) <= 1
+    assert len(emp_mon) == 1
+    assert res.stats["shortfall_total"] == 1
+    opens = [a for a in res.assignments if a["employee_id"] is None and a["date"] == mon]
+    assert len(opens) == 1
 
 
 def test_max_hours_per_week() -> None:
@@ -229,3 +234,27 @@ def test_locked_row_preserved() -> None:
                 len([a for a in res.assignments if a["employee_id"] == e.id and a["date"] == d])
                 <= 1
             )
+
+def test_partial_time_off_blocks_overlapping_shift_only() -> None:
+    ws = date(2026, 1, 5)  # Monday
+    mon = ws
+    employees = [_emp(1), _emp(2)]
+    am_tmpl = _tmpl(10, start=8 * 60, minutes=240)  # 08:00-12:00 overlaps AM
+    pm_tmpl = _tmpl(11, start=13 * 60, minutes=240)  # 13:00-17:00 overlaps PM
+    demand = [_demand(mon, n=2)]
+    # Emp 1 has AM off (blocks morning) but can work PM; emp 2 has PM off.
+    res = _solve(
+        ws=ws,
+        employees=employees,
+        templates=[am_tmpl, pm_tmpl],
+        demand=demand,
+        approved_time_off={1: {mon: PartialDay.AM}, 2: {mon: PartialDay.PM}},
+    )
+    assert res.infeasible is False
+    emp1 = [a for a in res.assignments if a["employee_id"] == 1 and a["date"] == mon]
+    emp2 = [a for a in res.assignments if a["employee_id"] == 2 and a["date"] == mon]
+    assert len(emp1) == 1
+    assert emp1[0]["shift_template_id"] == 11  # AM off => only PM shift allowed
+    assert len(emp2) == 1
+    assert emp2[0]["shift_template_id"] == 10  # PM off => only AM shift allowed
+    assert res.stats["shortfall_total"] == 0

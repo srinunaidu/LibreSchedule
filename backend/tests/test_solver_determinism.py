@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
+from typing import Any
 
 from libreschedule.services.solver import (
     DemandInput,
@@ -58,7 +59,8 @@ def test_same_inputs_same_assignments() -> None:
     templates = [_tmpl(10)]
     demand = [_demand(d, n=1) for d in days]
 
-    kwargs = dict(
+    days7 = [ws + timedelta(days=i) for i in range(7)]
+    kwargs: dict[str, Any] = dict(
         site_id=1,
         team_id=1,
         week_start=ws,
@@ -69,14 +71,8 @@ def test_same_inputs_same_assignments() -> None:
         availability_overrides={},
         approved_time_off={},
         pattern_by_emp={
-            1: {
-                d: "no_pattern"
-                for d in [ws + __import__("datetime").timedelta(days=i) for i in range(7)]
-            },
-            2: {
-                d: "no_pattern"
-                for d in [ws + __import__("datetime").timedelta(days=i) for i in range(7)]
-            },
+            1: {d: "no_pattern" for d in days7},
+            2: {d: "no_pattern" for d in days7},
         },
         locked=[],
         prior_assignments=set(),

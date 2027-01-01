@@ -107,7 +107,7 @@ def test_enqueue_solver_run_scope_conflict() -> None:
         db.flush()
         sched = Schedule(
             site_id=site.id,
-            week_start=date_from_iso("2026-01-05"),
+            week_start=_date.fromisoformat("2026-01-05"),
             version=1,
             status=ScheduleStatus.DRAFT,
         )
@@ -141,8 +141,3 @@ def test_enqueue_solver_run_scope_conflict() -> None:
                 idempotency_key="k2",
             )
         assert ei.value.status == 409
-
-
-
-def date_from_iso(s: str):
-    return _date.fromisoformat(s)

@@ -161,7 +161,7 @@ def _mk_template(
             "name": "Template",
             "start_time": "09:00:00",
             "end_time": "17:00:00",
-            "duration_minutes": 480,
+            "duration_minutes": 450,
             "break_minutes": 30,
             "crosses_midnight": False,
             "required_skill_id": None,
@@ -176,7 +176,7 @@ def _mk_employee(
     client: TestClient, csrf: str, site_id: int, team_id: int, role_id: int, n: int
 ) -> int:
     r = client.post(
-        "/api/v1/workforce/employees",
+        "/api/v1/employees",
         json={
             "employee_number": f"E{n}",
             "first_name": "Emp",
@@ -224,8 +224,8 @@ def test_solve_team_week_persists_run_and_assignments(client: TestClient) -> Non
 
     # create demand for Mon-Fri = 1 headcount
     for day in ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"]:
-        r = client.put(
-            "/api/v1/demand/history",
+        r = client.post(
+            "/api/v1/demand/upsert",
             json={
                 "team_id": team_id,
                 "job_role_id": role_id,
@@ -251,13 +251,13 @@ def test_solve_team_week_persists_run_and_assignments(client: TestClient) -> Non
     with OrmSession(get_engine()) as db:
         from libreschedule.models.schedule import Schedule, ScheduleAssignment, SolverRun
 
-        run = db.get(SolverRun, run_id)
-        assert run is not None
-        assert run.status == "succeeded"
-        assert run.params["team_id"] == team_id
-        assert run.stats is not None
-        assert run.stats["shortfall_total"] == 0
-        assert run.stats["fallback"] is False
+        run_row = db.get(SolverRun, run_id)
+        assert run_row is not None
+        assert run_row.status == "succeeded"
+        assert run_row.params["team_id"] == team_id
+        assert run_row.stats is not None
+        assert run_row.stats["shortfall_total"] == 0
+        assert run_row.stats["fallback"] is False
 
         sched = db.get(Schedule, schedule_id)
         assert sched is not None
@@ -291,8 +291,8 @@ def test_infeasible_demand_becomes_open_shifts(client: TestClient) -> None:
     week_start = "2026-01-05"
     schedule_id = _mk_schedule(client, csrf, site_id, week_start)
     # demand 3 on Monday
-    r = client.put(
-        "/api/v1/demand/history",
+    r = client.post(
+        "/api/v1/demand/upsert",
         json={
             "team_id": team_id,
             "job_role_id": role_id,
@@ -318,10 +318,10 @@ def test_infeasible_demand_becomes_open_shifts(client: TestClient) -> None:
     with OrmSession(get_engine()) as db:
         from libreschedule.models.schedule import ScheduleAssignment, SolverRun
 
-        run = db.get(SolverRun, run_id)
-        assert run is not None
-        assert run.status == "succeeded"
-        assert (run.stats or {})["shortfall_total"] >= 2
+        run_row = db.get(SolverRun, run_id)
+        assert run_row is not None
+        assert run_row.status == "succeeded"
+        assert (run_row.stats or {})["shortfall_total"] >= 2
         rows = list(
             db.scalars(
                 select(ScheduleAssignment).where(
@@ -330,5 +330,10 @@ def test_infeasible_demand_becomes_open_shifts(client: TestClient) -> None:
                 )
             ).all()
         )
-        assert any(r.employee_id is None for r in rows)
-        assert sum(1 for r in rows if r.employee_id is None) >= 2
+        opens = [r for r in rows if r.employee_id is None]
+        # DB enforces one open row per (schedule,date,template); shortfall_total carries count.
+        assert len(opens) >= 1
+        assert any(r.source == "solver_open" for r in opens)
+        # one employee assigned, remaining demand unmet
+        assigned = [r for r in rows if r.employee_id is not None]
+        assert len(assigned) == 1

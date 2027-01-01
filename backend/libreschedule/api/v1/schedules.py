@@ -1132,11 +1132,10 @@ def solver_runs_cancel(
     if isinstance(job_id, int):
         job = db.get(Job, job_id)
         if job is not None:
-            try:
+            # job may already be terminal; still mark run cancelled if not terminal
+            import contextlib
+            with contextlib.suppress(ProblemError):
                 request_job_cancel(db, job)
-            except ProblemError:
-                # job may already be terminal; still mark run cancelled if not terminal
-                pass
     run = mark_solver_run_cancelled(db, solver_run_id)
     _audit(
         db,

@@ -1147,16 +1147,13 @@ def _load_solver_inputs(
         for sr in skill_rows:
             skills_by_emp.setdefault(sr.employee_id, set()).add(sr.skill_id)
 
-    # validate max_hours presence rule from contract
-    for e in employees_db:
-        if e.max_hours_per_week is None:
-            # missing max without configured cap => reject (contract)
-            raise ProblemError(
-                status=422,
-                code="invalid_solver_input",
-                detail=f"Employee {e.id} missing max_hours_per_week.",
-                errors=[{"field": "max_hours_per_week", "code": "required", "employee_id": e.id}],
-            )
+    # max_hours_per_week: use explicit max; fallback to contracted cap when missing (contract).
+    def _effective_max_hours(e: Employee) -> float | None:
+        if e.max_hours_per_week is not None:
+            return float(e.max_hours_per_week)
+        if e.contracted_hours_per_week is not None:
+            return float(e.contracted_hours_per_week)
+        return None
 
     employees = [
         EmpInput(
@@ -1167,9 +1164,7 @@ def _load_solver_inputs(
             contracted_hours_per_week=float(e.contracted_hours_per_week)
             if e.contracted_hours_per_week is not None
             else None,
-            max_hours_per_week=float(e.max_hours_per_week)
-            if e.max_hours_per_week is not None
-            else None,
+            max_hours_per_week=_effective_max_hours(e),
             skill_ids=frozenset(skills_by_emp.get(e.id, set())),
             active=True,
         )
@@ -1361,7 +1356,9 @@ def _load_solver_inputs(
                 continue
             offset = (pr.date - prev_week).days
             if 0 <= offset <= 6:
-                prior.add((int(pr.employee_id), int(pr.shift_template_id), ws + timedelta(days=offset)))
+                prior.add(
+                    (int(pr.employee_id), int(pr.shift_template_id), ws + timedelta(days=offset))
+                )
 
     # demand
     demand_source = params.get("demand_source")
@@ -1425,35 +1422,53 @@ def _replace_solver_assignments(
             )
         ).all()
     )
+    # Team-scoped block ids for safe solver_open cleanup (do not delete other teams' rows).
+    # Include current demand blocks plus this team's historical demand blocks for the week.
+    team_block_ids = set(demand_block_ids)
+    if not team_block_ids:
+        team_block_ids = set(
+            db.scalars(
+                select(DemandHistory.shift_block_id).where(
+                    DemandHistory.team_id == team_id,
+                    DemandHistory.date >= ws,
+                    DemandHistory.date <= we,
+                )
+            ).all()
+        )
+        team_block_ids.update(
+            db.scalars(
+                select(ForecastOverride.shift_block_id).where(
+                    ForecastOverride.team_id == team_id,
+                    ForecastOverride.date >= ws,
+                    ForecastOverride.date <= we,
+                )
+            ).all()
+        )
+
     # Determine which existing rows are in-scope solver-generated/unlocked for this team.
     for a in existing:
         if a.locked:
             continue
         is_team_emp = a.employee_id is not None and int(a.employee_id) in team_employee_ids
         is_solver_open = a.employee_id is None and str(a.source or "").startswith("solver")
-        if a.employee_id is None and demand_block_ids:
-            # check template block
-            # lazy: we don't have template here; use source heuristic
-            pass
         if is_team_emp and str(a.source or "") in {"solver", "solver_open", "pattern_fallback"}:
             db.delete(a)
         elif is_team_emp and str(a.source or "") == "manual":
-            # preserve manual unlocked? contract says replace solver-generated rows; keep manual
+            # preserve manual unlocked rows
             pass
         elif is_team_emp:
-            # unknown source but unlocked and belongs to team scope from this solver - replace
-            # to be safe, only replace known solver sources
+            # unknown source but unlocked and belongs to team scope - preserve
             pass
         elif is_solver_open:
-            # only remove solver_open rows that belong to this solve's demand blocks
-            if not demand_block_ids:
-                # no demand: keep leftover solver_open rows
+            # Remove stale solver_open rows for this team's demand blocks only.
+            tmpl = db.get(ShiftTemplate, a.shift_template_id)
+            tmpl_block = int(tmpl.shift_block_id) if tmpl is not None else None
+            if tmpl_block is not None and tmpl_block in team_block_ids:
+                db.delete(a)
+            elif not team_block_ids:
+                # No team demand blocks known: only remove rows whose template has no
+                # team attribution risk is impossible to prove; keep to avoid cross-team delete.
                 pass
-            else:
-                # we need template's block; fetch lazily
-                tmpl = db.get(ShiftTemplate, a.shift_template_id)
-                if tmpl is not None and int(tmpl.shift_block_id) in demand_block_ids:
-                    db.delete(a)
     db.flush()
 
     # Insert new assignments (skip locked ones already present)
@@ -1467,23 +1482,34 @@ def _replace_solver_assignments(
             )
         ).all()
     )
-    remaining_keys: set[tuple[int | None, int, date]] = set()
     remaining_emp_day: set[tuple[int, date]] = set()
+    remaining_emp_template_day: set[tuple[int, int, date]] = set()
     for a in remaining:
-        remaining_keys.add((a.employee_id, a.shift_template_id, a.date))
         if a.employee_id is not None:
-            remaining_emp_day.add((a.employee_id, a.date))
+            eid = int(a.employee_id)
+            remaining_emp_day.add((eid, a.date))
+            remaining_emp_template_day.add((eid, int(a.shift_template_id), a.date))
+
+    remaining_open_template_day: set[tuple[int, date]] = set()
+    for a in remaining:
+        if a.employee_id is None:
+            remaining_open_template_day.add((int(a.shift_template_id), a.date))
 
     for r in new_assignments:
         emp_id = r.get("employee_id")
         tid = int(r["shift_template_id"])
         day = r["date"]
-        key = (emp_id, tid, day)
-        if key in remaining_keys:
-            continue
-        if emp_id is not None and (int(emp_id), day) in remaining_emp_day:
-            # don't violate unique employee/day (locked/manual row exists)
-            continue
+        if emp_id is not None:
+            eid = int(emp_id)
+            if (eid, day) in remaining_emp_day:
+                # don't violate unique employee/day (locked/manual row exists)
+                continue
+            if (eid, tid, day) in remaining_emp_template_day:
+                continue
+        else:
+            # DB allows one open row per (schedule,date,template); keep one marker row.
+            if (tid, day) in remaining_open_template_day:
+                continue
         row = ScheduleAssignment(
             schedule_id=schedule.id,
             employee_id=emp_id,
@@ -1494,9 +1520,12 @@ def _replace_solver_assignments(
             created_by=None,
         )
         db.add(row)
-        remaining_keys.add(key)
         if emp_id is not None:
-            remaining_emp_day.add((int(emp_id), day))
+            eid = int(emp_id)
+            remaining_emp_day.add((eid, day))
+            remaining_emp_template_day.add((eid, tid, day))
+        else:
+            remaining_open_template_day.add((tid, day))
     db.flush()
 
 
