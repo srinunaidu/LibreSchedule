@@ -749,17 +749,16 @@ def list_my_overrides(
     return [AvailabilityOverrideOut.model_validate(r).model_dump() for r in rows]
 
 
-@router.post(
-    "/me/availability/overrides",
-    status_code=201,
-    operation_id="me_availability_overrides_create",
-    summary="Create my availability override",
-    openapi_extra={"x-permission": "availability.create_self"},
-    dependencies=[Depends(require_csrf)],
-)
 def _b16_availability_impact(
-    db, *, employee_id: int, dates: list, ctx, request, source_type: str, source_id: int | None
-):
+    db: OrmSession,
+    *,
+    employee_id: int,
+    dates: list[dt_date],
+    ctx: AuthContext,
+    request: Request,
+    source_type: str,
+    source_id: int | None,
+) -> list[Any]:
     from libreschedule.models.schedule import ChangeRequestKind
     from libreschedule.services.schedule import create_change_requests_for_published_impacts
 
@@ -797,6 +796,14 @@ def _b16_availability_impact(
     return crs
 
 
+@router.post(
+    "/me/availability/overrides",
+    status_code=201,
+    operation_id="me_availability_overrides_create",
+    summary="Create my availability override",
+    openapi_extra={"x-permission": "availability.create_self"},
+    dependencies=[Depends(require_csrf)],
+)
 def create_my_override(
     body: AvailabilityOverrideIn,
     request: Request,
