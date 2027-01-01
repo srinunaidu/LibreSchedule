@@ -471,6 +471,8 @@ def schedules_publish(
             Schedule.id != row.id,
         )
     )
+    if prior is None and row.supersedes_id is not None:
+        prior = db.get(Schedule, row.supersedes_id)
     row = publish_schedule(db, schedule=row, actor_user_id=ctx.user.id)
     _audit(
         db,
