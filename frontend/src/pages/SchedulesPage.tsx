@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { schedulesApi, type Schedule } from "../api/schedules";
 import { Alert } from "../components/Alert";
@@ -11,25 +11,44 @@ import { Badge, Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 
 export function SchedulesPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [items, setItems] = useState<Schedule[]>([]);
-  const [siteId, setSiteId] = useState("");
-  const [weekStart, setWeekStart] = useState("");
-  const [status, setStatus] = useState("");
+  const [siteId, setSiteId] = useState(searchParams.get("site_id") ?? "");
+  const [weekStart, setWeekStart] = useState(searchParams.get("week_start") ?? "");
+  const [status, setStatus] = useState(searchParams.get("status") ?? "");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [summaries, setSummaries] = useState<Record<number, { assigned: number; open: number }>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const res = await schedulesApi.list({
+    const params = {
       site_id: siteId || undefined,
       week_start: weekStart || undefined,
       status: status || undefined,
-    });
+    };
+    const next = new URLSearchParams();
+    if (siteId) next.set("site_id", siteId);
+    if (weekStart) next.set("week_start", weekStart);
+    if (status) next.set("status", status);
+    setSearchParams(next, { replace: true });
+    const res = await schedulesApi.list(params);
     setLoading(false);
-    if (res.ok) setItems(res.data.items);
+    if (res.ok) {
+      setItems(res.data.items);
+      // best-effort coverage summary
+      const entries = await Promise.all(res.data.items.slice(0, 20).map(async (s) => {
+        const a = await schedulesApi.listAssignments(s.id);
+        if (!a.ok) return [s.id, { assigned: 0, open: 0 }] as const;
+        const assigned = a.data.items.length;
+        const open = a.data.items.filter((x) => x.employee_id === null).length;
+        return [s.id, { assigned, open }] as const;
+      }));
+      setSummaries(Object.fromEntries(entries));
+    }
     else setError(res.error.detail ?? strings.schedules.loadError);
-  }, [siteId, weekStart, status]);
+  }, [siteId, weekStart, status, setSearchParams]);
 
   useEffect(() => {
     void load();
@@ -137,11 +156,15 @@ export function SchedulesPage() {
                   <th>{strings.schedules.colWeekStart}</th>
                   <th>{strings.schedules.version}</th>
                   <th>{strings.schedules.status}</th>
+                  <th>{strings.schedules.versions}</th>
+                  <th>{strings.schedules.coverageSummary}</th>
                   <th>{strings.common.actions}</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((s) => (
+                {items.map((s) => {
+                  const historyCount = items.filter((x) => x.site_id === s.site_id && x.week_start === s.week_start).length;
+                  return (
                   <tr key={s.id}>
                     <td>{s.id}</td>
                     <td>{s.site_id}</td>
@@ -160,6 +183,8 @@ export function SchedulesPage() {
                         {s.status}
                       </Badge>
                     </td>
+                    <td>{historyCount}</td>
+                    <td>{summaries[s.id] ? `${summaries[s.id].assigned} / ${summaries[s.id].open}` : "—"}</td>
                     <td>
                       <Link
                         className="ls-button ls-button--ghost ls-button--sm"
@@ -167,9 +192,17 @@ export function SchedulesPage() {
                       >
                         {strings.schedules.open}
                       </Link>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => { setSiteId(String(s.site_id)); setWeekStart(s.week_start); setStatus(""); }}
+                      >
+                        {strings.schedules.history}
+                      </Button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
