@@ -11,10 +11,12 @@ import { Alert } from "../components/Alert";
 import { BrandLogo } from "../components/Brand";
 import { ErrorSummary, type FieldError } from "../components/ErrorSummary";
 import { strings } from "../i18n/strings";
+import { useRobotsMeta } from "../seo/useDocumentMeta";
 
 const MIN_LENGTH = 12;
 
 export function AcceptTokenPage({ mode }: { mode: "invite" | "reset" }) {
+  useRobotsMeta("noindex,nofollow");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();

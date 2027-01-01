@@ -1,13 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
-# LibreSchedule web gateway: serves the built SPA and reverse-proxies the API
-# and health endpoints to the `api` service. TLS for QA/Prod terminates at the
-# Cloudflare tunnel / reverse proxy in front of this container (B01).
+# OpenSchedule web gateway: serves the built SPA (including prerendered public
+# routes) and reverse-proxies the API and health endpoints to the `api` service.
+# Host TLS terminates at the host Caddy reverse proxy in front of this container.
 
 :80 {
 	encode zstd gzip
 
+	# Only the canonical portal host is indexable. App, QA, and any other host
+	# (including direct local/IP access) receive noindex,nofollow.
+	@noncanonical {
+		not host openschedule.in
+	}
+	header @noncanonical X-Robots-Tag "noindex, nofollow"
+
+	# Utility/auth pages on the portal are not search landing pages.
+	@utility path /signin /signin/ /signin/* /forgot-password /accept-invite /accept-reset /change-password
+	header @utility X-Robots-Tag "noindex, nofollow"
+
 	# API surface (B02+ adds /api/v1 routes; prefix is preserved for FastAPI).
 	handle /api/* {
+		header X-Robots-Tag "noindex, nofollow"
 		reverse_proxy api:8000
 	}
 

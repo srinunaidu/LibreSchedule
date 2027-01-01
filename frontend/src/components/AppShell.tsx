@@ -7,6 +7,7 @@ import { notificationsApi } from "../api/notifications";
 import { useAuth } from "../auth/AuthProvider";
 import { roleHome } from "../auth/guards";
 import { strings } from "../i18n/strings";
+import { useRobotsMeta } from "../seo/useDocumentMeta";
 import { BrandLogo, BrandMark } from "./Brand";
 import {
   IconActivity,
@@ -170,6 +171,7 @@ function readCollapsed(): boolean {
 }
 
 export function AppShell() {
+  useRobotsMeta("noindex,nofollow");
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();

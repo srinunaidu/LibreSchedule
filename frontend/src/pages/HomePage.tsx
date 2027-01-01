@@ -589,7 +589,24 @@ export function HomePage() {
               </a>
             </li>
             <li>
-              <span className="ls-landing-footer__note">{strings.landing.footerDocs}</span>
+              <a
+                className="ls-landing-footer__link"
+                href="https://github.com/srinunaidu/LibreSchedule/tree/main/docs"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {strings.landing.footerDocs}
+              </a>
+            </li>
+            <li>
+              <a
+                className="ls-landing-footer__link"
+                href="https://discord.gg/mjJUwZjWEw"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {strings.landing.footerCommunity}
+              </a>
             </li>
           </ul>
           <p className="ls-landing-footer__note">{strings.landing.footerNote}</p>

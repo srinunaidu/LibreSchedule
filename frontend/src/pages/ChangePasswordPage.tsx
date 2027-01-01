@@ -11,10 +11,12 @@ import { Alert } from "../components/Alert";
 import { BrandLogo } from "../components/Brand";
 import { ErrorSummary, type FieldError } from "../components/ErrorSummary";
 import { strings } from "../i18n/strings";
+import { useRobotsMeta } from "../seo/useDocumentMeta";
 
 const MIN_LENGTH = 12;
 
 export function ChangePasswordPage() {
+  useRobotsMeta("noindex,nofollow");
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();

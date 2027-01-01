@@ -3,8 +3,10 @@ import { Link } from "react-router";
 
 import { BrandLogo } from "../components/Brand";
 import { strings } from "../i18n/strings";
+import { useRobotsMeta } from "../seo/useDocumentMeta";
 
 export function ForgotPasswordPage() {
+  useRobotsMeta("noindex,nofollow");
   return (
     <div className="ls-auth">
       <div className="ls-auth-card">

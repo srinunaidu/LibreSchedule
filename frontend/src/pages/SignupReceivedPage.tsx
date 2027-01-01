@@ -6,8 +6,10 @@ import { useAuth } from "../auth/AuthProvider";
 import { PageLoader, roleHome } from "../auth/guards";
 import { BrandLogo } from "../components/Brand";
 import { strings } from "../i18n/strings";
+import { useRobotsMeta } from "../seo/useDocumentMeta";
 
 export function SignupReceivedPage() {
+  useRobotsMeta("noindex,nofollow");
   const { requestId } = useParams();
   const { user, status } = useAuth();
 

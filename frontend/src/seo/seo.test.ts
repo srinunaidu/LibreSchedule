@@ -13,6 +13,7 @@ import {
   buildSoftwareApplicationJsonLd,
   buildWebSiteJsonLd,
   faqItems,
+  isNoindexPath,
   isPrivatePath,
 } from "./seo";
 
@@ -145,5 +146,15 @@ describe("private route noindex classification", () => {
     expect(isPrivatePath("/signin")).toBe(false);
     expect(isPrivatePath("/signup")).toBe(false);
     expect(isPrivatePath("/forgot-password")).toBe(false);
+  });
+
+  it("classifies utility/auth pages as noindex while keeping the landing and signup indexable", () => {
+    expect(isNoindexPath("/")).toBe(false);
+    expect(isNoindexPath("/signup")).toBe(false);
+    expect(isNoindexPath("/signin")).toBe(true);
+    expect(isNoindexPath("/forgot-password")).toBe(true);
+    expect(isNoindexPath("/accept-invite")).toBe(true);
+    expect(isNoindexPath("/change-password")).toBe(true);
+    expect(isNoindexPath("/dashboard")).toBe(true);
   });
 });

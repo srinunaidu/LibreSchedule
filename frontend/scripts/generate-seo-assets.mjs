@@ -28,11 +28,6 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>${baseUrl}/signin</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.3</priority>
-  </url>
-  <url>
     <loc>${baseUrl}/signup</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -66,6 +61,7 @@ Disallow: /setup
 Disallow: /backups
 Disallow: /home
 Disallow: /change-password
+Disallow: /signup/received/
 Disallow: /403
 Disallow: /404
 Disallow: /500

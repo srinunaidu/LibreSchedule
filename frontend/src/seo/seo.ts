@@ -5,7 +5,7 @@ export const DEFAULT_PUBLIC_BASE_URL = "https://openschedule.in";
 
 export const SEO_TITLE = "OpenSchedule — Self-hosted workforce scheduling";
 export const SEO_DESCRIPTION =
-  "OpenSchedule is a self-hosted, open-source workforce scheduling platform. Forecast demand, build fair schedules, and give staff self-service and reporting.";
+  "OpenSchedule is an open-source, self-hosted shift scheduling platform. Forecast demand, build fair schedules, and give staff self-service and reporting.";
 
 export const PRIVATE_ROUTE_PREFIXES = [
   "/dashboard",
@@ -35,6 +35,13 @@ export const PRIVATE_ROUTE_PREFIXES = [
   "/500",
 ] as const;
 
+export const PUBLIC_UTILITY_NOINDEX_PREFIXES = [
+  "/signin",
+  "/forgot-password",
+  "/accept-invite",
+  "/accept-reset",
+] as const;
+
 export function isPrivatePath(pathname: string): boolean {
   return PRIVATE_ROUTE_PREFIXES.some((prefix) => {
     if (prefix.endsWith("/")) {
@@ -42,6 +49,13 @@ export function isPrivatePath(pathname: string): boolean {
     }
     return pathname === prefix || pathname.startsWith(prefix + "/");
   });
+}
+
+export function isNoindexPath(pathname: string): boolean {
+  if (isPrivatePath(pathname)) return true;
+  return PUBLIC_UTILITY_NOINDEX_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+  );
 }
 
 export function faqItems(): Array<{ question: string; answer: string }> {

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { BrandLogo } from "../components/Brand";
 import { strings } from "../i18n/strings";
+import { useRobotsMeta } from "../seo/useDocumentMeta";
 
 function ErrorCard({
   code,
@@ -15,6 +16,7 @@ function ErrorCard({
   body: string;
   referenceId?: string | null;
 }) {
+  useRobotsMeta("noindex,nofollow");
   return (
     <div className="ls-error-page">
       <div className="ls-error-card">

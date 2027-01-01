@@ -9,6 +9,7 @@ import { Alert } from "../components/Alert";
 import { BrandLogo } from "../components/Brand";
 import { ErrorSummary, type FieldError } from "../components/ErrorSummary";
 import { strings, t } from "../i18n/strings";
+import { useRobotsMeta } from "../seo/useDocumentMeta";
 
 /** Validate and normalise a return path so we never navigate off-origin. */
 function safeNext(next: string | null): string | null {
@@ -19,6 +20,7 @@ function safeNext(next: string | null): string | null {
 }
 
 export function SignInPage() {
+  useRobotsMeta("noindex,nofollow");
   const { signIn, sessionExpired, clearSessionExpired } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

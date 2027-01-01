@@ -24,6 +24,7 @@ Disallow: /setup
 Disallow: /backups
 Disallow: /home
 Disallow: /change-password
+Disallow: /signup/received/
 Disallow: /403
 Disallow: /404
 Disallow: /500

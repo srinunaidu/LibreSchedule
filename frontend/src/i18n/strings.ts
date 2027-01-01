@@ -100,7 +100,7 @@ export const strings = {
     navFaq: "FAQ",
     navSignIn: "Sign in",
     navRequestAccess: "Request access",
-    heroEyebrow: "Self-hosted workforce scheduling",
+    heroEyebrow: "Open-source, self-hosted shift scheduling",
     heroPrimaryCta: "Request access",
     heroSecondaryCta: "Sign in",
     heroNote: "Free, open source, and built for your own infrastructure.",
@@ -160,7 +160,8 @@ export const strings = {
     footerTagline: "Self-hosted workforce scheduling.",
     footerLicense: "Apache-2.0",
     footerSource: "Source on GitHub",
-    footerDocs: "Docs in repository",
+    footerDocs: "Documentation on GitHub",
+    footerCommunity: "Join the Discord community",
     footerNote: "Built for teams that run on shifts.",
   },
 
