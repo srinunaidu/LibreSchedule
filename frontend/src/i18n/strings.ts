@@ -659,6 +659,7 @@ export const strings = {
     team: "Team",
     jobRole: "Job role",
     status: "Status",
+    recordStatus: "Record status",
     contractedHours: "Contracted hours / week",
     maxHours: "Max hours / week",
     seniorityDate: "Seniority date",

@@ -120,15 +120,15 @@ export function AssociateDetailPage() {
       {tab === "overview" ? (
         <section role="tabpanel" id="tab-overview" aria-labelledby="tabbtn-overview" className="ls-panel">
           <dl className="ls-detail-grid">
-            <dt>{strings.workforce.employeeNumber}</dt><dd>{employee.employee_number}</dd>
-            <dt>{strings.workforce.email}</dt><dd>{employee.email ?? ""}</dd>
-            <dt>{strings.workforce.site}</dt><dd>{String(employee.site_id)}</dd>
-            <dt>{strings.workforce.team}</dt><dd>{employee.team_id == null ? "" : String(employee.team_id)}</dd>
-            <dt>{strings.workforce.jobRole}</dt><dd>{String(employee.job_role_id)}</dd>
-            <dt>{strings.workforce.status}</dt><dd>{employee.employment_status}</dd>
-            <dt>{strings.workforce.contractedHours}</dt><dd>{String(employee.contracted_hours_per_week)}</dd>
-            <dt>{strings.workforce.maxHours}</dt><dd>{String(employee.max_hours_per_week)}</dd>
-            <dt>{strings.workforce.seniorityDate}</dt><dd>{employee.seniority_date ?? ""}</dd>
+            <div><dt>{strings.workforce.employeeNumber}</dt><dd>{employee.employee_number}</dd></div>
+            <div><dt>{strings.workforce.email}</dt><dd>{employee.email ?? ""}</dd></div>
+            <div><dt>{strings.workforce.site}</dt><dd>{String(employee.site_id)}</dd></div>
+            <div><dt>{strings.workforce.team}</dt><dd>{employee.team_id == null ? "" : String(employee.team_id)}</dd></div>
+            <div><dt>{strings.workforce.jobRole}</dt><dd>{String(employee.job_role_id)}</dd></div>
+            <div><dt>{strings.workforce.status}</dt><dd>{employee.employment_status}</dd></div>
+            <div><dt>{strings.workforce.contractedHours}</dt><dd>{String(employee.contracted_hours_per_week)}</dd></div>
+            <div><dt>{strings.workforce.maxHours}</dt><dd>{String(employee.max_hours_per_week)}</dd></div>
+            <div><dt>{strings.workforce.seniorityDate}</dt><dd>{employee.seniority_date ?? ""}</dd></div>
           </dl>
         </section>
       ) : null}

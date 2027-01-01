@@ -132,7 +132,7 @@ export function AssociatesPage() {
               <th>{strings.workforce.firstName}</th>
               <th>{strings.workforce.email}</th>
               <th>{strings.workforce.status}</th>
-              <th>{strings.common.status}</th>
+              <th>{strings.workforce.recordStatus}</th>
               <th>{strings.common.actions}</th>
             </tr>
           </thead>
