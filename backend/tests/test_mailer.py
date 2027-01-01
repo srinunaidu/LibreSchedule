@@ -12,6 +12,22 @@ from libreschedule.config import get_settings
 from libreschedule.core import mailer
 
 
+def _body_text(msg: EmailMessage) -> str:
+    part = msg.get_body(preferencelist=("plain",))
+    assert part is not None
+    content = part.get_content()
+    assert isinstance(content, str)
+    return content
+
+
+def _body_html(msg: EmailMessage) -> str:
+    part = msg.get_body(preferencelist=("html",))
+    assert part is not None
+    content = part.get_content()
+    assert isinstance(content, str)
+    return content
+
+
 def _reset_settings(monkeypatch: pytest.MonkeyPatch, **env: str) -> None:
     for k, v in env.items():
         monkeypatch.setenv(k, v)
@@ -140,8 +156,9 @@ def test_smtp_enabled_sends_message(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(sent) == 1
     assert sent[0]["To"] == "user@example.com"
     assert "approved" in sent[0]["Subject"].lower()
-    assert "http://localhost/signin" in sent[0].get_content()
-    assert "https://discord.gg/mjJUwZjWEw" in sent[0].get_content()
+    assert "http://localhost/signin" in _body_text(sent[0])
+    assert "https://discord.gg/mjJUwZjWEw" in _body_text(sent[0])
+    assert "Sign in to OpenSchedule" in _body_html(sent[0])
     get_settings.cache_clear()
 
 
@@ -166,15 +183,47 @@ def test_signup_confirmation_includes_product_and_discord(
     assert len(sent) == 1
     msg = sent[0]
     assert msg["To"] == "new@example.com"
-    assert "request was received" in msg["Subject"].lower()
-    body = msg.get_content()
+    assert "OpenSchedule" in str(msg["From"])
+    assert "received" in msg["Subject"].lower()
+    body = _body_text(msg)
     assert "New Person" in body
     assert "#42" in body
     assert "https://app.openschedule.in/" in body
     assert "self-hosted, open-source" in body
     assert "Forecast demand" in body
+    assert "What happens next" in body
     assert "https://discord.gg/mjJUwZjWEw" in body
     assert "contribute" in body
+
+
+def test_signup_email_html_template_is_detailed_and_escapes_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent: list[EmailMessage] = []
+
+    def fake_send(msg: EmailMessage) -> mailer.MailResult:
+        sent.append(msg)
+        return mailer.MailResult(ok=True, detail="sent")
+
+    monkeypatch.setattr(mailer, "_send", fake_send)
+    result = mailer.send_signup_confirmation(
+        to_email="new@example.com",
+        display_name="<b>New Person</b>",
+        reference_id=42,
+        site_url="https://app.openschedule.in/",
+        discord_url="https://discord.gg/mjJUwZjWEw",
+    )
+    assert result.ok is True
+    html_body = _body_html(sent[0])
+    assert "<b>New Person</b>" not in html_body
+    assert "&lt;b&gt;New Person&lt;/b&gt;" in html_body
+    assert "What happens next" in html_body
+    assert "About OpenSchedule" in html_body
+    assert "Forecast demand" in html_body
+    assert "Join the OpenSchedule community" in html_body
+    assert "https://discord.gg/mjJUwZjWEw" in html_body
+    assert "brand/openschedule-logo-dark.png" in html_body
+    assert "https://app.openschedule.in/" in html_body
 
 
 def test_smtp_enabled_but_not_configured_is_noop(monkeypatch: pytest.MonkeyPatch) -> None:
