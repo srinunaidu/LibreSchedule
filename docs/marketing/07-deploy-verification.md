@@ -119,10 +119,27 @@ curl -sS -X POST https://api.indexnow.org/indexnow \
   }'
 ```
 
-## 5) Owner actions that cannot be completed from code
+## 5) Google verification (DNS TXT, HTML file, or meta tag)
+
+Current verification token (account/property-specific; if Search Console shows a different token, use the exact token Search Console shows):
+
+```text
+8RIBXhglBWtFfBAMiOqPyMwGpn2xnwcEdqHMTf8B84A
+```
+
+**Domain property (DNS):** the token is published as `google-site-verification=8RIBXhglBWtFfBAMiOqPyMwGpn2xnwcEdqHMTf8B84A` at the apex `openschedule.in`. If verification fails, compare that record against the exact token on the Search Console verification screen; replace it in GoDaddy DNS if the token changed, wait for the 1-hour TTL, then reverify.
+
+**URL-prefix property (`https://openschedule.in/`) alternative:** both the HTML file and meta tag are served by the web image:
+
+- `https://openschedule.in/google8RIBXhglBWtFfBAMiOqPyMwGpn2xnwcEdqHMTf8B84A.html`
+- `<meta name="google-site-verification" content="8RIBXhglBWtFfBAMiOqPyMwGpn2xnwcEdqHMTf8B84A">` in the page `<head>`
+
+In Search Console: add a URL-prefix property for `https://openschedule.in/`, choose HTML tag (or HTML file) verification, then submit `https://openschedule.in/sitemap.xml`.
+
+## 6) Owner actions that cannot be completed from code
 
 - GitHub repo Settings → About: set Description, Website `https://openschedule.in`, topics from [05-launch-and-distribution-plan.md](./05-launch-and-distribution-plan.md), and upload `frontend/public/og-image.png` as Social preview.
-- Google Search Console: verify `openschedule.in` (DNS TXT or HTML file), submit `https://openschedule.in/sitemap.xml`. Without Search Console verification Google indexing is not guaranteed to be fast; a one-word competitive query like `schedule` is not a realistic ranking target for a new pre-alpha domain.
+- Google Search Console: verify `openschedule.in` (DNS TXT, HTML tag, or HTML file) and submit `https://openschedule.in/sitemap.xml`. Without Search Console verification Google indexing is not guaranteed to be fast; a one-word competitive query like `schedule` is not a realistic ranking target for a new pre-alpha domain.
 - Bing Webmaster Tools: verify `openschedule.in` (import from GSC or DNS), submit `https://openschedule.in/sitemap.xml`; IndexNow ping above accelerates discovery.
 - If portal analytics is enabled, deploy the chosen provider and publish the disclosure text from [06-measurement-and-kpis.md](./06-measurement-and-kpis.md).
 - Check external links and social previews after the first deploy; replace demo screenshots only when they show real shipped UI.
