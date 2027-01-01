@@ -157,7 +157,7 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "schedules.create": frozenset({ADMIN, ANALYST}),
     "schedules.update": frozenset({ADMIN, ANALYST}),
     "schedules.publish": frozenset({ADMIN, ANALYST}),
-    "schedules.delete": frozenset({ADMIN}),
+    "schedules.delete": frozenset({ADMIN, ANALYST}),
     "schedule_change_requests.read": frozenset({ADMIN, ANALYST}),
     "schedule_change_requests.decide": frozenset({ADMIN, ANALYST}),
     "schedule_change_requests.read_self": frozenset({ADMIN, ANALYST, ESS}),

@@ -593,13 +593,19 @@ def decide_change_request(
     approve: bool,
     actor_user_id: int | None,
     decision_note: str | None,
-) -> tuple[ScheduleChangeRequest, Schedule | None]:
+) -> tuple[ScheduleChangeRequest, Schedule | None, bool]:
+    """Decide a change request.
+
+    Returns (request, draft_schedule, draft_created). draft_created is True only
+    when a new draft version was auto-created as a side effect of approval.
+    """
     if req.status != ChangeRequestStatus.PENDING_REVIEW:
         raise ProblemError(
             status=409, code="invalid_transition", detail="Change request is not pending review."
         )
     now = _utcnow()
     draft: Schedule | None = None
+    draft_created = False
     if approve:
         req.status = ChangeRequestStatus.APPROVED
         req.decided_by_user_id = actor_user_id
@@ -609,9 +615,17 @@ def decide_change_request(
         if req.schedule_id is not None:
             schedule = db.get(Schedule, req.schedule_id)
             if schedule is not None and schedule.status == ScheduleStatus.PUBLISHED:
+                existing_draft = db.scalar(
+                    select(Schedule).where(
+                        Schedule.site_id == schedule.site_id,
+                        Schedule.week_start == schedule.week_start,
+                        Schedule.status == ScheduleStatus.DRAFT,
+                    )
+                )
                 draft = new_version_from_published(
                     db, published=schedule, actor_user_id=actor_user_id, idempotent=True
                 )
+                draft_created = existing_draft is None
             elif schedule is not None and schedule.status == ScheduleStatus.DRAFT:
                 draft = schedule
     else:
@@ -631,4 +645,4 @@ def decide_change_request(
     req.updated_at = now
     db.add(req)
     db.flush()
-    return req, draft
+    return req, draft, draft_created

@@ -163,6 +163,39 @@ def upgrade() -> None:
         postgresql_where=sa.text("employee_id IS NULL"),
     )
 
+    # DB-level enforcement: assignment date must fall within the schedule week.
+    # A CHECK cannot reference another table, so use a trigger.
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION check_schedule_assignment_date_in_week()
+        RETURNS trigger AS $$
+        DECLARE
+            ws date;
+        BEGIN
+            SELECT week_start INTO ws FROM schedules WHERE id = NEW.schedule_id;
+            IF ws IS NULL THEN
+                RAISE EXCEPTION 'schedule % not found for assignment', NEW.schedule_id;
+            END IF;
+            IF NEW.date < ws OR NEW.date > (ws + 6) THEN
+                RAISE EXCEPTION 'assignment date % is outside schedule week %..%',
+                    NEW.date, ws, (ws + 6)
+                    USING ERRCODE = '23514';
+            END IF;
+            RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql;
+        """
+    )
+    op.execute(
+        """
+        CREATE TRIGGER trg_schedule_assignment_date_in_week
+        BEFORE INSERT OR UPDATE OF schedule_id, date
+        ON schedule_assignments
+        FOR EACH ROW
+        EXECUTE FUNCTION check_schedule_assignment_date_in_week();
+        """
+    )
+
     op.create_table(
         "solver_runs",
         sa.Column("id", sa.BigInteger(), sa.Identity(), primary_key=True),

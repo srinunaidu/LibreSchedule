@@ -858,7 +858,7 @@ def schedule_change_requests_approve(
     if row is None:
         raise ProblemError(status=404, code="not_found", detail="Change request not found.")
     before = {"id": row.id, "status": row.status.value}
-    row, draft = decide_change_request(
+    row, draft, draft_created = decide_change_request(
         db, req=row, approve=True, actor_user_id=ctx.user.id, decision_note=payload.decision_note
     )
     _audit(
@@ -875,6 +875,25 @@ def schedule_change_requests_approve(
             "draft_schedule_id": draft.id if draft else None,
         },
     )
+    if draft is not None and draft_created:
+        _audit(
+            db,
+            ctx=ctx,
+            req=req,
+            action="schedule.new_version",
+            resource_type="schedule",
+            resource_id=draft.id,
+            before={
+                "source_schedule_id": row.schedule_id,
+                "trigger": "schedule_change_request.approve",
+            },
+            after={
+                "id": draft.id,
+                "version": draft.version,
+                "supersedes_id": draft.supersedes_id,
+                "status": draft.status.value,
+            },
+        )
     db.flush()
     db.refresh(row)
     if draft is not None:
@@ -903,7 +922,7 @@ def schedule_change_requests_reject(
     if row is None:
         raise ProblemError(status=404, code="not_found", detail="Change request not found.")
     before = {"id": row.id, "status": row.status.value}
-    row, _draft = decide_change_request(
+    row, _draft, _draft_created = decide_change_request(
         db, req=row, approve=False, actor_user_id=ctx.user.id, decision_note=payload.decision_note
     )
     _audit(
