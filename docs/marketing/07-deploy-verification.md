@@ -104,10 +104,25 @@ curl -sS -I https://openschedule.in/signin | grep -i '^x-robots-tag:'
 curl -sS https://openschedule.in/sitemap.xml
 ```
 
-## 4) Owner actions that cannot be completed from code
+## 4) IndexNow ping (Bing/Yandex)
+
+The build serves the IndexNow key file at `https://openschedule.in/openschedule-indexnow-2027.txt`. After a content deploy, notify IndexNow (Bing/Yandex; Google does not use IndexNow):
+
+```bash
+curl -sS -X POST https://api.indexnow.org/indexnow \
+  -H 'Content-Type: application/json' \
+  --data '{
+    "host": "openschedule.in",
+    "key": "openschedule-indexnow-2027",
+    "keyLocation": "https://openschedule.in/openschedule-indexnow-2027.txt",
+    "urlList": ["https://openschedule.in/", "https://openschedule.in/signup"]
+  }'
+```
+
+## 5) Owner actions that cannot be completed from code
 
 - GitHub repo Settings → About: set Description, Website `https://openschedule.in`, topics from [05-launch-and-distribution-plan.md](./05-launch-and-distribution-plan.md), and upload `frontend/public/og-image.png` as Social preview.
-- Google Search Console: verify `openschedule.in` (DNS TXT or HTML file), submit `https://openschedule.in/sitemap.xml`.
-- Bing Webmaster Tools: verify `openschedule.in` (import from GSC or DNS), submit `https://openschedule.in/sitemap.xml`.
+- Google Search Console: verify `openschedule.in` (DNS TXT or HTML file), submit `https://openschedule.in/sitemap.xml`. Without Search Console verification Google indexing is not guaranteed to be fast; a one-word competitive query like `schedule` is not a realistic ranking target for a new pre-alpha domain.
+- Bing Webmaster Tools: verify `openschedule.in` (import from GSC or DNS), submit `https://openschedule.in/sitemap.xml`; IndexNow ping above accelerates discovery.
 - If portal analytics is enabled, deploy the chosen provider and publish the disclosure text from [06-measurement-and-kpis.md](./06-measurement-and-kpis.md).
 - Check external links and social previews after the first deploy; replace demo screenshots only when they show real shipped UI.
