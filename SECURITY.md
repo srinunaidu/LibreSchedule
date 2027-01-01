@@ -44,7 +44,8 @@ Only the latest release is supported. The project is **pre-1.0**: interfaces, da
 
 ## Project security posture
 
-- LibreSchedule does not include telemetry or analytics. The update check is version-only and does not send install data.
+- LibreSchedule/OpenSchedule does not include telemetry or analytics. The update check is version-only and does not send install data.
+- The public portal (`openschedule.in`) may optionally enable a privacy-friendly analytics script behind a default-off build flag; the self-hosted product never loads it and sends no product telemetry. See [docs/marketing/06-measurement-and-kpis.md](docs/marketing/06-measurement-and-kpis.md).
 - Reports about the project's dependencies should also follow the upstream project's security process where appropriate.
 - For general bugs that are not security-sensitive, use the public bug report template.
 

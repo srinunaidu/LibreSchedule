@@ -30,7 +30,8 @@
 3. [03 — Content Plan](./03-content-plan.md) — pillar/cluster content mapped to the roadmap (v0.1–v1.0).
 4. [04 — Technical SEO Checklist](./04-technical-seo-checklist.md) — implementation status and remaining technical actions.
 5. [05 — Launch & Distribution Plan](./05-launch-and-distribution-plan.md) — channels, phased launch, ready-to-paste drafts, owner actions.
-6. [06 — Measurement & KPIs](./06-measurement-and-kpis.md) — KPI tree, tooling, UTM conventions, reporting cadence.
+6. [06 — Measurement & KPIs](./06-measurement-and-kpis.md) — KPI tree, tooling, UTM conventions, reporting cadence, optional portal analytics.
+7. [07 — SEO Deploy & Verification Checklist](./07-deploy-verification.md) — DNS/TLS, host Caddy, Docker prerender build, prod curl checks, owner actions.
 
 ## How to use these docs
 

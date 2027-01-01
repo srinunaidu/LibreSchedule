@@ -157,3 +157,33 @@ Set numeric targets only after 2–4 weeks of baseline. Until then, use directio
 - Do not compare to competitors without verifiable data.
 - Do not treat stars as product-market fit; pair with installs/feedback when available.
 - If a metric cannot be measured reliably, mark `TBD` rather than estimating.
+
+## 9) Optional portal analytics hook (default OFF)
+
+The web build includes an optional, **default-off** analytics hook for the public portal. It is intentionally not part of the self-hosted product and sends no product telemetry.
+
+**Scope guard:** the hook only injects when all of the following are true:
+- build flag `VITE_ANALYTICS_PROVIDER` is one of `plausible`, `umami`, or `goatcounter`;
+- the page is served on host `openschedule.in`;
+- the path is `/` or `/signup` (not `/signin`, signup-received, app routes, API, app host, QA, or localhost).
+
+**Configuration (web image build args / compose env):**
+
+| Variable | Required for | Example |
+|---|---|---|
+| `VITE_ANALYTICS_PROVIDER` | all providers | `plausible` (or `umami`, `goatcounter`) |
+| `VITE_ANALYTICS_SITE_ID` | all providers | `openschedule.in` (Plausible), website ID (Umami), site code or count URL (GoatCounter) |
+| `VITE_ANALYTICS_SRC` | Umami; optional override | `https://analytics.example.org/script.js` |
+
+Provider defaults:
+- **Plausible:** script `https://plausible.io/js/script.js`, `data-domain` = `VITE_ANALYTICS_SITE_ID` (defaults to `openschedule.in`).
+- **Umami:** requires both `VITE_ANALYTICS_SRC` and `VITE_ANALYTICS_SITE_ID` (`data-website-id`).
+- **GoatCounter:** `VITE_ANALYTICS_SITE_ID` is a site code (mapped to `https://<code>.goatcounter.com/count`) or a full count URL; default script `https://gc.zgo.at/count.js`.
+
+When all variables are unset (the default), no analytics script is emitted or loaded.
+
+**Disclosure wording to publish when enabled (e.g. privacy notice):**
+
+> OpenSchedule uses privacy-friendly, cookieless analytics on the public portal (`openschedule.in`) to understand aggregate traffic and improve the site. Analytics is not loaded in the self-hosted product or on the application host.
+
+**Implementation:** `frontend/src/seo/analytics.ts` (with tests in `frontend/src/seo/analytics.test.ts`), initialized from `frontend/src/main.tsx`; build args documented in `frontend/Dockerfile`, `deploy/docker-compose.yml`, and `.env.example`.

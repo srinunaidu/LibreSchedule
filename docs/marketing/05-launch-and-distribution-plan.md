@@ -49,6 +49,8 @@ operations
 
 **OWNER ACTION:** confirm repo rename strategy (LibreSchedule → OpenSchedule?) and set GitHub "Website" to `https://openschedule.in`. Reconcile naming (OPEN ITEM).
 
+**Social preview (OWNER ACTION):** upload the branded 1200×630 `frontend/public/og-image.png` in GitHub → Settings → General → Social preview. Verify link previews on GitHub, Discord, X, and LinkedIn after deploy.
+
 ## 3) README-as-landing checklist
 
 - [ ] Clear name: OpenSchedule (note repo name if different; OPEN ITEM).

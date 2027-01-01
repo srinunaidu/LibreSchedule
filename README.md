@@ -1,9 +1,25 @@
-# LibreSchedule
+# OpenSchedule
 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](ROADMAP.md)
 
-LibreSchedule is a self-hosted, open-source, end-to-end workforce schedule generation suite for salaried associates on fixed shifts. It brings demand forecasting, constraint-based schedule generation, employee self-service, reporting, and operational admin into one install. One install serves one company, runs on a single VM with Docker Compose, and is designed to be installed in under an hour. Payroll is explicitly out of the MVP.
+OpenSchedule (repository: `LibreSchedule`) is a self-hosted, open-source, end-to-end workforce scheduling platform for teams that run fixed shifts. It brings demand forecasting, constraint-based schedule generation, employee self-service, reporting, and operational admin into one install. One install serves one company, runs on a single VM with Docker Compose, and is designed to be installed in under an hour. Payroll is explicitly out of the MVP.
+
+- Public portal: [openschedule.in](https://openschedule.in)
+- App host: [app.openschedule.in](https://app.openschedule.in)
+- Source: [github.com/srinunaidu/LibreSchedule](https://github.com/srinunaidu/LibreSchedule)
+- Community: [GitHub Discussions](https://github.com/srinunaidu/LibreSchedule/discussions) · [Discord](https://discord.gg/mjJUwZjWEw)
+- License: [Apache-2.0](LICENSE)
+
+## Quick start (pre-alpha, evaluation only)
+
+There is no supported release yet. To evaluate the current development tree:
+
+1. Copy `.env.example` to `.env` and set the required database values.
+2. Run `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build`.
+3. Open `http://localhost:8080` (or configure your own domain/reverse proxy).
+
+Deployment notes: [docs/auto-deploy.md](docs/auto-deploy.md), [docs/backup-restore.md](docs/backup-restore.md), and [docs/marketing/07-deploy-verification.md](docs/marketing/07-deploy-verification.md). SEO and launch planning: [docs/marketing/README.md](docs/marketing/README.md).
 
 ## What's in the MVP
 
@@ -32,7 +48,7 @@ LibreSchedule is a self-hosted, open-source, end-to-end workforce schedule gener
 
 ## Project status
 
-**Pre-alpha — planning and architecture phase.** There is no released software yet. The foundation contract in [spec/features/foundation/contract.md](spec/features/foundation/contract.md) is a designer draft for planning input only; it is unapproved and not validated. See [ROADMAP.md](ROADMAP.md) for the planned phases.
+**Pre-alpha — planning and architecture phase.** There is no released software yet. OpenSchedule is pre-alpha; features, interfaces, and deployment details may change. The foundation contract in [spec/features/foundation/contract.md](spec/features/foundation/contract.md) is a designer draft for planning input only; it is unapproved and not validated. See [ROADMAP.md](ROADMAP.md) for the planned phases.
 
 ## Get involved
 
@@ -53,6 +69,10 @@ Contributions are welcome, especially domain expertise from people who build sch
 | [Project brief](docs/plan/00-project-brief.md) | Mission, scope, locked decisions, cost and hosting envelope, and sizing. |
 | [Domain workflows](docs/domain/workflows.md) | Placeholder for how scheduling work is done today. |
 | [Draft foundation contract](spec/features/foundation/contract.md) | Designer DRAFT only; unapproved planning input. |
+| [Marketing & SEO plan](docs/marketing/README.md) | Positioning, keyword plan, launch plan, measurement, and owner actions. |
+| [SEO deploy verification](docs/marketing/07-deploy-verification.md) | DNS/TLS, host Caddy, web image prerender, and prod curl checklist. |
+| [Auto-deploy](docs/auto-deploy.md) | Deployment workflow notes for the VPS environments. |
+| [Backup and restore](docs/backup-restore.md) | Backup, restore, and update-check operations. |
 
 ## License
 
