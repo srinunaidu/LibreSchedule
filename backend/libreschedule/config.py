@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     upload_max_mb: int = 50
     upload_retention_days: int = 30
 
+    # --- Solver orchestration (B18) ---
+    solver_parallelism: int = 2
+    solver_site_week_time_limit_s: int = 120
+
     @field_validator("log_level")
     @classmethod
     def _validate_log_level(cls, value: str) -> str:
