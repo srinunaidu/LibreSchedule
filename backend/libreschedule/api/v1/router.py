@@ -15,6 +15,8 @@ from libreschedule.api.v1 import (
     holidays,
     imports,
     jobs,
+    me,
+    notifications,
     org,
     reports,
     schedules,
@@ -42,6 +44,8 @@ api_router.include_router(settings.router)
 api_router.include_router(availability.router)
 api_router.include_router(time_off.router)
 api_router.include_router(schedules.router)
+api_router.include_router(notifications.router)
+api_router.include_router(me.router)
 api_router.include_router(reports.router)
 api_router.include_router(setup.router)
 api_router.include_router(setup.config_router)

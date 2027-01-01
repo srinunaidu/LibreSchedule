@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentType, type SVGProps } from "
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { asRoleCode, type RoleCode } from "../api";
+import { notificationsApi } from "../api/notifications";
 import { useAuth } from "../auth/AuthProvider";
 import { roleHome } from "../auth/guards";
 import { strings } from "../i18n/strings";
@@ -109,8 +110,11 @@ const ESS_GROUPS: NavGroup[] = [
     label: N.sectionMyWork,
     items: [
       { to: "/my-schedule", label: N.mySchedule, icon: IconCalendar },
-      { to: "/my-availability", label: N.myAvailability, icon: IconClock },
       { to: "/me/time-off", label: N.myTimeOff, icon: IconSun },
+      { to: "/my-availability", label: N.myAvailability, icon: IconClock },
+      { to: "/me/swaps", label: N.mySwaps, icon: IconRepeat },
+      { to: "/me/notifications", label: N.notifications, icon: IconBell },
+      { to: "/me/profile", label: N.profile, icon: IconUsers },
     ],
   },
 ];
@@ -145,6 +149,9 @@ const TITLES: Array<[string, string]> = [
   ["/dashboard", N.dashboard],
   ["/my-availability", N.myAvailability],
   ["/me/time-off", N.myTimeOff],
+  ["/me/swaps", N.mySwaps],
+  ["/me/notifications", N.notifications],
+  ["/me/profile", N.profile],
   ["/my-schedule", N.mySchedule],
   ["/change-password", strings.topbar.changePassword],
 ];
@@ -169,6 +176,7 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [unreadCount, setUnreadCount] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileButtonRef = useRef<HTMLButtonElement>(null);
@@ -177,6 +185,18 @@ export function AppShell() {
   const role = user ? asRoleCode(user.role_code) : "ess";
   const navGroups = NAV_BY_ROLE[role];
   const initials = (user?.display_name ?? user?.email ?? "?").trim().charAt(0).toUpperCase() || "?";
+
+  useEffect(() => {
+    if (role !== "ess") return;
+    let cancelled = false;
+    const load = async () => {
+      const res = await notificationsApi.list({ unread_only: true, limit: 1 });
+      if (!cancelled && res.ok) setUnreadCount(res.data.unread_count);
+    };
+    void load();
+    const t = window.setInterval(() => { void load(); }, 30000);
+    return () => { cancelled = true; window.clearInterval(t); };
+  }, [role, location.pathname]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -326,11 +346,12 @@ export function AppShell() {
             <button
               className="ls-icon-button ls-topbar__notify"
               type="button"
-              aria-label={strings.topbar.notifications}
+              aria-label={unreadCount > 0 ? `${strings.topbar.notifications} (${unreadCount} unread)` : strings.topbar.notifications}
               title={strings.topbar.notifications}
+              onClick={() => { if (role === "ess") navigate("/me/notifications"); }}
             >
               <IconBell />
-              <span className="ls-icon-button__dot" aria-hidden="true" />
+              {unreadCount > 0 ? <span className="ls-icon-button__dot" aria-hidden="true" /> : null}
             </button>
 
             <div className="ls-menu" ref={menuRef}>
@@ -385,6 +406,28 @@ export function AppShell() {
         <main id="main-content" className="ls-content" tabIndex={-1}>
           <Outlet />
         </main>
+
+        {role === "ess" ? (
+          <nav className="ls-bottom-nav" aria-label={strings.nav.sectionMyWork}>
+            {ESS_GROUPS[0].items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className="ls-bottom-nav__link"
+                  end={item.to === "/my-schedule"}
+                >
+                  <span className="ls-bottom-nav__icon"><Icon /></span>
+                  <span className="ls-bottom-nav__label">{item.label}</span>
+                  {item.to === "/me/notifications" && unreadCount > 0 ? (
+                    <span className="ls-bottom-nav__badge" aria-label={`${unreadCount} unread`}>{unreadCount}</span>
+                  ) : null}
+                </NavLink>
+              );
+            })}
+          </nav>
+        ) : null}
       </div>
     </div>
   );

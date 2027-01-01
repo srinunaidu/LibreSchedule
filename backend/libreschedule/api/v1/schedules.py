@@ -53,6 +53,7 @@ from libreschedule.services.solver import (
     get_solver_run_or_404,
     mark_solver_run_cancelled,
 )
+from libreschedule.services.notifications import notify_schedule_published
 
 router = APIRouter(tags=["schedules"])
 
@@ -207,6 +208,7 @@ class MeScheduleItem(BaseModel):
     shift_template_id: int
     source: str
     locked: bool
+    change_kind: Literal["new", "changed"] | None = None
 
 
 class MeScheduleOut(BaseModel):
@@ -461,6 +463,14 @@ def schedules_publish(
     if row.status == ScheduleStatus.PUBLISHED:
         return ScheduleOut.model_validate(row)  # idempotent no-op
     before = {"id": row.id, "status": row.status.value, "version": row.version}
+    prior = db.scalar(
+        select(Schedule).where(
+            Schedule.site_id == row.site_id,
+            Schedule.week_start == row.week_start,
+            Schedule.status == ScheduleStatus.PUBLISHED,
+            Schedule.id != row.id,
+        )
+    )
     row = publish_schedule(db, schedule=row, actor_user_id=ctx.user.id)
     _audit(
         db,
@@ -475,7 +485,15 @@ def schedules_publish(
             "published_at": row.published_at.isoformat() if row.published_at else None,
         },
     )
-    # notification post-commit hook point (B21) - no-op
+    # Notification hook (B21): diff vs prior published version. Failures logged,
+    # never roll back the publish transaction.
+    try:
+        notify_schedule_published(db, schedule=row, prior_published=prior)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception(
+            "schedule publish notification hook failed (schedule_id=%s)", row.id
+        )
     db.flush()
     db.refresh(row)
     return ScheduleOut.model_validate(row)
@@ -759,19 +777,67 @@ def me_schedule_list(
     if len(rows) > limit:
         rows = rows[:limit]
         next_cursor = _encode_cursor(rows[-1][0].id)
-    items = [
-        MeScheduleItem(
-            assignment_id=a.id,
-            schedule_id=s.id,
-            site_id=s.site_id,
-            week_start=s.week_start,
-            date=a.date,
-            shift_template_id=a.shift_template_id,
-            source=a.source,
-            locked=a.locked,
+
+    # B21: change/new badges derived from diff vs prior published version for same site/week.
+    prior_cache: dict[int, dict[tuple[int, str], int] | None] = {}
+    def _prior_map(schedule: Schedule) -> dict[tuple[int, str], int] | None:
+        # Returns {(employee_id,date_iso): shift_template_id} for prior version, or None if first publish.
+        if schedule.id in prior_cache:
+            return prior_cache[schedule.id]
+        prior = None
+        if schedule.supersedes_id is not None:
+            prior = db.get(Schedule, schedule.supersedes_id)
+        if prior is None:
+            prior = db.scalar(
+                select(Schedule)
+                .where(
+                    Schedule.site_id == schedule.site_id,
+                    Schedule.week_start == schedule.week_start,
+                    Schedule.version < schedule.version,
+                )
+                .order_by(Schedule.version.desc())
+                .limit(1)
+            )
+        if prior is None:
+            prior_cache[schedule.id] = None
+            return None
+        amap: dict[tuple[int, str], int] = {}
+        for pa in db.scalars(
+            select(ScheduleAssignment).where(
+                ScheduleAssignment.schedule_id == prior.id,
+                ScheduleAssignment.employee_id == ctx.user.employee_id,
+            )
+        ).all():
+            amap[(int(pa.employee_id), pa.date.isoformat())] = int(pa.shift_template_id)
+        prior_cache[schedule.id] = amap
+        return amap
+
+    items: list[MeScheduleItem] = []
+    for a, s in rows:
+        change_kind: Literal["new", "changed"] | None = None
+        pmap = _prior_map(s)
+        if pmap is None:
+            change_kind = "new"
+        else:
+            key = (int(a.employee_id), a.date.isoformat())
+            prev = pmap.get(key)
+            if prev is None:
+                change_kind = "new"
+            elif prev != int(a.shift_template_id):
+                change_kind = "changed"
+        items.append(
+            MeScheduleItem(
+                assignment_id=a.id,
+                schedule_id=s.id,
+                site_id=s.site_id,
+                week_start=s.week_start,
+                date=a.date,
+                shift_template_id=a.shift_template_id,
+                source=a.source,
+                locked=a.locked,
+                change_kind=change_kind,
+            )
         )
-        for a, s in rows
-    ]
     return MeScheduleOut(items=items, next_cursor=next_cursor)
 
 
@@ -802,6 +868,36 @@ def me_schedule_get(
     if row is None:
         raise ProblemError(status=404, code="not_found", detail="Assignment not found.")
     a, s = row
+    # B21 change badge
+    change_kind: Literal["new", "changed"] | None = None
+    prior = None
+    if s.supersedes_id is not None:
+        prior = db.get(Schedule, s.supersedes_id)
+    if prior is None:
+        prior = db.scalar(
+            select(Schedule)
+            .where(
+                Schedule.site_id == s.site_id,
+                Schedule.week_start == s.week_start,
+                Schedule.version < s.version,
+            )
+            .order_by(Schedule.version.desc())
+            .limit(1)
+        )
+    if prior is None:
+        change_kind = "new"
+    else:
+        prev = db.scalar(
+            select(ScheduleAssignment).where(
+                ScheduleAssignment.schedule_id == prior.id,
+                ScheduleAssignment.employee_id == ctx.user.employee_id,
+                ScheduleAssignment.date == a.date,
+            )
+        )
+        if prev is None:
+            change_kind = "new"
+        elif int(prev.shift_template_id) != int(a.shift_template_id):
+            change_kind = "changed"
     return MeScheduleItem(
         assignment_id=a.id,
         schedule_id=s.id,
@@ -811,6 +907,7 @@ def me_schedule_get(
         shift_template_id=a.shift_template_id,
         source=a.source,
         locked=a.locked,
+        change_kind=change_kind,
     )
 
 

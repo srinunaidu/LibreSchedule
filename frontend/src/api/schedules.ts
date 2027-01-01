@@ -44,6 +44,7 @@ export type MeScheduleItem = {
   shift_template_id: number;
   source: string;
   locked: boolean;
+  change_kind?: "new" | "changed" | null;
 };
 
 export type MeScheduleOut = { items: MeScheduleItem[]; next_cursor: string | null };
