@@ -16,6 +16,7 @@ dependencies = [
   "fastapi>=0.115,<1",
   "numpy>=2.0,<3",
   "openpyxl>=3.1,<4",
+  "ortools>=9.11,<10",
   "psycopg[binary]>=3.1,<4",
   "pydantic>=2.7,<3",
   "pydantic-settings>=2.3,<3",
@@ -57,7 +58,7 @@ disallow_any_generics = true
 no_implicit_reexport = true
 
 [[tool.mypy.overrides]]
-module = ["alembic.*", "scripts.*", "openpyxl", "openpyxl.*"]
+module = ["alembic.*", "scripts.*", "openpyxl", "openpyxl.*", "ortools", "ortools.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
