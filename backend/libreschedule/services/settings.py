@@ -9,11 +9,13 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from libreschedule.errors import ProblemError
 
-# Known keys (B07). Order used for list endpoint.
+# Known keys (B07+). Order used for list endpoint.
 KNOWN_KEYS: tuple[str, ...] = (
     "org",
     "workweek",
     "schedule.defaults",
+    "schedule.constraints",
+    "solver.defaults",
     "forecast.defaults",
     "overtime.rules",
     "update_check",
@@ -54,7 +56,28 @@ class WorkweekSettings(StrictModel):
 class ScheduleDefaultsSettings(StrictModel):
     horizon_weeks: int = Field(default=4, ge=1, le=8)
     publish_lead_days: int = Field(default=7, ge=0, le=30)
+    auto_create_open_shifts: bool = False
     solver_time_cap_seconds: int = Field(default=60, ge=5, le=300)
+
+
+class ScheduleConstraintsSettings(StrictModel):
+    max_consecutive_days: int = Field(default=6, ge=1, le=14)
+    # max_hours_per_week default comes from employee; null means "use employee max".
+    max_hours_per_week_default: float | None = Field(default=None, gt=0, le=168)
+    min_rest_hours: float = Field(default=11, ge=0, le=24)
+    fairness_weight_weekends: float = Field(default=1.0, ge=0, le=100)
+    fairness_weight_evenings: float = Field(default=1.0, ge=0, le=100)
+    fairness_weight_hours: float = Field(default=1.0, ge=0, le=100)
+    fairness_weight_overtime: float = Field(default=1.0, ge=0, le=100)
+    overtime_rule: Literal["weekly_over_contracted", "daily_over_8", "seventh_day", "none"] = (
+        "weekly_over_contracted"
+    )
+
+
+class SolverDefaultsSettings(StrictModel):
+    time_limit_s: int = Field(default=30, ge=1, le=60)
+    parallelism_hint: int = Field(default=1, ge=1, le=32)
+    stability_weight: float = Field(default=1.0, ge=0, le=100)
 
 
 class ForecastDefaultsSettings(StrictModel):
@@ -90,6 +113,8 @@ SCHEMAS: dict[str, type[StrictModel]] = {
     "org": OrgSettings,
     "workweek": WorkweekSettings,
     "schedule.defaults": ScheduleDefaultsSettings,
+    "schedule.constraints": ScheduleConstraintsSettings,
+    "solver.defaults": SolverDefaultsSettings,
     "forecast.defaults": ForecastDefaultsSettings,
     "overtime.rules": OvertimeRulesSettings,
     "update_check": UpdateCheckSettings,

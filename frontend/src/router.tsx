@@ -107,6 +107,12 @@ const HolidaysPage = lazy(() =>
   import("./pages/HolidaysPage").then((m) => ({ default: m.HolidaysPage })),
 );
 
+const SchedulesPage = lazy(() =>
+  import("./pages/SchedulesPage").then((m) => ({ default: m.SchedulesPage })),
+);
+const ScheduleDetailPage = lazy(() =>
+  import("./pages/ScheduleDetailPage").then((m) => ({ default: m.ScheduleDetailPage })),
+);
 
 function deferredElement(node: ReactElement): ReactElement {
   return <Suspense fallback={<PageLoader />}>{node}</Suspense>;
@@ -182,6 +188,8 @@ export const router = createBrowserRouter([
           { path: "/holidays", element: deferred(HolidaysPage) },
           { path: "/demand", element: deferred(DemandGridPage) },
           { path: "/forecast", element: deferred(ForecastPage) },
+          { path: "/schedules", element: deferred(SchedulesPage) },
+          { path: "/schedules/:scheduleId", element: deferred(ScheduleDetailPage) },
           { path: "/settings", element: deferred(SettingsPage) },
           { path: "/time-off", element: deferred(TimeOffReviewPage) },
           { path: "/audit-log", element: deferred(AuditLogPage) },

@@ -77,6 +77,7 @@ const ADMIN_GROUPS: NavGroup[] = [
       { to: "/holidays", label: N.holidays, icon: IconCalendar },
       { to: "/demand", label: N.demand, icon: IconChart },
       { to: "/forecast", label: N.forecast, icon: IconActivity },
+      { to: "/schedules", label: N.schedules, icon: IconCalendar },
     ],
   },
   {
@@ -130,6 +131,7 @@ const TITLES: Array<[string, string]> = [
   ["/holidays", N.holidays],
   ["/demand", N.demand],
   ["/forecast", N.forecast],
+  ["/schedules", N.schedules],
   ["/audit-log", N.auditLog],
   ["/imports", N.imports],
   ["/backups", N.backups],
