@@ -107,7 +107,7 @@ export function SwapsPlaceholderPage() {
         <form className="ls-form" onSubmit={onCreate}>
           <label className="ls-field">
             <span className="ls-field__label">{strings.swaps.yourAssignmentId}</span>
-            <input className="ls-input" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)} inputMode="numeric" placeholder="e.g. 123" />
+            <input className="ls-input" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)} inputMode="numeric" placeholder={strings.swaps.assignmentIdPlaceholder} />
           </label>
           <label className="ls-field">
             <span className="ls-field__label">{strings.swaps.kind}</span>

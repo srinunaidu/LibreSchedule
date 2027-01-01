@@ -441,6 +441,7 @@ export const strings = {
     giveaways: "Giveaways",
     createTitle: "Request a swap or giveaway",
     yourAssignmentId: "Your assignment ID",
+    assignmentIdPlaceholder: "e.g. 123",
     kind: "Type",
     swap: "Swap",
     giveaway: "Giveaway",

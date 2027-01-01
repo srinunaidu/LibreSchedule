@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -87,11 +87,11 @@ def _create_user(email: str, role: str, *, employee_id: int | None = None) -> in
 def _login(client: TestClient, email: str) -> None:
     r = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
     assert r.status_code == 200, r.text
-    client.csrf_token = r.json()["csrf_token"]  # type: ignore[attr-defined]
 
 
 def _csrf(client: TestClient) -> dict[str, str]:
-    return {"X-CSRF-Token": client.csrf_token}  # type: ignore[attr-defined]
+    token = client.get("/api/v1/auth/csrf").json()["csrf_token"]
+    return {"X-CSRF-Token": token}
 
 
 def _seed_published_schedule() -> dict[str, int]:
@@ -115,6 +115,8 @@ def _seed_published_schedule() -> dict[str, int]:
             team_id=team.id,
             job_role_id=role.id,
             employment_status=EmploymentStatus.ACTIVE,
+            contracted_hours_per_week=40,
+            max_hours_per_week=40,
         )
         e2 = Employee(
             employee_number="E2",
@@ -124,6 +126,8 @@ def _seed_published_schedule() -> dict[str, int]:
             team_id=team.id,
             job_role_id=role.id,
             employment_status=EmploymentStatus.ACTIVE,
+            contracted_hours_per_week=40,
+            max_hours_per_week=40,
         )
         db.add_all([e1, e2])
         db.flush()
@@ -131,8 +135,8 @@ def _seed_published_schedule() -> dict[str, int]:
             site_id=site.id,
             code="DAY",
             name="Day",
-            start_time="08:00",
-            end_time="16:00",
+            window_start=time(8, 0),
+            window_end=time(16, 0),
         )
         db.add(sb)
         db.flush()
@@ -297,6 +301,8 @@ def test_cross_employee_cannot_read_other_swap(client: TestClient) -> None:
             team_id=ids["team_id"],
             job_role_id=1,
             employment_status=EmploymentStatus.ACTIVE,
+            contracted_hours_per_week=40,
+            max_hours_per_week=40,
         )
         db.add(e3)
         db.commit()

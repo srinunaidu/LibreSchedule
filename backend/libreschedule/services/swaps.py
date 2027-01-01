@@ -11,9 +11,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
+from libreschedule.core.audit import write_audit
 from libreschedule.core.jobs import JobContext, register_handler
 from libreschedule.errors import ProblemError
-from libreschedule.models.auth import Role, User
+from libreschedule.models.auth import User
 from libreschedule.models.availability import AvailabilityOverride, AvailabilityRule, RuleKind
 from libreschedule.models.org import ShiftTemplate
 from libreschedule.models.schedule import Schedule, ScheduleAssignment, ScheduleStatus
@@ -1031,7 +1032,10 @@ def _apply_swap_to_draft(db: OrmSession, *, req: SwapRequest, draft: Schedule) -
             code="swap_apply_conflict",
             detail="Could not locate matching assignment in draft schedule.",
         )
-    before_gw: dict[str, Any] = {"assignment_id": draft_row.id, "employee_id": draft_row.employee_id}
+    before_gw: dict[str, Any] = {
+        "assignment_id": draft_row.id,
+        "employee_id": draft_row.employee_id,
+    }
     draft_row.employee_id = req.target_employee_id
     draft_row.source = "swap"
     draft_row.updated_at = utcnow()
@@ -1112,9 +1116,18 @@ def expire_swap_requests(db: OrmSession, *, now: datetime | None = None) -> int:
     )
     count = 0
     for req in rows:
+        before_status = req.status
         req.status = SwapStatus.EXPIRED
         req.updated_at = now
         db.add(req)
+        write_audit(
+            db,
+            action="swap.expire",
+            resource_type="swap_request",
+            resource_id=int(req.id),
+            before={"status": before_status},
+            after={"status": SwapStatus.EXPIRED},
+        )
         count += 1
         try:
             _notify_swap(db, req=req, event="swap.expire")
@@ -1186,32 +1199,27 @@ def _notify_swap(db: OrmSession, *, req: SwapRequest, event: str) -> None:
             SwapStatus.OPEN,
         }:
             # notify active admins/analysts
-
-            admin_roles: list[int] = list(
-                db.scalars(select(Role.id).where(Role.code.in_(["admin", "analyst"]))).all()  # type: ignore[attr-defined]
-            )
-            if admin_roles:
-                admin_users: list[int] = list(
-                    db.scalars(
-                        select(User.id).where(
-                            User.role_id.in_(admin_roles),  # type: ignore[attr-defined]
-                            User.active.is_(True),
-                        )
-                    ).all()
-                )
-                existing = set(user_map.values())
-                for uid in admin_users:
-                    if int(uid) in existing:
-                        continue
-                    notify(
-                        db,
-                        user_id=int(uid),
-                        kind=event,
-                        title=title,
-                        body=body,
-                        link="/admin/swaps",
-                        payload=payload,
+            admin_users: list[int] = list(
+                db.scalars(
+                    select(User.id).where(
+                        User.role_code.in_(["admin", "analyst"]),
+                        User.active.is_(True),
                     )
+                ).all()
+            )
+            existing = set(user_map.values())
+            for uid in admin_users:
+                if int(uid) in existing:
+                    continue
+                notify(
+                    db,
+                    user_id=int(uid),
+                    kind=event,
+                    title=title,
+                    body=body,
+                    link="/admin/swaps",
+                    payload=payload,
+                )
     except Exception:
         logger.exception("swap notification failed (req_id=%s event=%s)", req.id, event)
 
