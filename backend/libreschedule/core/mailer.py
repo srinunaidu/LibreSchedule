@@ -109,14 +109,76 @@ def _send(msg: EmailMessage) -> MailResult:
     return MailResult(ok=True, detail="sent")
 
 
-def send_signup_approved(*, to_email: str, display_name: str, login_url: str) -> MailResult:
+def _product_overview() -> str:
+    return (
+        "About OpenSchedule\n"
+        "------------------\n"
+        "OpenSchedule is a self-hosted, open-source (Apache-2.0) workforce scheduling "
+        "platform for operations teams. With OpenSchedule you can:\n"
+        "- Forecast demand and turn demand history into staffing needs\n"
+        "- Build fair, constraint-aware schedules\n"
+        "- Give staff self-service for availability, time off, and shift swaps\n"
+        "- Import teams and data, manage roles, audit activity, and run backups\n\n"
+    )
+
+
+def _community_section(discord_url: str) -> str:
+    url = discord_url.strip()
+    if not url:
+        return ""
+    return (
+        "Join the OpenSchedule community on Discord\n"
+        "------------------------------------------\n"
+        "Ask questions, follow development, and contribute to the project:\n"
+        f"{url}\n\n"
+    )
+
+
+def send_signup_confirmation(
+    *,
+    to_email: str,
+    display_name: str,
+    reference_id: int,
+    site_url: str,
+    discord_url: str | None = None,
+) -> MailResult:
+    """Send a request-received confirmation with product and community info."""
+    subject = "Your OpenSchedule access request was received"
+    name = display_name or "there"
+    community_url = discord_url if discord_url is not None else get_settings().discord_invite_url
+    body = (
+        f"Hello {name},\n\n"
+        "Thanks for requesting access to OpenSchedule. Your access request has been "
+        "received and is waiting for an administrator to review it. We'll email you "
+        "again as soon as your access is approved, so you can sign in with the "
+        "password you set.\n\n"
+        f"Reference: #{reference_id}\n"
+        f"Learn more: {site_url}\n\n"
+        f"{_product_overview()}"
+        f"{_community_section(community_url)}"
+        "If you did not request access, you can ignore this message.\n"
+    )
+    return _send(_build_message(to_email=to_email, subject=subject, body=body))
+
+
+def send_signup_approved(
+    *,
+    to_email: str,
+    display_name: str,
+    login_url: str,
+    discord_url: str | None = None,
+) -> MailResult:
     """Send an approval confirmation. Best-effort; never raises."""
     subject = "Your OpenSchedule access is approved"
     name = display_name or "there"
+    community_url = discord_url if discord_url is not None else get_settings().discord_invite_url
     body = (
         f"Hello {name},\n\n"
-        "Your OpenSchedule access request was approved. You can sign in now:\n"
+        "Good news — your OpenSchedule access request has been approved. "
+        "You can sign in now:\n"
         f"{login_url}\n\n"
+        f"{_product_overview()}"
+        f"{_community_section(community_url)}"
         "If you did not request access, you can ignore this message.\n"
     )
     return _send(_build_message(to_email=to_email, subject=subject, body=body))

@@ -32,7 +32,12 @@ from libreschedule.api.v1.schemas import (
 )
 from libreschedule.config import get_settings
 from libreschedule.core.audit import write_audit
-from libreschedule.core.mailer import send_signup_approved, send_test, smtp_configured
+from libreschedule.core.mailer import (
+    send_signup_approved,
+    send_signup_confirmation,
+    send_test,
+    smtp_configured,
+)
 from libreschedule.core.pagination import page_response, parse_pagination
 from libreschedule.core.rate_limit import FixedWindowRateLimiter
 from libreschedule.db import get_engine
@@ -161,23 +166,61 @@ def signup(
     )
     db.add(row)
     db.flush()
+    request_id = row.id
 
     write_audit(
         db,
         action="signup_request.submitted",
         resource_type="signup_request",
-        resource_id=row.id,
-        after={"id": row.id, "email": email, "display_name": display_name, "status": row.status},
+        resource_id=request_id,
+        after={
+            "id": request_id,
+            "email": email,
+            "display_name": display_name,
+            "status": row.status,
+        },
         ip=store_ip,
         user_agent=client_user_agent(request),
         request_id=req_id(request),
     )
     db.flush()
 
+    # Commit before best-effort confirmation email so SMTP latency/failure cannot
+    # hold the transaction or roll back the received request.
+    db.commit()
+
+    if smtp_configured():
+        settings = get_settings()
+        mail = send_signup_confirmation(
+            to_email=email,
+            display_name=display_name,
+            reference_id=request_id,
+            site_url=settings.base_url.rstrip("/") + "/",
+            discord_url=settings.discord_invite_url,
+        )
+        try:
+            with OrmSession(get_engine()) as audit_db:
+                write_audit(
+                    audit_db,
+                    action="signup_request.confirmation_email",
+                    resource_type="signup_request",
+                    resource_id=request_id,
+                    after={"sent": mail.ok, "detail": mail.detail},
+                    ip=store_ip,
+                    user_agent=client_user_agent(request),
+                    request_id=req_id(request),
+                )
+                audit_db.commit()
+        except Exception:
+            logger.warning(
+                "signup_confirmation_email_audit_failed",
+                extra={"signup_request_id": request_id, "mail_ok": mail.ok},
+            )
+
     # If the email belongs to an existing user, the row exists but approval will be
     # blocked with 409 email_exists (admin-only). The public response is identical.
     _ = existing_user  # intentional: no branching in response
-    return _generic_received(row)
+    return SignupRequestReceived(status="received", request_id=request_id)
 
 
 @router.get(
@@ -360,6 +403,7 @@ def approve_signup_request(
             to_email=approved_email,
             display_name=approved_name,
             login_url=login_url,
+            discord_url=get_settings().discord_invite_url,
         )
         try:
             with OrmSession(get_engine()) as audit_db:

@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     signup_rate_limit_per_ip_per_hour: int = 20
     signup_rate_limit_window_minute_seconds: int = 60
     signup_rate_limit_window_hour_seconds: int = 3600
+    # Public community invite included in signup confirmation/approval emails.
+    discord_invite_url: str = "https://discord.gg/mjJUwZjWEw"
 
     # --- SMTP (optional; B03a) ---
     # Default on per owner request, but mailer is a no-op when not configured.

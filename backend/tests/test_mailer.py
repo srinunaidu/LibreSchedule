@@ -141,7 +141,40 @@ def test_smtp_enabled_sends_message(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sent[0]["To"] == "user@example.com"
     assert "approved" in sent[0]["Subject"].lower()
     assert "http://localhost/signin" in sent[0].get_content()
+    assert "https://discord.gg/mjJUwZjWEw" in sent[0].get_content()
     get_settings.cache_clear()
+
+
+def test_signup_confirmation_includes_product_and_discord(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent: list[EmailMessage] = []
+
+    def fake_send(msg: EmailMessage) -> mailer.MailResult:
+        sent.append(msg)
+        return mailer.MailResult(ok=True, detail="sent")
+
+    monkeypatch.setattr(mailer, "_send", fake_send)
+    result = mailer.send_signup_confirmation(
+        to_email="new@example.com",
+        display_name="New Person",
+        reference_id=42,
+        site_url="https://app.openschedule.in/",
+        discord_url="https://discord.gg/mjJUwZjWEw",
+    )
+    assert result.ok is True
+    assert len(sent) == 1
+    msg = sent[0]
+    assert msg["To"] == "new@example.com"
+    assert "request was received" in msg["Subject"].lower()
+    body = msg.get_content()
+    assert "New Person" in body
+    assert "#42" in body
+    assert "https://app.openschedule.in/" in body
+    assert "self-hosted, open-source" in body
+    assert "Forecast demand" in body
+    assert "https://discord.gg/mjJUwZjWEw" in body
+    assert "contribute" in body
 
 
 def test_smtp_enabled_but_not_configured_is_noop(monkeypatch: pytest.MonkeyPatch) -> None:

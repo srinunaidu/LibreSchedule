@@ -31,7 +31,18 @@ export function SignupReceivedPage() {
             <span className="ls-reference__value">{requestId}</span>
           </p>
         ) : null}
-        <p className="ls-muted">{strings.signupReceived.noEmail}</p>
+        <p className="ls-muted">{strings.signupReceived.emailNote}</p>
+        <p className="ls-muted">
+          {strings.signupReceived.discordPrompt}{" "}
+          <a
+            className="ls-inline-link"
+            href={strings.signupReceived.discordUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {strings.signupReceived.discordLink}
+          </a>
+        </p>
         <div className="ls-public-cta-row ls-public-cta-row--spaced">
           <Link className="ls-button" to="/signin">
             {strings.signupReceived.signIn}

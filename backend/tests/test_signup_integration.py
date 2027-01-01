@@ -315,7 +315,22 @@ def test_smtp_send_on_approve_and_failure_does_not_block(
         json=_signup_payload("mail@example.com"),
         headers={"X-CSRF-Token": csrf_public},
     )
+    assert signup.status_code == 202
     request_id = signup.json()["request_id"]
+    # Signup sends a best-effort confirmation and still succeeds if mail fails.
+    assert len(sent) == 1
+    assert sent[0]["to"] == "mail@example.com"
+    assert "received" in sent[0]["subject"].lower()
+
+    # Duplicate pending request returns the same 202 and does not resend.
+    duplicate = client.post(
+        "/api/v1/auth/signup",
+        json=_signup_payload("mail@example.com"),
+        headers={"X-CSRF-Token": csrf_public},
+    )
+    assert duplicate.status_code == 202
+    assert duplicate.json()["request_id"] == request_id
+    assert len(sent) == 1
 
     _create_user("admin3@example.com", "admin")
     assert _login(client, "admin3@example.com").status_code == 200
@@ -329,12 +344,28 @@ def test_smtp_send_on_approve_and_failure_does_not_block(
     # Approval succeeds despite mail failure.
     assert approve.status_code == 200
     assert approve.json()["status"] == "approved"
-    assert len(sent) == 1
-    assert sent[0]["to"] == "mail@example.com"
+    assert len(sent) == 2
+    assert sent[1]["to"] == "mail@example.com"
+    assert "approved" in sent[1]["subject"].lower()
 
     # User was created.
     with TestClient(client.app) as c2:
         login = _login(c2, "mail@example.com", PASSWORD)
         assert login.status_code == 200
+
+    with OrmSession(get_engine()) as db:
+        actions = list(
+            db.scalars(
+                select(AuditLog.action).where(
+                    AuditLog.action.in_(
+                        ["signup_request.confirmation_email", "signup_request.approval_email"]
+                    )
+                )
+            ).all()
+        )
+        assert sorted(actions) == [
+            "signup_request.approval_email",
+            "signup_request.confirmation_email",
+        ]
 
     get_settings.cache_clear()
