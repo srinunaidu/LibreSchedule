@@ -49,7 +49,7 @@ async function signInUI(page: Page, email: string, password: string) {
 async function signInAdmin(page: Page): Promise<"change" | "dashboard"> {
   await signInUI(page, ADMIN_EMAIL, adminPassword);
   const change = page.getByRole("heading", { name: "Set a new password" });
-  const dash = page.getByRole("heading", { name: "Dashboard", level: 2 });
+  const dash = page.getByRole("heading", { name: "Dashboard", level: 1 });
   const wrong = page.getByRole("alert");
 
   try {
@@ -88,7 +88,7 @@ test.describe.serial("B03 web shell", () => {
 
     // Admin lands on dashboard.
     await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
-    await expect(page.getByRole("heading", { name: "Dashboard", level: 2 })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible({
       timeout: 15_000,
     });
   });
@@ -115,7 +115,7 @@ test.describe.serial("B03 web shell", () => {
     await page.getByLabel("New password", { exact: true }).fill("InviteePass!1234");
     await page.getByRole("button", { name: "Set password and sign in" }).click();
     await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 }); // analyst home
-    await expect(page.getByRole("heading", { name: "Dashboard", level: 2 })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible({
       timeout: 15_000,
     });
 
@@ -183,7 +183,7 @@ test.describe.serial("B03 web shell", () => {
   }) => {
     await signInUI(page, ADMIN_EMAIL, adminPassword);
     await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
-    await expect(page.getByRole("heading", { name: "Dashboard", level: 2 })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible({
       timeout: 15_000,
     });
 
