@@ -48,6 +48,28 @@ export type MeScheduleItem = {
 
 export type MeScheduleOut = { items: MeScheduleItem[]; next_cursor: string | null };
 
+export type SolverRun = {
+  id: number;
+  schedule_id: number | null;
+  site_id: number;
+  week_start: string;
+  status: string;
+  result?: Record<string, unknown> | null;
+  stats?: Record<string, unknown> | null;
+  error_summary?: string | null;
+};
+
+export type SolverRunList = { items: SolverRun[]; total?: number };
+
+export type TimeOffRequest = {
+  id: number;
+  employee_id: number;
+  start_date: string;
+  end_date: string;
+  status: string;
+  type?: string;
+};
+
 async function raw(method: string, path: string, body?: unknown, token?: string): Promise<{ data?: any; error?: unknown; response: Response }> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -109,10 +131,19 @@ export const schedulesApi = {
   addAssignment(scheduleId: number, body: { employee_id: number | null; shift_template_id: number; date: string; locked?: boolean; source?: string }): Promise<ApiResult<ScheduleAssignment>> {
     return mutate((token) => raw("POST", `/api/v1/schedules/${scheduleId}/assignments`, body, token));
   },
+  updateAssignment(scheduleId: number, assignmentId: number, body: { employee_id?: number | null; shift_template_id?: number; date?: string; locked?: boolean; source?: string }): Promise<ApiResult<ScheduleAssignment>> {
+    return mutate((token) => raw("PATCH", `/api/v1/schedules/${scheduleId}/assignments/${assignmentId}`, body, token));
+  },
   removeAssignment(scheduleId: number, assignmentId: number): Promise<ApiResult<{ deleted: boolean; id: number }>> {
     return mutate((token) => raw("DELETE", `/api/v1/schedules/${scheduleId}/assignments/${assignmentId}`, undefined, token));
   },
   async meSchedule(params: Record<string, any> = {}): Promise<ApiResult<MeScheduleOut>> {
     return toResult((await raw("GET", `/api/v1/me/schedule${qs(params)}`)) as any) as any;
+  },
+  async listSolverRuns(params: Record<string, any> = {}): Promise<ApiResult<SolverRunList>> {
+    return toResult((await raw("GET", `/api/v1/solver-runs${qs(params)}`)) as any) as any;
+  },
+  async listTimeOffRequests(params: Record<string, any> = {}): Promise<ApiResult<{ items: TimeOffRequest[] }>> {
+    return toResult((await raw("GET", `/api/v1/time-off-requests${qs(params)}`)) as any) as any;
   },
 };
