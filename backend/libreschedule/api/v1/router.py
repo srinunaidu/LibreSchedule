@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from libreschedule.api.v1 import (
+    approvals,
     audit,
     auth,
     availability,
@@ -46,6 +47,8 @@ api_router.include_router(availability.router)
 api_router.include_router(time_off.router)
 api_router.include_router(schedules.router)
 api_router.include_router(swaps.router)
+api_router.include_router(approvals.router)
+api_router.include_router(approvals.open_shifts_router)
 api_router.include_router(notifications.router)
 api_router.include_router(me.router)
 api_router.include_router(reports.router)

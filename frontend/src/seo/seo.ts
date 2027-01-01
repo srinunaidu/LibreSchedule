@@ -21,6 +21,8 @@ export const PRIVATE_ROUTE_PREFIXES = [
   "/reports",
   "/settings",
   "/time-off",
+  "/approvals",
+  "/open-shifts",
   "/audit-log",
   "/imports",
   "/system-status",

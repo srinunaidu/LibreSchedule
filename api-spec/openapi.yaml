@@ -55,6 +55,15 @@ components:
       - sha256
       title: ApplyOut
       type: object
+    AssignOpenShiftIn:
+      properties:
+        employee_id:
+          title: Employee Id
+          type: integer
+      required:
+      - employee_id
+      title: AssignOpenShiftIn
+      type: object
     AssignmentIn:
       properties:
         date:
@@ -506,6 +515,86 @@ components:
       - assignment_ids
       title: BulkAssignOut
       type: object
+    BulkTimeOffIn:
+      properties:
+        action:
+          enum:
+          - approve
+          - decline
+          title: Action
+          type: string
+        decision_note:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Decision Note
+        ids:
+          items:
+            type: integer
+          minItems: 1
+          title: Ids
+          type: array
+      required:
+      - action
+      - ids
+      title: BulkTimeOffIn
+      type: object
+    BulkTimeOffOut:
+      properties:
+        action:
+          title: Action
+          type: string
+        failed:
+          title: Failed
+          type: integer
+        items:
+          items:
+            $ref: '#/components/schemas/BulkTimeOffResultItem'
+          title: Items
+          type: array
+        succeeded:
+          title: Succeeded
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - action
+      - total
+      - succeeded
+      - failed
+      - items
+      title: BulkTimeOffOut
+      type: object
+    BulkTimeOffResultItem:
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code
+        detail:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Detail
+        id:
+          title: Id
+          type: integer
+        ok:
+          title: Ok
+          type: boolean
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      required:
+      - id
+      - ok
+      title: BulkTimeOffResultItem
+      type: object
     CandidateOut:
       properties:
         assignment_id:
@@ -741,6 +830,32 @@ components:
       required:
       - reachable
       title: DbStatusOut
+      type: object
+    DecisionOut:
+      properties:
+        detail:
+          default: ok
+          title: Detail
+          type: string
+        draft_schedule_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Draft Schedule Id
+        id:
+          title: Id
+          type: integer
+        item_type:
+          title: Item Type
+          type: string
+        status:
+          title: Status
+          type: string
+      required:
+      - item_type
+      - id
+      - status
+      title: DecisionOut
       type: object
     DemandBulkResult:
       properties:
@@ -2010,6 +2125,105 @@ components:
       - batch
       title: ImportUploadResponse
       type: object
+    InboxItemOut:
+      additionalProperties: false
+      properties:
+        constraint_check:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Constraint Check
+        date_end:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date End
+        date_start:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date Start
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+        id:
+          title: Id
+          type: integer
+        item_type:
+          enum:
+          - time_off
+          - swap
+          - giveaway
+          - open_shift_claim
+          - availability_change
+          title: Item Type
+          type: string
+        refs:
+          additionalProperties: true
+          title: Refs
+          type: object
+        requester_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requester Name
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        status:
+          title: Status
+          type: string
+        submitted_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Submitted At
+        summary:
+          title: Summary
+          type: string
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      required:
+      - item_type
+      - id
+      - status
+      - summary
+      title: InboxItemOut
+      type: object
+    InboxListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/InboxItemOut'
+          title: Items
+          type: array
+        limit:
+          title: Limit
+          type: integer
+        offset:
+          title: Offset
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: InboxListOut
+      type: object
     IssuedTokenResponse:
       properties:
         expires_at:
@@ -2393,6 +2607,92 @@ components:
       - week_start
       - requester_employee_id
       title: OpenGiveawayOut
+      type: object
+    OpenShiftAssignmentOut:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+        id:
+          title: Id
+          type: integer
+        locked:
+          title: Locked
+          type: boolean
+        role_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Role Id
+        schedule_id:
+          title: Schedule Id
+          type: integer
+        schedule_status:
+          title: Schedule Status
+          type: string
+        shift_block_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Block Id
+        shift_template_id:
+          title: Shift Template Id
+          type: integer
+        site_id:
+          title: Site Id
+          type: integer
+        source:
+          title: Source
+          type: string
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+        week_start:
+          format: date
+          title: Week Start
+          type: string
+      required:
+      - id
+      - schedule_id
+      - schedule_status
+      - site_id
+      - week_start
+      - shift_template_id
+      - date
+      - source
+      - locked
+      title: OpenShiftAssignmentOut
+      type: object
+    OpenShiftListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/OpenShiftAssignmentOut'
+          title: Items
+          type: array
+        limit:
+          title: Limit
+          type: integer
+        offset:
+          title: Offset
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: OpenShiftListOut
       type: object
     OpenShiftOut:
       properties:
@@ -4604,6 +4904,16 @@ components:
           title: Last Heartbeat At
       title: WorkerStatusOut
       type: object
+    libreschedule__api__v1__approvals__DecisionIn:
+      properties:
+        decision_note:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Decision Note
+      title: DecisionIn
+      type: object
     libreschedule__api__v1__swaps__DecisionIn:
       properties:
         decision_note:
@@ -4810,6 +5120,227 @@ paths:
       tags:
       - signup
       x-permission: smtp.test
+  /api/v1/approvals/inbox:
+    get:
+      operationId: approvals_inbox_list
+      parameters:
+      - description: time_off|swap|giveaway|open_shift_claim|availability_change
+        in: query
+        name: type
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: time_off|swap|giveaway|open_shift_claim|availability_change
+          title: Type
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: from
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From
+      - in: query
+        name: to
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          title: Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List unified approval inbox items
+      tags:
+      - approvals
+      x-permission: approvals.read
+  /api/v1/approvals/inbox/time-off/bulk:
+    post:
+      operationId: approvals_inbox_time_off_bulk
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkTimeOffIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkTimeOffOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Bulk approve/decline time-off requests
+      tags:
+      - approvals
+      x-permission: approvals.decide
+  /api/v1/approvals/inbox/{item_type}/{item_id}/approve:
+    post:
+      operationId: approvals_inbox_approve
+      parameters:
+      - in: path
+        name: item_type
+        required: true
+        schema:
+          title: Item Type
+          type: string
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          title: Item Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/libreschedule__api__v1__approvals__DecisionIn'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Approve an inbox item
+      tags:
+      - approvals
+      x-permission: approvals.decide
+  /api/v1/approvals/inbox/{item_type}/{item_id}/decline:
+    post:
+      operationId: approvals_inbox_decline
+      parameters:
+      - in: path
+        name: item_type
+        required: true
+        schema:
+          title: Item Type
+          type: string
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          title: Item Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/libreschedule__api__v1__approvals__DecisionIn'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Decline an inbox item
+      tags:
+      - approvals
+      x-permission: approvals.decide
   /api/v1/audit:
     get:
       operationId: audit_list
@@ -8349,6 +8880,185 @@ paths:
       tags:
       - time-off
       x-permission: time_off.cancel_self
+  /api/v1/open-shifts:
+    get:
+      operationId: open_shifts_manage_list
+      parameters:
+      - in: query
+        name: site_id
+        required: true
+        schema:
+          title: Site Id
+          type: integer
+      - in: query
+        name: week_start
+        required: true
+        schema:
+          title: Week Start
+          type: string
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: role_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Role Id
+      - in: query
+        name: shift_block_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Block Id
+      - in: query
+        name: source
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source
+      - in: query
+        name: date
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Date
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 100
+          maximum: 500
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          title: Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenShiftListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List open shift assignments for a site/week
+      tags:
+      - open-shifts
+      x-permission: open_shifts.read
+  /api/v1/open-shifts/{assignment_id}/assign:
+    post:
+      operationId: open_shifts_assign
+      parameters:
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignOpenShiftIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenShiftAssignmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Assign an employee to an open shift (draft; versions published context)
+      tags:
+      - open-shifts
+      x-permission: open_shifts.update
+  /api/v1/open-shifts/{assignment_id}/discard:
+    post:
+      operationId: open_shifts_discard
+      parameters:
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Open Shifts Discard
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Discard a draft open shift assignment
+      tags:
+      - open-shifts
+      x-permission: open_shifts.update
+  /api/v1/open-shifts/{assignment_id}/make-open-pool:
+    post:
+      operationId: open_shifts_make_open_pool
+      parameters:
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenShiftAssignmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Mark a shift as open pool (draft; versions published context)
+      tags:
+      - open-shifts
+      x-permission: open_shifts.update
   /api/v1/org/job-roles:
     get:
       operationId: job_roles_list
