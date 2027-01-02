@@ -372,6 +372,8 @@ def _call_updater(method: str, path: str, *, timeout: float | None = None) -> di
         "steps",
         "current",
         "latest",
+        "current_release",
+        "latest_release",
     ):
         if k in data:
             out[k] = data[k]
@@ -385,6 +387,54 @@ def _call_updater(method: str, path: str, *, timeout: float | None = None) -> di
     if "message" in out and out["message"] is not None:
         out["message"] = str(out["message"])[:300]
     return out
+
+
+def _fetch_text(url: str, timeout: float) -> str:
+    req = Request(url, headers={"User-Agent": "LibreSchedule-ReleaseNotes"})
+    with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - computed from configured GitHub repo metadata
+        return resp.read(512 * 1024).decode("utf-8", errors="replace")
+
+
+def _release_notes_from_docs(repo: str, repo_url: str, timeout: float, out: dict[str, Any]) -> bool:
+    """Fallback to docs/releases/vX.Y.Z.md when no GitHub Release exists."""
+    try:
+        items = _fetch_github_json(
+            f"https://api.github.com/repos/{repo}/contents/docs/releases?ref=main", timeout
+        )
+    except HTTPError as exc:
+        if exc.code == 404:
+            return False
+        raise
+    if not isinstance(items, list):
+        return False
+    candidates: list[tuple[tuple[int, int, int], str, dict[str, Any]]] = []
+    for item in items:
+        if not isinstance(item, dict) or item.get("type") != "file":
+            continue
+        name = str(item.get("name") or "")
+        if not name.startswith("v") or not name.endswith(".md"):
+            continue
+        parts = name[1:-3].split(".")
+        if len(parts) != 3 or not all(part.isdigit() for part in parts):
+            continue
+        versions = (int(parts[0]), int(parts[1]), int(parts[2]))
+        candidates.append((versions, name, item))
+    if not candidates:
+        return False
+    _, filename, item = max(candidates, key=lambda c: c[0])
+    download_url = str(item.get("download_url") or "").strip()
+    if not download_url:
+        return False
+    body = _fetch_text(download_url, timeout)
+    tag = filename[:-3]
+    out["tag"] = tag
+    out["name"] = tag
+    out["body"] = body[:8000]
+    out["html_url"] = f"{repo_url}/blob/main/docs/releases/{filename}"
+    out["published_at"] = None
+    out["status"] = "ok"
+    out["error"] = None
+    return True
 
 
 def get_release_notes(*, repo: str | None = None) -> dict[str, Any]:
@@ -420,6 +470,11 @@ def get_release_notes(*, repo: str | None = None) -> dict[str, Any]:
         out["status"] = "ok"
     except HTTPError as exc:
         if exc.code == 404:
+            try:
+                if _release_notes_from_docs(repo_name, repo_url, timeout, out):
+                    return out
+            except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+                pass
             out["status"] = "none"
             out["error"] = None
         else:
@@ -440,6 +495,7 @@ def enqueue_system_update(
     *,
     created_by: int | None,
     request_meta: dict[str, Any] | None = None,
+    before: dict[str, Any] | None = None,
 ) -> Job:
     """Enqueue a system_update job (single active via scope_key)."""
     from libreschedule.core.jobs import enqueue_job, register_builtin_handlers
@@ -451,6 +507,12 @@ def enqueue_system_update(
         for k in ("request_id", "ip", "user_agent", "actor_role"):
             if k in request_meta and request_meta[k] is not None:
                 payload[k] = str(request_meta[k])[:500]
+    if before:
+        safe_before: dict[str, str] = {}
+        for k in ("version", "git_sha", "release", "latest"):
+            if before.get(k):
+                safe_before[k] = str(before[k])[:200]
+        payload["before"] = safe_before
     return enqueue_job(
         db,
         kind=SYSTEM_UPDATE_KIND,
@@ -494,6 +556,38 @@ def _write_system_update_audit(
     )
 
 
+def _persist_job_payload(ctx: JobContext, payload: dict[str, Any]) -> None:
+    """Persist updater run metadata before the host restarts this worker."""
+    from sqlalchemy.engine import Engine
+
+    bind = ctx.db.get_bind()
+    engine = bind if isinstance(bind, Engine) else getattr(bind, "engine", None)
+    if engine is None:
+        ctx.job.payload = payload
+        ctx.db.flush()
+        return
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE jobs SET payload = CAST(:payload AS jsonb), updated_at = now() "
+                "WHERE id = :id AND status = 'running'"
+            ),
+            {"payload": json.dumps(payload, default=str), "id": ctx.job.id},
+        )
+    ctx.db.expire(ctx.job, ["payload"])
+
+
+def _release_snapshot(status_data: dict[str, Any]) -> dict[str, Any]:
+    update_check = status_data.get("update_check") or {}
+    release = update_check.get("current") or status_data.get("version")
+    return {
+        "version": status_data.get("version"),
+        "git_sha": status_data.get("git_sha"),
+        "release": release,
+        "latest": update_check.get("latest"),
+    }
+
+
 def run_system_update_job(ctx: JobContext, job: Job) -> dict[str, Any]:
     """Job handler: trigger host updater and poll until terminal/timeout."""
     import time
@@ -503,11 +597,15 @@ def run_system_update_job(ctx: JobContext, job: Job) -> dict[str, Any]:
     poll_s = 2.0
     deadline = time.monotonic() + max(30.0, timeout_s)
     ctx.set_progress(1, "triggering host updater")
-    payload = job.payload or {}
+    payload = dict(job.payload or {})
     actor_role = str(payload.get("actor_role") or "admin")
     request_id_val = str(payload["request_id"]) if payload.get("request_id") is not None else None
     ip_val = str(payload["ip"]) if payload.get("ip") is not None else None
     ua_val = str(payload["user_agent"]) if payload.get("user_agent") is not None else None
+    before = payload.get("before") if isinstance(payload.get("before"), dict) else None
+    if not before:
+        before = _release_snapshot(get_system_status(ctx.db))
+        payload["before"] = before
 
     def _audit(action: str, result: dict[str, Any]) -> None:
         _write_system_update_audit(
@@ -533,14 +631,24 @@ def run_system_update_job(ctx: JobContext, job: Job) -> dict[str, Any]:
             logger.warning("system_update.audit_failed_write_error", exc_info=True)
 
     try:
-        trigger = _call_updater("POST", "/update", timeout=min(10.0, timeout_s))
-        if trigger.get("conflict"):
-            raise RuntimeError("update_already_running")
-        if str(trigger.get("status")) == "failed":
-            err = str(trigger.get("error") or trigger.get("code") or "updater_rejected")
-            raise RuntimeError(err[:200])
+        updater_run_id = str(payload.get("updater_run_id") or "") or None
+        if not updater_run_id:
+            trigger = _call_updater("POST", "/update", timeout=min(10.0, timeout_s))
+            if trigger.get("conflict"):
+                raise RuntimeError("update_already_running")
+            if str(trigger.get("status")) == "failed":
+                err = str(trigger.get("error") or trigger.get("code") or "updater_rejected")
+                raise RuntimeError(err[:200])
+            updater_run_id = str(trigger.get("run_id") or "") or None
+            if updater_run_id:
+                payload["updater_run_id"] = updater_run_id
+                payload["updater_started_at"] = trigger.get("started_at")
+                _persist_job_payload(ctx, payload)
+            ctx.set_progress(10, "update running on host")
+        else:
+            # Worker restarted during the host update; resume polling the same run.
+            ctx.set_progress(10, "update running on host")
 
-        ctx.set_progress(10, "update running on host")
         while True:
             ctx.check_cancel()
             if time.monotonic() > deadline:
@@ -548,14 +656,38 @@ def run_system_update_job(ctx: JobContext, job: Job) -> dict[str, Any]:
             time.sleep(poll_s)
             st = _call_updater("GET", "/status", timeout=10.0)
             status = str(st.get("status") or "")
-            if status == "succeeded":
+            state_run_id = str(st.get("run_id") or "") or None
+            if updater_run_id and state_run_id and state_run_id != updater_run_id:
+                raise RuntimeError("updater_state_mismatch")
+            if status == "succeeded" and (
+                not updater_run_id or state_run_id == updater_run_id
+            ):
                 ctx.set_progress(100, "update succeeded")
+                after_status = get_system_status(ctx.db)
+                after_meta = _release_snapshot(after_status)
+                before_final = {
+                    **(before or {}),
+                    "git_sha": st.get("current") or (before or {}).get("git_sha"),
+                    "release": st.get("current_release") or (before or {}).get("release"),
+                }
+                after_final = {
+                    "version": settings.app_version,
+                    "git_sha": st.get("latest") or settings.git_sha or None,
+                    "release": st.get("latest_release")
+                    or after_meta.get("latest")
+                    or after_meta.get("release")
+                    or settings.app_version,
+                }
                 result = {
                     "ok": True,
                     "status": "succeeded",
-                    "run_id": st.get("run_id"),
+                    "run_id": st.get("run_id") or updater_run_id,
                     "started_at": st.get("started_at"),
                     "finished_at": st.get("finished_at"),
+                    "before": before_final,
+                    "after": after_final,
+                    "current": st.get("current"),
+                    "latest": st.get("latest"),
                 }
                 _audit("system_update.succeeded", result)
                 return result

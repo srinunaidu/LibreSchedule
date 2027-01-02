@@ -89,4 +89,39 @@ describe("SystemStatusPage", () => {
     await waitFor(() => expect(screen.getByText("System status")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
   });
+
+  it("shows update status, release confirmation, and release notes after success", async () => {
+    vi.mocked(systemApi.updateApplyLatest).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      data: {
+        id: 101,
+        kind: "system_update",
+        status: "succeeded",
+        progress_pct: 100,
+        progress_message: "update succeeded",
+        result: {
+          before: { release: "v0.5.0-4-g1111111", git_sha: "1111111", version: "v0.5.0" },
+          after: { release: "v0.5.0-5-g2222222", git_sha: "2222222", version: "v0.5.0" },
+        },
+        error: null,
+        attempts: 1,
+        max_attempts: 3,
+        created_at: "2026-12-30T12:00:00Z",
+        updated_at: "2026-12-30T12:01:00Z",
+        started_at: "2026-12-30T12:00:05Z",
+        finished_at: "2026-12-30T12:01:00Z",
+      },
+    });
+    renderWithRouter(<SystemStatusPage />, {
+      initialPath: "/system-status",
+      user: makeUser({ role_code: "admin" }),
+    });
+    expect(await screen.findByText("Release confirmation")).toBeInTheDocument();
+    expect(screen.getByText("v0.5.0-4-g1111111")).toBeInTheDocument();
+    expect(screen.getByText("v0.5.0-5-g2222222")).toBeInTheDocument();
+    expect(screen.getByText("1111111")).toBeInTheDocument();
+    expect(screen.getByText("2222222")).toBeInTheDocument();
+    expect(await screen.findByText("Notes")).toBeInTheDocument();
+  });
 });

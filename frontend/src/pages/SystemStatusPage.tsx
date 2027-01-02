@@ -1,16 +1,96 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { systemApi, type ReleaseNotes, type SystemStatus, type UpdateApplyJob } from "../api/system";
 import { useAuth } from "../auth/AuthProvider";
 import { Alert } from "../components/Alert";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
-import { Badge, Button } from "../components/ui";
+import { Badge, Button, type BadgeTone } from "../components/ui";
 import { strings } from "../i18n/strings";
 
 function isActiveJob(status: string | undefined): boolean {
   return status === "queued" || status === "running";
+}
+
+type StatusCopy = typeof strings.systemStatusPage;
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function asText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function jobStatusLabel(status: string | undefined, copy: StatusCopy): string {
+  if (status === "queued") return copy.queued;
+  if (status === "running") return copy.running;
+  if (status === "succeeded") return copy.succeeded;
+  if (status === "failed") return copy.failed;
+  if (status === "cancelled") return copy.cancelled;
+  return copy.updateIdle;
+}
+
+function jobBadge(status: string | undefined, updateAvailable: boolean, copy: StatusCopy): {
+  tone: BadgeTone;
+  label: string;
+} {
+  if (status === "queued") return { tone: "info", label: copy.updateQueued };
+  if (status === "running") return { tone: "info", label: copy.updateRunning };
+  if (status === "succeeded") return { tone: "success", label: copy.updateCompleted };
+  if (status === "failed") return { tone: "danger", label: copy.updateFailed };
+  if (status === "cancelled") return { tone: "warning", label: copy.cancelled };
+  return updateAvailable
+    ? { tone: "warning", label: copy.updateAvailable }
+    : { tone: "success", label: copy.upToDate };
+}
+
+function ReleaseNotesView({
+  notes,
+  loading,
+  copy,
+}: {
+  notes: ReleaseNotes | null;
+  loading: boolean;
+  copy: StatusCopy;
+}) {
+  if (loading && !notes?.body) {
+    return <p className="ls-muted">{copy.releaseNotesLoading}</p>;
+  }
+  if (!notes?.body) {
+    return (
+      <p className="ls-muted">
+        {copy.releaseNotesNone} {notes?.error ? `(${notes.error})` : ""}
+        {notes?.html_url ? (
+          <>
+            {" "}
+            <a href={notes.html_url} target="_blank" rel="noreferrer">
+              {copy.viewReleases}
+            </a>
+          </>
+        ) : null}
+      </p>
+    );
+  }
+  return (
+    <div>
+      <p className="ls-muted ls-mb-0">
+        {notes.name || notes.tag || ""}
+        {notes.published_at ? ` (${notes.published_at})` : ""}
+      </p>
+      <pre style={{ whiteSpace: "pre-wrap", maxHeight: 280, overflow: "auto" }}>{notes.body}</pre>
+      {notes.html_url ? (
+        <p className="ls-mb-0">
+          <a href={notes.html_url} target="_blank" rel="noreferrer">
+            {copy.viewReleases}
+          </a>
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function SystemStatusPage() {
@@ -30,6 +110,7 @@ export function SystemStatusPage() {
   const [applyBusy, setApplyBusy] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [applyNotice, setApplyNotice] = useState<string | null>(null);
+  const refreshedJobRef = useRef<number | null>(null);
 
   const s = strings.systemStatusPage;
 
@@ -37,6 +118,26 @@ export function SystemStatusPage() {
     if (!isAdmin) return;
     const res = await systemApi.updateApplyLatest();
     if (res.ok) setApplyJob(res.data ?? null);
+  }, [isAdmin]);
+
+  const loadReleaseNotes = useCallback(async () => {
+    if (!isAdmin) return;
+    setReleaseNotesLoading(true);
+    const res = await systemApi.releaseNotes();
+    if (res.ok) setReleaseNotes(res.data);
+    else {
+      setReleaseNotes({
+        repo: null,
+        tag: null,
+        name: null,
+        body: null,
+        html_url: null,
+        published_at: null,
+        status: "error",
+        error: res.error.detail || "error",
+      });
+    }
+    setReleaseNotesLoading(false);
   }, [isAdmin]);
 
   const load = useCallback(async (silent = false) => {
@@ -54,12 +155,13 @@ export function SystemStatusPage() {
   useEffect(() => {
     void load();
     void loadApplyLatest();
+    void loadReleaseNotes();
     const t = window.setInterval(() => {
       void load(true);
       void loadApplyLatest();
     }, 15000);
     return () => window.clearInterval(t);
-  }, [load, loadApplyLatest]);
+  }, [load, loadApplyLatest, loadReleaseNotes]);
 
   // Poll faster while an update job is active.
   useEffect(() => {
@@ -70,6 +172,15 @@ export function SystemStatusPage() {
     }, 3000);
     return () => window.clearInterval(t);
   }, [isAdmin, applyJob?.status, load, loadApplyLatest]);
+
+  // Once an update finishes, refresh status/release metadata and confirmation details.
+  useEffect(() => {
+    if (!isAdmin || applyJob?.status !== "succeeded") return;
+    if (refreshedJobRef.current === applyJob.id) return;
+    refreshedJobRef.current = applyJob.id;
+    void load(true);
+    void loadReleaseNotes();
+  }, [isAdmin, applyJob?.id, applyJob?.status, load, loadReleaseNotes]);
 
   async function onCheckUpdates() {
     setChecking(true);
@@ -87,13 +198,8 @@ export function SystemStatusPage() {
   async function onOpenUpdateConfirm() {
     setApplyError(null);
     setApplyNotice(null);
-    setReleaseNotes(null);
     setShowConfirm(true);
-    setReleaseNotesLoading(true);
-    const res = await systemApi.releaseNotes();
-    if (res.ok) setReleaseNotes(res.data);
-    else setReleaseNotes({ repo: null, tag: null, name: null, body: null, html_url: null, published_at: null, status: "error", error: res.error.detail || "error" });
-    setReleaseNotesLoading(false);
+    await loadReleaseNotes();
   }
 
   async function onConfirmUpdate() {
@@ -126,6 +232,23 @@ export function SystemStatusPage() {
     !!status.update_check.latest &&
     !!status.update_check.current &&
     status.update_check.latest !== status.update_check.current;
+
+  const applyResult = asRecord(applyJob?.result);
+  const resultBefore = asRecord(applyResult.before);
+  const resultAfter = asRecord(applyResult.after);
+  const beforeRelease =
+    asText(resultBefore.release) || status?.update_check?.current || status?.version || s.none;
+  const beforeCommit =
+    asText(resultBefore.git_sha) || asText(applyResult.current) || status?.git_sha || null;
+  const afterRelease =
+    asText(resultAfter.release) ||
+    releaseNotes?.tag ||
+    status?.update_check?.latest ||
+    status?.version ||
+    s.none;
+  const afterCommit = asText(resultAfter.git_sha) || asText(applyResult.latest) || null;
+  const badgeInfo = jobBadge(applyJob?.status, updateAvailable, s);
+  const progressPct = Math.max(0, Math.min(100, applyJob?.progress_pct ?? 0));
 
   return (
     <div className="ls-page-stack">
@@ -321,13 +444,11 @@ export function SystemStatusPage() {
               <section className="ls-panel">
                 <div className="ls-panel__header">
                   <h3 className="ls-panel__title">{s.portalUpdate}</h3>
-                  {updateAvailable ? <Badge tone="warning">{s.updateAvailable}</Badge> : <Badge tone="success">{s.upToDate}</Badge>}
+                  <Badge tone={badgeInfo.tone}>{badgeInfo.label}</Badge>
                 </div>
                 {applyNotice ? <Alert kind="success">{applyNotice}</Alert> : null}
                 {applyError ? <Alert kind="error">{applyError}</Alert> : null}
-                <p className="ls-muted">
-                  {s.updateNowConfirmBody}
-                </p>
+                <p className="ls-muted">{s.updateNowConfirmBody}</p>
                 <div className="ls-flex-row ls-mt-4">
                   <Button
                     variant="primary"
@@ -339,55 +460,61 @@ export function SystemStatusPage() {
                 </div>
 
                 <div className="ls-mt-4">
-                  <h4 className="ls-panel__title">{s.lastUpdateAttempt}</h4>
+                  <h4 className="ls-panel__title">{s.updateStatus}</h4>
+                  <dl className="ls-detail-grid">
+                    <div><dt>{s.status}</dt><dd>{jobStatusLabel(applyJob?.status, s)}</dd></div>
+                    <div><dt>{s.updateProgress}</dt><dd>{applyJob ? `${progressPct}%` : s.none}</dd></div>
+                    <div><dt>{s.updateStarted}</dt><dd>{applyJob?.started_at || s.never}</dd></div>
+                    <div><dt>{s.updateFinished}</dt><dd>{applyJob?.finished_at || s.never}</dd></div>
+                  </dl>
                   {applyJob ? (
-                    <dl className="ls-detail-grid">
-                      <div><dt>{s.status}</dt><dd>{applyJob.status}</dd></div>
-                      <div><dt>{s.checkedAt}</dt><dd>{applyJob.started_at || applyJob.created_at || s.never}</dd></div>
-                      <div><dt>{s.lastError}</dt><dd>{applyJob.error || s.none}</dd></div>
-                    </dl>
+                    <>
+                      <div
+                        role="progressbar"
+                        aria-label={s.updateProgress}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={progressPct}
+                        style={{ height: 8, background: "var(--ls-border)", borderRadius: 999, overflow: "hidden" }}
+                      >
+                        <div style={{ width: `${progressPct}%`, height: "100%", background: "var(--ls-primary)" }} />
+                      </div>
+                      {applyJob.progress_message ? (
+                        <p className="ls-muted ls-mt-4 ls-mb-0">{applyJob.progress_message}</p>
+                      ) : null}
+                    </>
                   ) : (
                     <p className="ls-muted ls-mb-0">{s.noUpdateJob}</p>
                   )}
+                  {applyJob?.error ? <Alert kind="error">{applyJob.error}</Alert> : null}
                   {applyJob?.status === "failed" ? (
-                    <Alert kind="warning">
-                      {s.rollbackGuidance}
-                    </Alert>
+                    <Alert kind="warning">{s.rollbackGuidance}</Alert>
                   ) : null}
                   {applyJob?.status === "succeeded" ? (
                     <Alert kind="success">{s.updateSucceeded}</Alert>
                   ) : null}
-                  {isActiveJob(applyJob?.status) ? (
-                    <p className="ls-muted ls-mb-0">{applyJob?.progress_message || s.updateRunning}</p>
-                  ) : null}
                 </div>
+
+                {applyJob?.status === "succeeded" ? (
+                  <div className="ls-mt-4">
+                    <h4 className="ls-panel__title">{s.releaseConfirmation}</h4>
+                    <dl className="ls-detail-grid">
+                      <div><dt>{s.currentRelease}</dt><dd>{beforeRelease}</dd></div>
+                      <div><dt>{s.currentCommit}</dt><dd>{beforeCommit || s.none}</dd></div>
+                      <div><dt>{s.updatedRelease}</dt><dd>{afterRelease}</dd></div>
+                      <div><dt>{s.updatedCommit}</dt><dd>{afterCommit || s.none}</dd></div>
+                    </dl>
+                    <h5 className="ls-panel__title ls-mt-4">{s.newInThisUpdate}</h5>
+                    <ReleaseNotesView notes={releaseNotes} loading={releaseNotesLoading} copy={s} />
+                  </div>
+                ) : null}
 
                 {showConfirm ? (
                   <div className="ls-panel ls-mt-4" role="dialog" aria-label={s.updateNowConfirmTitle}>
                     <h4 className="ls-panel__title">{s.updateNowConfirmTitle}</h4>
                     <p>{s.updateNowConfirmBody}</p>
                     <h5 className="ls-panel__title">{s.releaseNotes}</h5>
-                    {releaseNotesLoading ? (
-                      <p className="ls-muted">{s.releaseNotesLoading}</p>
-                    ) : releaseNotes?.body ? (
-                      <div>
-                        <p className="ls-muted ls-mb-0">
-                          {releaseNotes.name || releaseNotes.tag || ""}
-                          {releaseNotes.published_at ? ` (${releaseNotes.published_at})` : ""}
-                        </p>
-                        <pre style={{ whiteSpace: "pre-wrap", maxHeight: 240, overflow: "auto" }}>{releaseNotes.body}</pre>
-                        {releaseNotes.html_url ? (
-                          <p className="ls-mb-0"><a href={releaseNotes.html_url} target="_blank" rel="noreferrer">{s.viewReleases}</a></p>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <p className="ls-muted">
-                        {s.releaseNotesNone} {releaseNotes?.error ? `(${releaseNotes.error})` : ""}
-                        {releaseNotes?.html_url ? (
-                          <> <a href={releaseNotes.html_url} target="_blank" rel="noreferrer">{s.viewReleases}</a></>
-                        ) : null}
-                      </p>
-                    )}
+                    <ReleaseNotesView notes={releaseNotes} loading={releaseNotesLoading} copy={s} />
                     <div className="ls-flex-row ls-mt-4">
                       <Button variant="primary" disabled={applyBusy} onClick={() => void onConfirmUpdate()}>
                         {applyBusy ? s.updateRunning : s.confirmUpdate}

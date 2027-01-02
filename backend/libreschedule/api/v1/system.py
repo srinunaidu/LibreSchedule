@@ -169,6 +169,8 @@ def update_apply_run(
         )
 
     rid = request_id(request)
+    before_status = get_system_status(db)
+    update_check_before = before_status.get("update_check") or {}
     job = enqueue_system_update(
         db,
         created_by=ctx.user.id,
@@ -177,6 +179,12 @@ def update_apply_run(
             "ip": client_ip(request),
             "user_agent": client_user_agent(request),
             "actor_role": ctx.user.role_code,
+        },
+        before={
+            "version": before_status.get("version"),
+            "git_sha": before_status.get("git_sha"),
+            "release": update_check_before.get("current") or before_status.get("version"),
+            "latest": update_check_before.get("latest"),
         },
     )
     # Race: scope conflict may return an existing active job created by another request.

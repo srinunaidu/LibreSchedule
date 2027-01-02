@@ -41,6 +41,10 @@ _state: dict[str, object] = {
     "finished_at": None,
     "error": None,
     "message": None,
+    "current": None,
+    "latest": None,
+    "current_release": None,
+    "latest_release": None,
 }
 _state_lock = threading.Lock()
 
@@ -85,6 +89,29 @@ def _run_cmd(args: list[str], *, cwd: str | None = None, timeout: int = 300) -> 
     return proc.returncode, tail
 
 
+def _git_value(*args: str) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", REPO_DIR, *args],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except Exception:
+        return None
+    value = (proc.stdout or "").strip()
+    return value if proc.returncode == 0 and value else None
+
+
+def _git_rev() -> str | None:
+    return _git_value("rev-parse", "--short", "HEAD")
+
+
+def _git_release() -> str | None:
+    return _git_value("describe", "--tags", "--always")
+
+
 def _healthcheck() -> tuple[bool, str]:
     try:
         req = Request(HEALTHCHECK_URL, headers={"User-Agent": "LibreSchedule-Updater"})
@@ -96,7 +123,20 @@ def _healthcheck() -> tuple[bool, str]:
 
 
 def _do_update(run_id: str) -> None:
-    _set_state(status="running", run_id=run_id, started_at=_now(), finished_at=None, error=None, message="starting")
+    before_rev = _git_rev()
+    before_release = _git_release()
+    _set_state(
+        status="running",
+        run_id=run_id,
+        started_at=_now(),
+        finished_at=None,
+        error=None,
+        message="starting",
+        current=before_rev,
+        latest=None,
+        current_release=before_release,
+        latest_release=None,
+    )
     _log(f"run={run_id} starting")
     try:
         # 1) git pull --ff-only
@@ -107,6 +147,9 @@ def _do_update(run_id: str) -> None:
             _log(f"run={run_id} git_pull_failed tail={tail[-500:]}")
             _set_state(status="failed", finished_at=_now(), error="git_pull_failed", message="git pull --ff-only failed")
             return
+        after_rev = _git_rev()
+        after_release = _git_release()
+        _set_state(latest=after_rev, latest_release=after_release)
 
         # 2) docker compose up -d --build (configured command, no shell)
         _set_state(message="compose_up")
@@ -188,6 +231,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send(409, {**_get_state(), "error": "update_already_running"})
             return
         run_id = str(int(time.time()))
+        _set_state(
+            status="running",
+            run_id=run_id,
+            started_at=_now(),
+            finished_at=None,
+            error=None,
+            message="starting",
+            latest=None,
+            latest_release=None,
+        )
         t = threading.Thread(target=_do_update, args=(run_id,), daemon=True)
         t.start()
         self._send(202, _get_state())
@@ -212,6 +265,7 @@ def main() -> None:
         raise SystemExit("UPDATER_BIND must be loopback or an explicit private address")
     if not TOKEN:
         raise SystemExit("UPDATE_TOKEN is required")
+    _set_state(current=_git_rev(), current_release=_git_release())
     server = ThreadingHTTPServer((BIND, PORT), Handler)
     _log(f"listening bind={BIND} port={PORT} repo={REPO_DIR}")
     server.serve_forever()
