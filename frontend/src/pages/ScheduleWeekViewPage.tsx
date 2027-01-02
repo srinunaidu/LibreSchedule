@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { orgApi } from "../api/org";
@@ -19,6 +19,16 @@ import {
   type EmployeeRef,
   type ShiftTemplateRef,
 } from "./scheduleEditorUtils";
+import {
+  employeeRoleId,
+  filterScheduleView,
+  filtersFromSearchParams,
+  filtersToSearchParams,
+  hasActiveFilters,
+  normalizeAssignmentStatus,
+  parsePositiveInt,
+  type ScheduleViewFilters,
+} from "./scheduleViewUtils";
 
 type Opt = { id: number; name: string; code?: string; site_id?: number; color?: string | null };
 
@@ -82,12 +92,24 @@ function contrastText(hex: string): string {
 
 export function ScheduleWeekViewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const searchParamsRef = useRef(searchParams);
+  useEffect(() => { searchParamsRef.current = searchParams; }, [searchParams]);
   const todayMonday = useMemo(() => isoMonday(new Date()), []);
 
   const siteId = searchParams.get("site_id") ?? "";
   const weekStart = searchParams.get("week_start") || todayMonday;
   const teamId = searchParams.get("team_id") ?? "";
   const status = searchParams.get("status") || "published";
+
+  const filters = useMemo<ScheduleViewFilters>(() => filtersFromSearchParams(searchParams), [searchParams]);
+
+  const [searchDraft, setSearchDraft] = useState(filters.query);
+  const debounceRef = useRef<number | null>(null);
+
+  // Keep draft in sync when URL changes externally (e.g. clear filters / chip remove).
+  useEffect(() => {
+    setSearchDraft(filters.query);
+  }, [filters.query]);
 
   const [sites, setSites] = useState<Opt[]>([]);
   const [teams, setTeams] = useState<Opt[]>([]);
@@ -103,7 +125,7 @@ export function ScheduleWeekViewPage() {
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
 
   function updateParams(patch: Record<string, string>) {
-    const next = new URLSearchParams(searchParams);
+    const next = new URLSearchParams(searchParamsRef.current);
     for (const [k, v] of Object.entries(patch)) {
       if (v) next.set(k, v);
       else next.delete(k);
@@ -113,6 +135,48 @@ export function ScheduleWeekViewPage() {
     if (!next.get("status")) next.set("status", "published");
     setSearchParams(next, { replace: true });
   }
+
+  function updateFilters(patch: Partial<ScheduleViewFilters>) {
+    const current = filtersFromSearchParams(searchParamsRef.current);
+    const merged: ScheduleViewFilters = { ...current, ...patch };
+    // normalize
+    merged.query = merged.query.trim();
+    merged.assignmentStatus = normalizeAssignmentStatus(merged.assignmentStatus);
+    merged.employeeId = merged.employeeId != null && merged.employeeId > 0 ? merged.employeeId : null;
+    merged.roleId = merged.roleId != null && merged.roleId > 0 ? merged.roleId : null;
+    merged.shiftTemplateId = merged.shiftTemplateId != null && merged.shiftTemplateId > 0 ? merged.shiftTemplateId : null;
+
+    const next = filtersToSearchParams(searchParamsRef.current, merged);
+    // preserve defaults
+    if (!next.get("week_start")) next.set("week_start", todayMonday);
+    if (!next.get("status")) next.set("status", "published");
+    setSearchParams(next, { replace: true });
+  }
+
+  function clearFilters() {
+    // Preserve site/week; reset to defaults (team/status/filters).
+    const next = new URLSearchParams();
+    if (siteId) next.set("site_id", siteId);
+    next.set("week_start", weekStart || todayMonday);
+    next.set("status", "published");
+    // team + WSV-2 filters intentionally omitted (defaults)
+    setSearchParams(next, { replace: true });
+    setSearchDraft("");
+  }
+
+  function onSearchChange(value: string) {
+    setSearchDraft(value);
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      updateFilters({ query: value });
+    }, 300);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   // Bootstrap reference data (sites/teams/roles/templates). Employees loaded per site.
   useEffect(() => {
@@ -228,16 +292,28 @@ export function ScheduleWeekViewPage() {
   }, [teams, siteId]);
 
   // Employees scoped to team/site. Keep stable ordering by name.
-  const visibleEmployees = useMemo(() => {
+  const scopedEmployees = useMemo(() => {
     let rows = employees;
     if (teamId) rows = rows.filter((e) => String(e.team_id ?? "") === String(teamId));
     return [...rows].sort((a, b) => employeeName(a).localeCompare(employeeName(b)) || a.id - b.id);
   }, [employees, teamId]);
 
-  // Build assignment index by employee/date and collect open-shift assignments.
+  // Apply WSV-2 filters (client-side, no mutating calls).
+  const filteredView = useMemo(() => {
+    return filterScheduleView({
+      assignments,
+      employees: scopedEmployees,
+      templatesById,
+      filters,
+    });
+  }, [assignments, scopedEmployees, templatesById, filters]);
+
+  const visibleEmployees = filteredView.visibleEmployees;
+
+  // Build assignment index by employee/date from FILTERED assignments.
   const assignmentsByEmpDay = useMemo(() => {
     const m = new Map<string, ScheduleAssignment[]>();
-    for (const a of assignments) {
+    for (const a of filteredView.assignments) {
       const key = `${a.employee_id === null ? "open" : a.employee_id}|${a.date}`;
       const arr = m.get(key) ?? [];
       arr.push(a);
@@ -246,15 +322,20 @@ export function ScheduleWeekViewPage() {
     // stable by template then id
     for (const arr of m.values()) arr.sort((a, b) => a.shift_template_id - b.shift_template_id || a.id - b.id);
     return m;
-  }, [assignments]);
+  }, [filteredView.assignments]);
 
   const openAssignmentsByDay = useMemo(() => {
     const m = new Map<string, ScheduleAssignment[]>();
-    for (const d of days) m.set(d, assignmentsByEmpDay.get(`open|${d}`) ?? []);
+    for (const d of days) {
+      m.set(d, (assignmentsByEmpDay.get(`open|${d}`) ?? []).filter((a) => a.employee_id === null));
+    }
     return m;
   }, [assignmentsByEmpDay, days]);
 
-  const hasAnyOpen = useMemo(() => days.some((d) => (openAssignmentsByDay.get(d) ?? []).length > 0), [days, openAssignmentsByDay]);
+  const hasAnyOpen = useMemo(
+    () => filteredView.visibleOpenAssignments.length > 0,
+    [filteredView.visibleOpenAssignments],
+  );
 
   // Legend: templates that actually appear in the schedule (deterministic order).
   const legendTemplates = useMemo(() => {
@@ -310,10 +391,58 @@ export function ScheduleWeekViewPage() {
 
   // Determine if a role badge is available for an employee row.
   function roleBadgeForEmployee(e: EmployeeRef): string | null {
-    const rid = e.role_id ?? e.job_role_id ?? null;
+    const rid = employeeRoleId(e);
     if (rid == null) return null;
     const r = rolesById.get(Number(rid));
     return r ? (r.name || r.code || `Role #${rid}`) : `Role #${rid}`;
+  }
+
+  const activeFilterChips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+  if (filters.employeeId != null) {
+    const emp = employees.find((e) => e.id === filters.employeeId);
+    activeFilterChips.push({
+      key: "employee_id",
+      label: `${strings.scheduleView.filterEmployee}: ${emp ? employeeName(emp) : `#${filters.employeeId}`}`,
+      onRemove: () => updateFilters({ employeeId: null }),
+    });
+  }
+  if (filters.roleId != null) {
+    const r = rolesById.get(filters.roleId);
+    activeFilterChips.push({
+      key: "role_id",
+      label: `${strings.scheduleView.filterRole}: ${r ? (r.name || r.code || `#${filters.roleId}`) : `#${filters.roleId}`}`,
+      onRemove: () => updateFilters({ roleId: null }),
+    });
+  }
+  if (filters.shiftTemplateId != null) {
+    const t = templatesById.get(filters.shiftTemplateId);
+    activeFilterChips.push({
+      key: "shift_template_id",
+      label: `${strings.scheduleView.filterShift}: ${t ? templateLabel(t) : `#${filters.shiftTemplateId}`}`,
+      onRemove: () => updateFilters({ shiftTemplateId: null }),
+    });
+  }
+  if (filters.assignmentStatus !== "all") {
+    const label =
+      filters.assignmentStatus === "open"
+        ? strings.scheduleView.assignmentStatusOpen
+        : strings.scheduleView.assignmentStatusAssigned;
+    activeFilterChips.push({
+      key: "assignment_status",
+      label: `${strings.scheduleView.filterAssignmentStatus}: ${label}`,
+      onRemove: () => updateFilters({ assignmentStatus: "all" }),
+    });
+  }
+  if (filters.query.trim()) {
+    activeFilterChips.push({
+      key: "q",
+      label: `${strings.scheduleView.search}: ${filters.query.trim()}`,
+      onRemove: () => {
+        if (debounceRef.current) window.clearTimeout(debounceRef.current);
+        setSearchDraft("");
+        updateFilters({ query: "" });
+      },
+    });
   }
 
   return (
@@ -404,6 +533,107 @@ export function ScheduleWeekViewPage() {
           </div>
         </div>
 
+        <div className="ls-sv-filters" aria-label={strings.scheduleView.filters}>
+          <div className="ls-sv-filters__title">{strings.scheduleView.filters}</div>
+          <div className="ls-sv-controls ls-sv-controls--filters">
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="sv-filter-employee">{strings.scheduleView.filterEmployee}</label>
+              <select
+                id="sv-filter-employee"
+                className="ls-select"
+                value={filters.employeeId != null ? String(filters.employeeId) : ""}
+                onChange={(e) => updateFilters({ employeeId: parsePositiveInt(e.target.value) })}
+              >
+                <option value="">{strings.scheduleView.allEmployees}</option>
+                {scopedEmployees.map((e) => (
+                  <option key={e.id} value={String(e.id)}>{employeeName(e)} (#{e.id})</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="sv-filter-role">{strings.scheduleView.filterRole}</label>
+              <select
+                id="sv-filter-role"
+                className="ls-select"
+                value={filters.roleId != null ? String(filters.roleId) : ""}
+                onChange={(e) => updateFilters({ roleId: parsePositiveInt(e.target.value) })}
+              >
+                <option value="">{strings.scheduleView.allRoles}</option>
+                {roles.map((r) => (
+                  <option key={r.id} value={String(r.id)}>{r.name || r.code || `Role #${r.id}`}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="sv-filter-shift">{strings.scheduleView.filterShift}</label>
+              <select
+                id="sv-filter-shift"
+                className="ls-select"
+                value={filters.shiftTemplateId != null ? String(filters.shiftTemplateId) : ""}
+                onChange={(e) => updateFilters({ shiftTemplateId: parsePositiveInt(e.target.value) })}
+              >
+                <option value="">{strings.scheduleView.allShifts}</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={String(t.id)}>{templateLabel(t)}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="ls-field">
+              <label className="ls-label" htmlFor="sv-filter-assignment-status">{strings.scheduleView.filterAssignmentStatus}</label>
+              <select
+                id="sv-filter-assignment-status"
+                className="ls-select"
+                value={filters.assignmentStatus}
+                onChange={(e) => updateFilters({ assignmentStatus: normalizeAssignmentStatus(e.target.value) })}
+              >
+                <option value="all">{strings.scheduleView.assignmentStatusAll}</option>
+                <option value="assigned">{strings.scheduleView.assignmentStatusAssigned}</option>
+                <option value="open">{strings.scheduleView.assignmentStatusOpen}</option>
+              </select>
+            </div>
+
+            <div className="ls-field ls-sv-search">
+              <label className="ls-label" htmlFor="sv-search">{strings.scheduleView.search}</label>
+              <input
+                id="sv-search"
+                className="ls-input"
+                type="search"
+                value={searchDraft}
+                placeholder={strings.scheduleView.searchPlaceholder}
+                onChange={(e) => onSearchChange(e.target.value)}
+              />
+            </div>
+
+            <div className="ls-sv-filter-actions">
+              <Button variant="secondary" size="sm" onClick={clearFilters}>
+                {strings.scheduleView.clearFilters}
+              </Button>
+            </div>
+          </div>
+
+          {activeFilterChips.length > 0 ? (
+            <div className="ls-sv-chips" aria-label={strings.scheduleView.activeFilters}>
+              <span className="ls-sv-chips__label">{strings.scheduleView.activeFilters}:</span>
+              {activeFilterChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  className="ls-sv-chip"
+                  onClick={chip.onRemove}
+                  aria-label={`${strings.scheduleView.removeFilter}: ${chip.label}`}
+                  title={strings.scheduleView.removeFilter}
+                >
+                  <span>{chip.label}</span>
+                  <span aria-hidden="true" className="ls-sv-chip__x">×</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
         <div className="ls-sv-meta" aria-live="polite">
           <span className="ls-sv-meta__item">
             <strong>{strings.scheduleView.weekLabel.replace("{week}", weekStart)}</strong>
@@ -479,7 +709,7 @@ export function ScheduleWeekViewPage() {
                         </div>
                       </th>
                       {days.map((d) => {
-                        const as = assignmentsByEmpDay.get(`${emp.id}|${d}`) ?? [];
+                        const as = (assignmentsByEmpDay.get(`${emp.id}|${d}`) ?? []).filter((a) => a.employee_id !== null);
                         return (
                           <td key={d} className="ls-sv-cell">
                             {renderCell(as)}
@@ -512,7 +742,7 @@ export function ScheduleWeekViewPage() {
                 {visibleEmployees.length === 0 && !hasAnyOpen ? (
                   <tr>
                     <td colSpan={8} className="ls-sv-emptyrow">
-                      {strings.scheduleView.noAssignments}
+                      {hasActiveFilters(filters) ? strings.scheduleView.noFilterResults : strings.scheduleView.noAssignments}
                     </td>
                   </tr>
                 ) : null}

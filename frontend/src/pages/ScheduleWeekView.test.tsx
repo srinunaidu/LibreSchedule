@@ -180,3 +180,75 @@ describe("ScheduleWeekViewPage (WSV-1)", () => {
     });
   });
 });
+
+describe("ScheduleWeekViewPage (WSV-2 filters)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    org.list.mockImplementation(async (resource: string) => {
+      if (resource === "sites") return ok({ items: [site], total: 1, page: 1, page_size: 200 });
+      if (resource === "teams") return ok({ items: [team], total: 1, page: 1, page_size: 500 });
+      if (resource === "job-roles") return ok({ items: [role], total: 1, page: 1, page_size: 500 });
+      if (resource === "shift-templates") return ok({ items: [template], total: 1, page: 1, page_size: 500 });
+      return ok({ items: [], total: 0, page: 1, page_size: 200 });
+    });
+    wf.listEmployees.mockResolvedValue(ok(employees));
+    api.list.mockResolvedValue(ok({ items: [schedule], total: 1, limit: 100, offset: 0 }));
+    api.listAssignments.mockResolvedValue(ok({ items: assignments }));
+  });
+
+  afterEach(() => cleanup());
+
+  it("filters by assignment status (open/assigned) and composes with employee filter; clear resets", async () => {
+    renderView();
+    await screen.findByText("Ada Lovelace");
+
+    // Open only: hides assigned cells, keeps open row
+    fireEvent.change(screen.getByLabelText("Assignment status"), { target: { value: "open" } });
+    await waitFor(() => {
+      expect(screen.getByText("Open shifts")).toBeInTheDocument();
+    });
+    // Ada's assigned AM on 2026-01-05 should not be shown (no assigned assignments rendered)
+    // but row may remain; open row shows.
+    expect(screen.queryByText("Bob Jones")).toBeInTheDocument(); // rows still visible
+    // status reflected as chip
+    expect(screen.getByRole("button", { name: /Remove filter: Assignment status: Open/i })).toBeInTheDocument();
+
+    // Compose with employee filter (AND) -> employee=Bob means open row hidden and Bob row visible
+    fireEvent.change(screen.getByLabelText("Employee", { selector: "#sv-filter-employee" }), { target: { value: "2" } });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Remove filter: Employee: Bob Jones/i })).toBeInTheDocument();
+    });
+    // open assignments are not Bob's, so open row should be gone
+    expect(screen.queryByText("Open shifts")).not.toBeInTheDocument();
+
+    // Clear filters resets to defaults (site/week preserved) and removes chips
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /Remove filter:/i })).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(screen.getByText("Open shifts")).toBeInTheDocument();
+  });
+
+  it("search filters rows by employee name (debounced) and clearing restores", async () => {
+    renderView();
+    await screen.findByText("Ada Lovelace");
+
+    const search = screen.getByLabelText("Search");
+    fireEvent.change(search, { target: { value: "Bob" } });
+    expect((search as HTMLInputElement).value).toBe("Bob");
+
+    // debounce (300ms) then URL updates and grid filters
+    await waitFor(() => {
+      expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
+    }, { timeout: 2000 });
+    expect(screen.getByText("Bob Jones")).toBeInTheDocument();
+
+    // clear via chip
+    const chip = screen.getByRole("button", { name: /Remove filter: Search: Bob/i });
+    fireEvent.click(chip);
+    await waitFor(() => {
+      expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    });
+  });
+});
