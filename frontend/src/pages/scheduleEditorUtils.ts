@@ -15,6 +15,7 @@ export type ShiftTemplateRef = {
 
 export type EmployeeRef = {
   id: number;
+  employee_number?: string;
   first_name?: string;
   last_name?: string;
   display_name?: string;

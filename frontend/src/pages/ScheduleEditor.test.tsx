@@ -8,13 +8,13 @@ import { ScheduleDetailPage } from "./ScheduleDetailPage";
 const schedule = {
   id: 1,
   site_id: 10,
-  week_start: "2026-01-05",
+  week_start: "2099-01-05",
   version: 1,
   status: "draft" as const,
   supersedes_id: null,
   solver_run_id: null,
   created_by: 1,
-  created_at: "2026-01-01T00:00:00Z",
+  created_at: "2099-01-01T00:00:00Z",
   published_by: null,
   published_at: null,
   archived_at: null,
@@ -27,11 +27,11 @@ const assignments = [
     schedule_id: 1,
     employee_id: 1,
     shift_template_id: 5,
-    date: "2026-01-05",
+    date: "2099-01-05",
     locked: false,
     source: "manual",
     created_by: 1,
-    updated_at: "2026-01-01T00:00:00Z",
+    updated_at: "2099-01-01T00:00:00Z",
   },
 ];
 
@@ -61,6 +61,9 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("../api/schedules", () => ({ schedulesApi: api }));
+vi.mock("../auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { id: 1, role_code: "admin", email: "admin@example.com" } }),
+}));
 vi.mock("../api/workforce", () => ({ workforceApi: { listEmployees: vi.fn(async () => ok(employees)) } }));
 vi.mock("../api/org", () => ({ orgApi: { list: vi.fn(async (resource: string) => {
   if (resource === "shift-templates") return ok(templates);
@@ -68,7 +71,7 @@ vi.mock("../api/org", () => ({ orgApi: { list: vi.fn(async (resource: string) =>
   if (resource === "shift-blocks") return ok(blocks);
   return ok({ items: [], total: 0, page: 1, page_size: 200 });
 }) } }));
-vi.mock("../api/demand", () => ({ demandApi: { list: vi.fn(async () => ok({ items: [{ id: 1, date: "2026-01-05", team_id: 2, job_role_id: 3, shift_block_id: 9, required_headcount: 2, source: "manual" }], total: 1, page: 1, page_size: 500 })) } }));
+vi.mock("../api/demand", () => ({ demandApi: { list: vi.fn(async () => ok({ items: [{ id: 1, date: "2099-01-05", team_id: 2, job_role_id: 3, shift_block_id: 9, required_headcount: 2, source: "manual" }], total: 1, page: 1, page_size: 500 })) } }));
 vi.mock("../api/settings", () => ({ settingsApi: { list: vi.fn(async () => ok({ items: [{ key: "schedule.constraints", value: { max_hours_per_week: 40, max_consecutive_days: 5 }, is_default: false, updated_by: 1, updated_at: null }] })) } }));
 
 function renderPage() {
@@ -86,7 +89,7 @@ describe("ScheduleDetailPage (B19)", () => {
     vi.clearAllMocks();
     api.get.mockResolvedValue(ok(schedule));
     api.listAssignments.mockResolvedValue(ok({ items: assignments }));
-    api.addAssignment.mockResolvedValue(ok({ ...assignments[0], id: 101, date: "2026-01-06" }));
+    api.addAssignment.mockResolvedValue(ok({ ...assignments[0], id: 101, date: "2099-01-06" }));
     api.updateAssignment.mockResolvedValue(ok({ ...assignments[0], locked: true }));
     api.removeAssignment.mockResolvedValue(ok({ deleted: true, id: 100 }));
     api.publish.mockResolvedValue(ok({ ...schedule, status: "published" }));

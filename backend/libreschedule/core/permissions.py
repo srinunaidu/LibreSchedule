@@ -139,6 +139,7 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "backups.read": frozenset({ADMIN}),
     "backups.create": frozenset({ADMIN}),
     "backups.download": frozenset({ADMIN}),
+    "backups.restore": frozenset({ADMIN}),
     # update check (B11) - read Admin+Analyst (summary), run Admin only
     "update_check.read": frozenset({ADMIN, ANALYST}),
     "update_check.run": frozenset({ADMIN}),

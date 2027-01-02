@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { demandApi, type DemandRow } from "../api/demand";
+import { useAuth } from "../auth/AuthProvider";
 import { orgApi } from "../api/org";
 import { schedulesApi, type Schedule, type ScheduleAssignment, type SolverRun, type TimeOffRequest } from "../api/schedules";
 import { settingsApi } from "../api/settings";
@@ -65,6 +66,12 @@ export function ScheduleDetailPage() {
   const { scheduleId } = useParams();
   const id = Number(scheduleId);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const canUseAdvancedEditor = user?.role_code === "admin" || user?.role_code === "manager";
+  function isPastDate(day: string): boolean {
+    return day < todayIso;
+  }
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [assignments, setAssignments] = useState<ScheduleAssignment[]>([]);
   const [employees, setEmployees] = useState<EmployeeRef[]>([]);
@@ -345,7 +352,7 @@ export function ScheduleDetailPage() {
   }, []);
 
   function openEditor(target: CellTarget, anchor: HTMLElement) {
-    if (!isDraft) return;
+    if (!isDraft || isPastDate(target.date)) return;
     lastFocusRef.current = anchor;
     setEditing(target);
     setEditTemplateId(target.assignment ? String(target.assignment.shift_template_id) : "");
@@ -436,7 +443,7 @@ export function ScheduleDetailPage() {
   }
 
   async function toggleLock(a: ScheduleAssignment) {
-    if (!isDraft || saving) return;
+    if (!isDraft || saving || isPastDate(a.date)) return;
     const before = a;
     const afterLocked = !a.locked;
     const prevAssignments = assignments;
@@ -535,7 +542,17 @@ export function ScheduleDetailPage() {
 
   return (
     <div className="ls-page-stack">
-      <PageHeader title={t(strings.schedules.detailTitle, { id })} description={description} />
+      <PageHeader
+        title={t(strings.schedules.detailTitle, { id })}
+        description={description}
+        actions={
+          canUseAdvancedEditor && schedule ? (
+            <Link className="ls-button ls-button--secondary" to={`/schedules/${id}/editor`}>
+              {strings.schedules.advancedEditor}
+            </Link>
+          ) : undefined
+        }
+      />
 
       {error ? <Alert kind="error">{error}</Alert> : null}
       {toast ? (
@@ -602,6 +619,9 @@ export function ScheduleDetailPage() {
               </div>
             </div>
             <p className="ls-muted" style={{ marginBottom: 8 }}>{strings.schedules.gridHint}</p>
+            {isDraft && days.some((d) => isPastDate(d)) ? (
+              <Alert kind="warning">{strings.schedules.pastDatesLocked}</Alert>
+            ) : null}
 
             <div className="ls-table-wrap" style={{ overflowX: "auto" }}>
               <table className="ls-table" role="grid" aria-label={strings.schedules.gridTitle}>
@@ -628,6 +648,7 @@ export function ScheduleDetailPage() {
                         const a = cellAssignments[0];
                         const label = a ? templateLabel(templatesById.get(a.shift_template_id) ?? { id: a.shift_template_id }) : "—";
                         const lockMark = a?.locked ? " 🔒" : "";
+                        const pastLocked = isPastDate(d);
                         return (
                           <td key={d} role="gridcell">
                             <button
@@ -636,10 +657,11 @@ export function ScheduleDetailPage() {
                               data-cell-col={colIdx}
                               className="ls-button ls-button--ghost ls-button--sm"
                               style={{ minWidth: 90, width: "100%", justifyContent: "flex-start" }}
-                              aria-label={`${employeeName(emp)} ${dayLabel(d)} ${label}${a?.locked ? " locked" : ""}`}
+                              aria-label={`${employeeName(emp)} ${dayLabel(d)} ${label}${a?.locked ? " locked" : ""}${pastLocked ? ` ${strings.schedules.pastDateAria}` : ""}`}
+                              title={pastLocked ? strings.schedules.pastDateAria : undefined}
                               onClick={(e) => openEditor({ employeeId: emp.id, date: d, assignment: a }, e.currentTarget)}
                               onKeyDown={(e) => onCellKeyDown(e, rowIdx, colIdx, { employeeId: emp.id, date: d, assignment: a })}
-                              disabled={!isDraft && !a}
+                              disabled={pastLocked || (!isDraft && !a)}
                             >
                               <span>{label}{lockMark}</span>
                             </button>
@@ -659,6 +681,7 @@ export function ScheduleDetailPage() {
                         return String(t?.shift_block_id ?? "") === blockFilter;
                       });
                       const count = cellAssignments.length;
+                      const pastLocked = isPastDate(d);
                       return (
                         <td key={d} role="gridcell">
                           <button
@@ -667,9 +690,11 @@ export function ScheduleDetailPage() {
                             data-cell-col={colIdx}
                             className="ls-button ls-button--ghost ls-button--sm"
                             style={{ minWidth: 90, width: "100%", justifyContent: "flex-start" }}
-                            aria-label={`${strings.schedules.openShiftRow} ${dayLabel(d)} ${count}`}
+                            aria-label={`${strings.schedules.openShiftRow} ${dayLabel(d)} ${count}${pastLocked ? ` ${strings.schedules.pastDateAria}` : ""}`}
+                            title={pastLocked ? strings.schedules.pastDateAria : undefined}
                             onClick={(e) => openEditor({ employeeId: null, date: d, assignment: cellAssignments[0] }, e.currentTarget)}
                             onKeyDown={(e) => onCellKeyDown(e, visibleEmployees.length, colIdx, { employeeId: null, date: d, assignment: cellAssignments[0] })}
+                            disabled={pastLocked || !isDraft}
                           >
                             {count > 0 ? `${count} open` : "—"}
                           </button>

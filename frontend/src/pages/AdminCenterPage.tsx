@@ -225,7 +225,7 @@ export function AdminCenterPage() {
           <label>{s.announcementAudience}
             <select value={annAudience} onChange={(e) => setAnnAudience(e.target.value)}>
               <option value="">{s.announcementAll}</option>
-              {(["admin", "analyst", "ess"] as const).map((role) => (
+              {(["admin", "manager", "analyst", "ess"] as const).map((role) => (
                 <option key={role} value={role}>{roleLabel(role)}</option>
               ))}
             </select>

@@ -76,6 +76,9 @@ const EditUserPage = lazy(() =>
 const AdminSignupRequestsPage = lazy(() =>
   import("./pages/AdminSignupRequestsPage").then((m) => ({ default: m.AdminSignupRequestsPage })),
 );
+const AdminCenterPage = lazy(() =>
+  import("./pages/AdminCenterPage").then((m) => ({ default: m.AdminCenterPage })),
+);
 const SetupWizardPage = lazy(() =>
   import("./pages/SetupWizardPage").then((m) => ({ default: m.SetupWizardPage })),
 );
@@ -139,6 +142,14 @@ const AutomationPage = lazy(() =>
 const ScheduleDetailPage = lazy(() =>
   import("./pages/ScheduleDetailPage").then((m) => ({ default: m.ScheduleDetailPage })),
 );
+const AdvancedScheduleEditorPage = lazy(() =>
+  import("./pages/AdvancedScheduleEditorPage").then((m) => ({
+    default: m.AdvancedScheduleEditorPage,
+  })),
+);
+const ScheduleAuditPage = lazy(() =>
+  import("./pages/ScheduleAuditPage").then((m) => ({ default: m.ScheduleAuditPage })),
+);
 
 function deferredElement(node: ReactElement): ReactElement {
   return <Suspense fallback={<PageLoader />}>{node}</Suspense>;
@@ -182,7 +193,11 @@ export const router = createBrowserRouter([
       { path: "/home", element: <RoleRedirect /> },
       {
         path: "/dashboard",
-        element: <RequireRole role={["admin", "analyst"]}>{deferred(DashboardPage)}</RequireRole>,
+        element: (
+          <RequireRole role={["admin", "manager", "analyst"]}>
+            {deferred(DashboardPage)}
+          </RequireRole>
+        ),
       },
       {
         path: "/my-schedule",
@@ -210,7 +225,7 @@ export const router = createBrowserRouter([
       },
       {
         element: (
-          <RequireRole role={["admin", "analyst"]}>
+          <RequireRole role={["admin", "manager", "analyst"]}>
             <Outlet />
           </RequireRole>
         ),
@@ -230,13 +245,32 @@ export const router = createBrowserRouter([
           { path: "/schedules/view", element: deferred(ScheduleWeekViewPage) },
           { path: "/schedules/:scheduleId", element: deferred(ScheduleDetailPage) },
           { path: "/reports", element: deferred(ReportsPage) },
-          { path: "/automation", element: deferred(AutomationPage) },
           { path: "/settings", element: deferred(SettingsPage) },
           { path: "/time-off", element: deferred(TimeOffReviewPage) },
           { path: "/approvals", element: deferred(ApprovalsInboxPage) },
           { path: "/open-shifts", element: deferred(OpenShiftsPage) },
+        ],
+      },
+      {
+        element: (
+          <RequireRole role={["admin", "analyst"]}>
+            <Outlet />
+          </RequireRole>
+        ),
+        children: [
           { path: "/audit-log", element: deferred(AuditLogPage) },
           { path: "/system-status", element: deferred(SystemStatusPage) },
+          { path: "/automation", element: deferred(AutomationPage) },
+        ],
+      },
+      {
+        element: (
+          <RequireRole role={["admin", "manager"]}>
+            <Outlet />
+          </RequireRole>
+        ),
+        children: [
+          { path: "/schedules/:scheduleId/editor", element: deferred(AdvancedScheduleEditorPage) },
         ],
       },
       {
@@ -250,6 +284,8 @@ export const router = createBrowserRouter([
           { path: "/users", element: deferred(UsersListPage) },
           { path: "/users/new", element: deferred(CreateUserPage) },
           { path: "/users/:userId", element: deferred(EditUserPage) },
+          { path: "/admin/center", element: deferred(AdminCenterPage) },
+          { path: "/admin/schedule-audit", element: deferred(ScheduleAuditPage) },
           { path: "/admin/signup-requests", element: deferred(AdminSignupRequestsPage) },
           { path: "/setup", element: deferred(SetupWizardPage) },
           { path: "/backups", element: deferred(BackupsPage) },

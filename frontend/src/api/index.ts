@@ -7,7 +7,7 @@ import type { components } from "./generated/schema";
 
 export type User = components["schemas"]["UserOut"];
 /** The three roles seeded by B02 (roles.code). */
-export type RoleCode = "admin" | "analyst" | "ess";
+export type RoleCode = "admin" | "manager" | "analyst" | "ess";
 export type UserPage = components["schemas"]["UserPage"];
 export type IssuedToken = components["schemas"]["IssuedTokenResponse"];
 export type SignupRequestReceived = components["schemas"]["SignupRequestReceived"];
@@ -18,12 +18,13 @@ export type { Problem, ApiResult };
 
 export const ROLE_HOME: Record<RoleCode, string> = {
   admin: "/dashboard",
+  manager: "/dashboard",
   analyst: "/dashboard",
   ess: "/my-schedule",
 };
 
 /** All known roles, in display order. */
-export const ROLES: readonly RoleCode[] = ["admin", "analyst", "ess"] as const;
+export const ROLES: readonly RoleCode[] = ["admin", "manager", "analyst", "ess"] as const;
 
 /** Coerce a backend `role_code` string into the known role union. */
 export function asRoleCode(code: string): RoleCode {

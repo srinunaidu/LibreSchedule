@@ -228,6 +228,7 @@ export function AdminSignupRequestsPage() {
             >
               <option value="ess">{strings.roles.ess}</option>
               <option value="analyst">{strings.roles.analyst}</option>
+              <option value="manager">{strings.roles.manager}</option>
               <option value="admin">{strings.roles.admin}</option>
             </select>
           </div>
