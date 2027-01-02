@@ -129,6 +129,7 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "backups.read": frozenset({ADMIN}),
     "backups.create": frozenset({ADMIN}),
     "backups.download": frozenset({ADMIN}),
+    "backups.restore": frozenset({ADMIN}),
     # update check (B11) - read Admin+Analyst (summary), run Admin only
     "update_check.read": frozenset({ADMIN, ANALYST}),
     "update_check.run": frozenset({ADMIN}),
@@ -137,6 +138,20 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "update_apply.run": frozenset({ADMIN}),
     # system status (B11) - Admin+Analyst read-only
     "system.read": frozenset({ADMIN, ANALYST}),
+    # admin center (OPS-2) - Admin only
+    "admin_jobs.read": frozenset({ADMIN}),
+    "admin_jobs.retry": frozenset({ADMIN}),
+    "admin_jobs.cancel": frozenset({ADMIN}),
+    "admin_exports.read": frozenset({ADMIN}),
+    "announcements.read": frozenset({ADMIN}),
+    "announcements.write": frozenset({ADMIN}),
+    "announcements.read_self": ALL_ROLES,
+    "runtime.read": frozenset({ADMIN}),
+    "runtime.update": frozenset({ADMIN}),
+    "sessions.read": frozenset({ADMIN}),
+    "sessions.manage": frozenset({ADMIN}),
+    "admin_overview.read": frozenset({ADMIN}),
+    "admin_data_quality.read": frozenset({ADMIN}),
     # imports (B12) - Admin only (owner decision: all imports restricted to Admin)
     "imports.read": frozenset({ADMIN}),
     "imports.upload": frozenset({ADMIN}),

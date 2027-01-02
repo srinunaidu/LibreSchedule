@@ -13,6 +13,7 @@ from libreschedule.errors import ProblemError
 KNOWN_KEYS: tuple[str, ...] = (
     "org",
     "workweek",
+    "runtime",
     "schedule.defaults",
     "schedule.constraints",
     "solver.defaults",
@@ -134,6 +135,15 @@ class UpdateCheckSettings(StrictModel):
     last_error: str | None = Field(default=None, max_length=500)
 
 
+class RuntimeSettings(StrictModel):
+    maintenance_mode: bool = False
+    maintenance_message: str | None = Field(default=None, max_length=500)
+    imports_enabled: bool = True
+    portal_updates_enabled: bool = True
+    swaps_enabled: bool = True
+    reports_export_enabled: bool = True
+
+
 class BackupSettings(StrictModel):
     retention_days: int = Field(default=30, ge=1, le=365)
     path: str | None = Field(default=None, min_length=1, max_length=1024)
@@ -142,6 +152,7 @@ class BackupSettings(StrictModel):
 SCHEMAS: dict[str, type[StrictModel]] = {
     "org": OrgSettings,
     "workweek": WorkweekSettings,
+    "runtime": RuntimeSettings,
     "schedule.defaults": ScheduleDefaultsSettings,
     "schedule.constraints": ScheduleConstraintsSettings,
     "solver.defaults": SolverDefaultsSettings,

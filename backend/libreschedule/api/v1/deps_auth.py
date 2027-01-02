@@ -84,9 +84,7 @@ def request_id(request: Request) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def get_auth_context(
-    request: Request, db: OrmSession = Depends(get_db)
-) -> AuthContext:
+def get_auth_context(request: Request, db: OrmSession = Depends(get_db)) -> AuthContext:
     """Resolve the cookie session into an authenticated ``AuthContext``.
 
     Raises 401 when the session is missing/revoked/expired, and 403 when the
@@ -103,6 +101,18 @@ def get_auth_context(
     user = session.user
     if not user.active:
         raise ProblemError(status=403, code="forbidden", detail="Account is inactive.")
+
+    # Admin runtime maintenance mode: allow Admin sessions, block other roles.
+    if user.role_code != "admin":
+        from libreschedule.models import Setting
+
+        row = db.get(Setting, "runtime")
+        runtime = row.value if row is not None and isinstance(row.value, dict) else {}
+        if bool(runtime.get("maintenance_mode")):
+            message = str(
+                runtime.get("maintenance_message") or "Scheduled maintenance in progress."
+            )
+            raise ProblemError(status=503, code="maintenance_mode", detail=message)
 
     touch_session(session)
     return AuthContext(user=user, session=session)

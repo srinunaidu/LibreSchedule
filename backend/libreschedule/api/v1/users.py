@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
@@ -18,6 +19,7 @@ from libreschedule.api.v1.deps_auth import (
 )
 from libreschedule.api.v1.deps_rbac import require_csrf, require_permission
 from libreschedule.api.v1.schemas import (
+    BulkUserActionRequest,
     CreateUserRequest,
     IssuedTokenResponse,
     UpdateUserRequest,
@@ -31,7 +33,7 @@ from libreschedule.core.permissions import permission_allowed
 from libreschedule.core.security import generate_token, hash_password, hash_token
 from libreschedule.core.sessions import revoke_user_sessions
 from libreschedule.errors import CODE_EMAIL_EXISTS, ProblemError
-from libreschedule.models import Role, TokenKind, User, UserToken
+from libreschedule.models import Employee, Role, TokenKind, User, UserToken
 from libreschedule.services.auth import issue_user_token
 from libreschedule.services.users import last_admin_guard_violation, public_snapshot
 
@@ -47,14 +49,30 @@ def _get_user_or_404(db: OrmSession, user_id: int) -> User:
 
 def _require_role(db: OrmSession, role_code: str) -> None:
     if db.get(Role, role_code) is None:
+        raise ProblemError(status=422, code="validation_error", detail=f"Unknown role: {role_code}")
+
+
+def _validate_employee_link(
+    db: OrmSession, *, employee_id: int | None, user_id: int | None = None
+) -> None:
+    if employee_id is None:
+        return
+    if db.get(Employee, employee_id) is None:
+        raise ProblemError(status=422, code="validation_error", detail="Unknown employee_id.")
+    existing = db.scalar(
+        select(User).where(User.employee_id == employee_id, User.id != (user_id or -1))
+    )
+    if existing is not None:
         raise ProblemError(
-            status=422, code="validation_error", detail=f"Unknown role: {role_code}"
+            status=409, code="conflict", detail="This employee is already linked to another user."
         )
 
 
 def _other_active_admins(db: OrmSession, user: User) -> int:
-    stmt = select(func.count()).select_from(User).where(
-        User.role_code == "admin", User.active.is_(True), User.id != user.id
+    stmt = (
+        select(func.count())
+        .select_from(User)
+        .where(User.role_code == "admin", User.active.is_(True), User.id != user.id)
     )
     return int(db.scalar(stmt) or 0)
 
@@ -106,6 +124,7 @@ def create_user(
     db: OrmSession = Depends(get_db),
 ) -> UserOut:
     _require_role(db, payload.role_code)
+    _validate_employee_link(db, employee_id=payload.employee_id)
     existing = db.scalars(select(User).where(User.email == str(payload.email))).first()
     if existing is not None:
         raise ProblemError(
@@ -115,6 +134,7 @@ def create_user(
         email=str(payload.email),
         display_name=payload.display_name,
         role_code=payload.role_code,
+        employee_id=payload.employee_id,
         # Unverifiable placeholder when no password is supplied; the invite/reset
         # token flow sets the real password. Otherwise force change at first login.
         password_hash=(
@@ -139,6 +159,83 @@ def create_user(
     )
     db.flush()
     return UserOut.model_validate(user)
+
+
+@router.post(
+    "/bulk-actions",
+    operation_id="users_bulk_actions",
+    summary="Apply a bulk action to users (Admin)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "users.update"},
+)
+def bulk_user_actions(
+    payload: BulkUserActionRequest,
+    request: Request,
+    ctx: AuthContext = Depends(require_permission("users.update")),
+    db: OrmSession = Depends(get_db),
+) -> dict[str, Any]:
+    if payload.action == "set_role":
+        if not payload.role_code:
+            raise ProblemError(
+                status=422, code="validation_error", detail="role_code is required for set_role."
+            )
+        _require_role(db, payload.role_code)
+    results: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for uid in payload.user_ids:
+        if uid in seen:
+            continue
+        seen.add(uid)
+        user = db.get(User, uid)
+        if user is None:
+            results.append({"user_id": uid, "ok": False, "error": "not_found"})
+            continue
+        before = public_snapshot(user)
+        if payload.action in {"activate", "deactivate"}:
+            new_active = payload.action == "activate"
+            if not new_active and last_admin_guard_violation(
+                target_role=user.role_code,
+                target_active=user.active,
+                new_role=None,
+                new_active=False,
+                other_active_admins=_other_active_admins(db, user),
+            ):
+                results.append({"user_id": uid, "ok": False, "error": "last_admin"})
+                continue
+            user.active = new_active
+            if not new_active:
+                revoke_user_sessions(db, user.id)
+            audit_action = "user.disable" if not new_active else "user.update"
+        else:
+            assert payload.role_code is not None
+            if last_admin_guard_violation(
+                target_role=user.role_code,
+                target_active=user.active,
+                new_role=payload.role_code,
+                new_active=None,
+                other_active_admins=_other_active_admins(db, user),
+            ):
+                results.append({"user_id": uid, "ok": False, "error": "last_admin"})
+                continue
+            user.role_code = payload.role_code
+            audit_action = "user.update"
+        db.flush()
+        write_audit(
+            db,
+            action=audit_action,
+            resource_type="user",
+            resource_id=user.id,
+            before=before,
+            after=public_snapshot(user),
+            actor_user_id=ctx.user.id,
+            actor_role=ctx.user.role_code,
+            ip=client_ip(request),
+            user_agent=client_user_agent(request),
+            request_id=request_id(request),
+        )
+        results.append({"user_id": uid, "ok": True, "error": None})
+    db.flush()
+    return {"action": payload.action, "results": results}
 
 
 @router.get(
@@ -199,6 +296,9 @@ def update_user(
         user.display_name = payload.display_name
     if new_role is not None:
         user.role_code = new_role
+    if "employee_id" in payload.model_fields_set:
+        _validate_employee_link(db, employee_id=payload.employee_id, user_id=user.id)
+        user.employee_id = payload.employee_id
     deactivated = False
     if payload.active is not None and payload.active is not user.active:
         user.active = payload.active

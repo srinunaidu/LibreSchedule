@@ -24,6 +24,7 @@ from libreschedule.api.v1.deps_auth import (
 from libreschedule.api.v1.deps_rbac import require_permission
 from libreschedule.core.audit import write_audit
 from libreschedule.errors import ProblemError
+from libreschedule.services import admin_ops
 from libreschedule.services.reports import (
     ReportFilters,
     report_absences,
@@ -391,6 +392,9 @@ def export_report_csv(
     ctx: AuthContext = Depends(require_permission("reports.export")),
     db: OrmSession = Depends(get_db),
 ) -> StreamingResponse:
+    admin_ops.ensure_runtime_flag(
+        db, "reports_export_enabled", "Report exports are disabled by an administrator."
+    )
     kind = _validate_kind(kind)
     if format.lower() != "csv":
         raise ProblemError(

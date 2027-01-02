@@ -12,6 +12,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Backup/restore jobs need pg_dump/pg_restore/psql and zstd in the API/worker image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client zstd \
+    && rm -rf /var/lib/apt/lists/*
+
 # Non-root runtime user.
 RUN groupadd --system --gid 1001 libreschedule \
     && useradd --system --uid 1001 --gid libreschedule --create-home --home-dir /home/libreschedule libreschedule
@@ -22,6 +27,9 @@ RUN pip install --no-cache-dir .
 
 COPY alembic.ini ./
 COPY migrations ./migrations
+
+RUN mkdir -p /app/data /app/backups \
+    && chown -R libreschedule:libreschedule /app/data /app/backups
 
 USER libreschedule
 

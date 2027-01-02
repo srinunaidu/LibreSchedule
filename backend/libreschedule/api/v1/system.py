@@ -158,6 +158,13 @@ def update_apply_run(
             code="conflict",
             detail="Portal update is disabled (UPDATE_APPLY_ENABLED=false).",
         )
+    from libreschedule.services import admin_ops
+
+    admin_ops.ensure_runtime_flag(
+        db,
+        "portal_updates_enabled",
+        "Portal updates are disabled by an administrator.",
+    )
 
     # Reject when an active run exists (app-layer idempotent conflict).
     latest = get_latest_system_update_job(db)

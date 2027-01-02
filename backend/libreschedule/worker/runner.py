@@ -189,7 +189,12 @@ class Worker:
                     self._wait_for_notify(listen_raw)
                     continue
 
-                self._execute_job(engine, job_id)
+                try:
+                    self._execute_job(engine, job_id)
+                except Exception:
+                    # A destructive job (e.g. restore) can replace the DB/jobs
+                    # row mid-flight; keep the worker loop alive.
+                    logger.exception("job_execution_error", extra={"job_id": job_id})
         finally:
             if listen_conn is not None:
                 import contextlib
@@ -363,7 +368,10 @@ def run_worker(*, once: bool = False) -> Worker:
             db.commit()
         if job_id is not None:
             worker._stop.clear()
-            worker._execute_job(engine, job_id)
+            try:
+                worker._execute_job(engine, job_id)
+            except Exception:
+                logger.exception("job_execution_error", extra={"job_id": job_id})
             worker._stop.set()
         return worker
 

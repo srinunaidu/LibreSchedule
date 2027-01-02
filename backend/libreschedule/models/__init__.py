@@ -7,6 +7,7 @@ schema guard test. B02 adds the identity & audit tables.
 
 from __future__ import annotations
 
+from libreschedule.models.announcement import Announcement
 from libreschedule.models.auth import AuditLog, Role, Session, TokenKind, User, UserToken
 from libreschedule.models.availability import AvailabilityOverride, AvailabilityRule, RuleKind
 from libreschedule.models.demand import (
@@ -63,6 +64,7 @@ from libreschedule.models.workforce import (
 )
 
 __all__ = [
+    "Announcement",
     "AuditLog",
     "AvailabilityOverride",
     "AvailabilityRule",

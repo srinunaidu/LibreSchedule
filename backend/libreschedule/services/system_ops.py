@@ -20,7 +20,13 @@ from libreschedule.config import get_settings
 from libreschedule.core.jobs import JobCancelled, JobContext, sanitize_error
 from libreschedule.db import get_alembic_head
 from libreschedule.models import Job, Setting
-from libreschedule.services.backups import BACKUP_KIND, describe_backup, list_backups
+from libreschedule.services.backups import (
+    BACKUP_KIND,
+    BACKUP_RESTORE_KIND,
+    describe_backup,
+    list_backups,
+    verify_backup,
+)
 from libreschedule.services.settings import default_for, validate_value
 
 logger = logging.getLogger("libreschedule.system_ops")
@@ -234,17 +240,27 @@ def enqueue_daily_update_check(db: OrmSession, *, now: datetime | None = None) -
     return enqueue_update_check(db, created_by=None, manual=False, now=now)
 
 
+def _deploy_script(name: str) -> Path:
+    script = Path(__file__).resolve().parents[3] / "deploy" / name
+    if not script.exists():
+        script = Path("deploy") / name
+    return script
+
+
+def _job_engine(ctx: JobContext) -> Any:
+    from sqlalchemy.engine import Engine
+
+    bind = ctx.db.get_bind()
+    return bind if isinstance(bind, Engine) else getattr(bind, "engine", None)
+
+
 def run_backup_job(ctx: JobContext, job: Job) -> dict[str, Any]:
     """Job handler: run deploy/backup.sh."""
     payload = job.payload or {}
     backup_dir = str(payload.get("backup_dir") or get_settings().backup_dir)
     retention_days = int(payload.get("retention_days") or get_settings().backup_retention_days)
     settings = get_settings()
-    # script path: repo/deploy/backup.sh (cwd or relative to this file)
-    script = Path(__file__).resolve().parents[3] / "deploy" / "backup.sh"
-    if not script.exists():
-        # fallback: cwd
-        script = Path("deploy/backup.sh")
+    script = _deploy_script("backup.sh")
     env = os.environ.copy()
     env["DATABASE_URL"] = settings.database_url
     env["BACKUP_DIR"] = backup_dir
@@ -279,6 +295,107 @@ def run_backup_job(ctx: JobContext, job: Job) -> dict[str, Any]:
 
         with contextlib.suppress(Exception):
             result["backup"] = describe_backup(Path(backup_dir), backup_id)
+    return result
+
+
+def _safe_restore_error(proc: subprocess.CompletedProcess[str]) -> str:
+    lines = [
+        ln.strip()
+        for ln in ((proc.stderr or "") + "\n" + (proc.stdout or "")).splitlines()
+        if ln.strip()
+    ]
+    tail = lines[-1] if lines else "restore failed"
+    return tail[:300]
+
+
+def run_restore_job(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """Job handler: verify and run deploy/restore.sh from a verified backup.
+
+    Destructive: the restore replaces the live database schema and uploads.
+    The worker transaction is rolled back before the script runs so ``DROP
+    SCHEMA`` is not blocked by the job's own transaction locks.
+    """
+    payload = dict(job.payload or {})
+    backup_id = str(payload.get("backup_id") or "")
+    backup_dir = str(payload.get("backup_dir") or get_settings().backup_dir)
+    actor_id = job.created_by
+    job_id = job.id
+    request_id_val = payload.get("request_id")
+    settings = get_settings()
+    ctx.set_progress(1, "verifying backup")
+    verification = verify_backup(Path(backup_dir), backup_id)
+    if not verification.get("verified"):
+        raise RuntimeError("backup verification failed; refusing to restore")
+    script = _deploy_script("restore.sh")
+    if not script.is_file():
+        raise RuntimeError("restore script not available in this runtime")
+    bdir = Path(backup_dir).resolve() / backup_id
+    if ctx.cancel_requested():
+        raise JobCancelled("cancelled")
+    ctx.set_progress(5, "starting restore")
+    # End the current transaction so the worker holds no locks during restore.
+    engine = _job_engine(ctx)
+    ctx.db.rollback()
+    env = os.environ.copy()
+    env["DATABASE_URL"] = settings.database_url
+    env["UPLOADS_DIR"] = env.get("UPLOADS_DIR", "uploads")
+    proc = subprocess.run(  # noqa: S603
+        [
+            "bash",
+            str(script),
+            str(bdir),
+            "--database-url",
+            settings.database_url,
+            "--uploads-dir",
+            env["UPLOADS_DIR"],
+            "--force",
+            "--confirm-restore",
+            str(bdir),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=1800,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(_safe_restore_error(proc))
+    result: dict[str, Any] = {
+        "ok": True,
+        "restored": True,
+        "backup_id": backup_id,
+        "restore_script_exit": proc.returncode,
+    }
+    # Best-effort audit in the restored database (the pre-restore audit row is
+    # replaced by the backup contents). Never fail a completed restore on audit.
+    if engine is not None:
+        try:
+            from libreschedule.core.audit import write_audit
+            from libreschedule.models import User
+
+            with OrmSession(engine) as fresh:
+                actor = actor_id if actor_id is not None else None
+                if actor is not None and fresh.get(User, actor) is None:
+                    actor = None
+                write_audit(
+                    fresh,
+                    action="backup.restore",
+                    resource_type="backup",
+                    resource_id=None,
+                    before=None,
+                    after={
+                        "backup_id": backup_id,
+                        "restored": True,
+                        "job_id": job_id,
+                        "request_id": str(request_id_val) if request_id_val else None,
+                    },
+                    actor_user_id=actor,
+                    actor_role="admin",
+                    request_id=str(request_id_val) if request_id_val else None,
+                )
+                fresh.commit()
+        except Exception:
+            logger.warning("backup_restore_audit_failed", exc_info=True)
     return result
 
 
@@ -660,9 +777,7 @@ def run_system_update_job(ctx: JobContext, job: Job) -> dict[str, Any]:
             state_run_id = str(st.get("run_id") or "") or None
             if updater_run_id and state_run_id and state_run_id != updater_run_id:
                 raise RuntimeError("updater_state_mismatch")
-            if status == "succeeded" and (
-                not updater_run_id or state_run_id == updater_run_id
-            ):
+            if status == "succeeded" and (not updater_run_id or state_run_id == updater_run_id):
                 ctx.set_progress(100, "update succeeded")
                 after_status = get_system_status(ctx.db)
                 after_meta = _release_snapshot(after_status)
@@ -710,6 +825,8 @@ def register_b11_handlers() -> None:
 
     if not is_registered_kind(BACKUP_KIND):
         register_handler(BACKUP_KIND, run_backup_job)
+    if not is_registered_kind(BACKUP_RESTORE_KIND):
+        register_handler(BACKUP_RESTORE_KIND, run_restore_job)
     if not is_registered_kind(UPDATE_CHECK_KIND):
         register_handler(UPDATE_CHECK_KIND, run_update_check_job)
     if not is_registered_kind(SYSTEM_UPDATE_KIND):
@@ -727,9 +844,7 @@ def get_queue_counts(db: OrmSession) -> dict[str, int]:
 
 def get_worker_heartbeat(db: OrmSession, *, stale_seconds: float) -> dict[str, Any]:
     # latest heartbeat among running jobs, and also any running job presence
-    latest = db.scalar(
-        select(func.max(Job.heartbeat_at)).where(Job.status == "running")
-    )
+    latest = db.scalar(select(func.max(Job.heartbeat_at)).where(Job.status == "running"))
     latest_any = db.scalar(select(func.max(Job.heartbeat_at)))
     # consider worker healthy if latest heartbeat is fresh
     now = datetime.now(UTC)
@@ -771,9 +886,9 @@ def get_system_status(db: OrmSession) -> dict[str, Any]:
     try:
         db.execute(text("SELECT 1"))
         try:
-            migration_current = db.execute(
-                text("SELECT version_num FROM alembic_version")
-            ).scalars().first()
+            migration_current = (
+                db.execute(text("SELECT version_num FROM alembic_version")).scalars().first()
+            )
         except Exception:
             migration_current = None
     except Exception:

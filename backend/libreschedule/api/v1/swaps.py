@@ -21,6 +21,7 @@ from libreschedule.api.v1.deps_rbac import require_csrf, require_permission
 from libreschedule.core.audit import write_audit
 from libreschedule.errors import ProblemError
 from libreschedule.models.swap import SwapKind, SwapRequest, SwapStatus
+from libreschedule.services import admin_ops
 from libreschedule.services.swaps import (
     _get_swap_or_404,
     accept_swap_request,
@@ -36,6 +37,12 @@ from libreschedule.services.swaps import (
 )
 
 router = APIRouter(tags=["swaps"])
+
+
+def _ensure_swaps_enabled(db: OrmSession) -> None:
+    admin_ops.ensure_runtime_flag(
+        db, "swaps_enabled", "Swaps and open-shift claims are disabled by an administrator."
+    )
 
 
 def _audit(
@@ -182,6 +189,7 @@ def me_swap_requests_create(
     if idempotency_key:
         # best-effort no-op; create path is validated by constraints
         pass
+    _ensure_swaps_enabled(db)
     before = None
     row = create_swap_request(
         db,
@@ -236,6 +244,7 @@ def me_swap_requests_withdraw(
     _csrf: None = Depends(require_csrf),
     db: OrmSession = Depends(get_db),
 ) -> SwapRequestOut:
+    _ensure_swaps_enabled(db)
     row = _get_swap_or_404(db, swap_id)
     before = {"status": row.status}
     row = withdraw_swap_request(db, req=row, actor_user_id=ctx.user.id)
@@ -266,6 +275,7 @@ def me_swap_requests_accept(
     _csrf: None = Depends(require_csrf),
     db: OrmSession = Depends(get_db),
 ) -> SwapRequestOut:
+    _ensure_swaps_enabled(db)
     row = _get_swap_or_404(db, swap_id)
     # visibility: target or open giveaway in same site (service enforces eligibility)
     before = {"status": row.status, "target_employee_id": row.target_employee_id}
@@ -335,6 +345,7 @@ def me_open_shift_claim(
     _csrf: None = Depends(require_csrf),
     db: OrmSession = Depends(get_db),
 ) -> SwapRequestOut:
+    _ensure_swaps_enabled(db)
     before = None
     row = create_open_shift_claim(db, actor_user_id=ctx.user.id, assignment_id=assignment_id)
     _audit(
@@ -417,6 +428,7 @@ def swap_requests_approve(
     _csrf: None = Depends(require_csrf),
     db: OrmSession = Depends(get_db),
 ) -> SwapRequestOut:
+    _ensure_swaps_enabled(db)
     row = _get_swap_or_404(db, swap_id)
     before = {"status": row.status}
     row, draft, summary = approve_swap_request(
@@ -451,6 +463,7 @@ def swap_requests_decline(
     _csrf: None = Depends(require_csrf),
     db: OrmSession = Depends(get_db),
 ) -> SwapRequestOut:
+    _ensure_swaps_enabled(db)
     row = _get_swap_or_404(db, swap_id)
     before = {"status": row.status}
     row = decline_swap_request(

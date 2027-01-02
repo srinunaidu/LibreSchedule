@@ -37,6 +37,7 @@ from libreschedule.core.jobs import get_job_or_404
 from libreschedule.core.jobs import request_cancel as request_job_cancel
 from libreschedule.errors import ProblemError
 from libreschedule.models import ImportBatch, ImportRow, ImportStatus
+from libreschedule.services import admin_ops
 from libreschedule.services.imports import (
     TEMPLATES,
     _assert_import_admin,
@@ -97,6 +98,9 @@ async def upload_import(
     ctx: AuthContext = Depends(require_permission("imports.upload")),
     db: OrmSession = Depends(get_db),
 ) -> ImportUploadResponse:
+    admin_ops.ensure_runtime_flag(
+        db, "imports_enabled", "Imports are disabled by an administrator."
+    )
     content = await file.read()
     filename = file.filename or "upload.csv"
     batch = create_batch(db, filename=filename, content=content, created_by=ctx.user.id)
@@ -262,6 +266,9 @@ def set_type(
     ctx: AuthContext = Depends(require_permission("imports.manage")),
     db: OrmSession = Depends(get_db),
 ) -> ImportBatchOut:
+    admin_ops.ensure_runtime_flag(
+        db, "imports_enabled", "Imports are disabled by an administrator."
+    )
     batch = _batch_or_404(db, batch_id)
     _assert_import_admin(role_code=ctx.user.role_code, import_type=body.type)
     # duplicate committed warning requires explicit confirmation
@@ -308,6 +315,9 @@ def set_mapping(
     ctx: AuthContext = Depends(require_permission("imports.manage")),
     db: OrmSession = Depends(get_db),
 ) -> ImportBatchOut:
+    admin_ops.ensure_runtime_flag(
+        db, "imports_enabled", "Imports are disabled by an administrator."
+    )
     batch = _batch_or_404(db, batch_id)
     _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     before = {"mapping": batch.mapping}
@@ -337,6 +347,9 @@ def _enqueue_stage(
     extra_payload: dict[str, Any] | None = None,
     after_extra: dict[str, Any] | None = None,
 ) -> ImportBatch:
+    admin_ops.ensure_runtime_flag(
+        db, "imports_enabled", "Imports are disabled by an administrator."
+    )
     if not batch.type:
         raise ProblemError(
             status=400, code="type_required", detail="Import type must be selected first."
@@ -427,6 +440,9 @@ def commit_batch(
     ctx: AuthContext = Depends(require_permission("imports.commit")),
     db: OrmSession = Depends(get_db),
 ) -> ImportBatchOut:
+    admin_ops.ensure_runtime_flag(
+        db, "imports_enabled", "Imports are disabled by an administrator."
+    )
     if not body.confirm:
         raise ProblemError(
             status=400,

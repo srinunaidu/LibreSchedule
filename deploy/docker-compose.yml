@@ -64,6 +64,12 @@ services:
       UPDATER_URL: ${UPDATER_URL:-http://127.0.0.1:9123}
       UPDATER_TOKEN: ${UPDATER_TOKEN:-}
       UPDATE_APPLY_TIMEOUT_SECONDS: ${UPDATE_APPLY_TIMEOUT_SECONDS:-300}
+      BACKUP_DIR: ${BACKUP_DIR:-/app/backups}
+      UPLOADS_DIR: ${UPLOADS_DIR:-/app/data/uploads}
+    volumes:
+      - ../deploy:/app/deploy:ro
+      - app_data:/app/data
+      - backups:/app/backups
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -107,6 +113,12 @@ services:
       UPDATER_URL: ${UPDATER_URL:-http://127.0.0.1:9123}
       UPDATER_TOKEN: ${UPDATER_TOKEN:-}
       UPDATE_APPLY_TIMEOUT_SECONDS: ${UPDATE_APPLY_TIMEOUT_SECONDS:-300}
+      BACKUP_DIR: ${BACKUP_DIR:-/app/backups}
+      UPLOADS_DIR: ${UPLOADS_DIR:-/app/data/uploads}
+    volumes:
+      - ../deploy:/app/deploy:ro
+      - app_data:/app/data
+      - backups:/app/backups
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -142,3 +154,5 @@ services:
 
 volumes:
   pgdata:
+  app_data:
+  backups:
