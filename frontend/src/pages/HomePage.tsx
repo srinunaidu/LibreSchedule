@@ -40,10 +40,10 @@ function HeroIllustration() {
       <circle cx="40" cy="40" r="5" fill="#e07a6a" />
       <circle cx="56" cy="40" r="5" fill="#f0c36a" />
       <circle cx="72" cy="40" r="5" fill="#7bc67e" />
-      <text x="280" y="44" textAnchor="middle" fontSize="11" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Weekly schedule"}</text>
+      <text x="280" y="44" textAnchor="middle" fontSize="11" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewTitle}</text>
 
       {/* day headers */}
-      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, i) => (
+      {strings.landing.heroPreviewDays.map((day, i) => (
         <text
           key={day}
           x={148 + i * 54}
@@ -59,10 +59,10 @@ function HeroIllustration() {
 
       {/* row labels (people) */}
       {[
-        { y: 112, label: "A. Lee" },
-        { y: 148, label: "M. Patel" },
-        { y: 184, label: "J. Kim" },
-        { y: 220, label: "S. Rivera" },
+        { y: 112, label: strings.landing.heroPreviewPeople[0] },
+        { y: 148, label: strings.landing.heroPreviewPeople[1] },
+        { y: 184, label: strings.landing.heroPreviewPeople[2] },
+        { y: 220, label: strings.landing.heroPreviewPeople[3] },
       ].map((row) => (
         <g key={row.label}>
           <circle cx="44" cy={row.y - 4} r="10" fill="#e8eef7" stroke="#c7d7ee" />
@@ -84,31 +84,31 @@ function HeroIllustration() {
 
       {/* shift blocks */}
       <rect x="126" y="102" width="98" height="22" rx="5" fill="#dbeafe" stroke="#93baf5" />
-      <text x="175" y="117" textAnchor="middle" fontSize="9" fill="#1f5fbf" fontFamily="system-ui, -apple-system, sans-serif">{"06:00–14:00"}</text>
+      <text x="175" y="117" textAnchor="middle" fontSize="9" fill="#1f5fbf" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewShiftMorning}</text>
 
       <rect x="342" y="102" width="98" height="22" rx="5" fill="#dbeafe" stroke="#93baf5" />
-      <text x="391" y="117" textAnchor="middle" fontSize="9" fill="#1f5fbf" fontFamily="system-ui, -apple-system, sans-serif">{"06:00–14:00"}</text>
+      <text x="391" y="117" textAnchor="middle" fontSize="9" fill="#1f5fbf" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewShiftMorning}</text>
 
       <rect x="180" y="138" width="98" height="22" rx="5" fill="#dcf3e3" stroke="#8fd0a6" />
-      <text x="229" y="153" textAnchor="middle" fontSize="9" fill="#1a7f37" fontFamily="system-ui, -apple-system, sans-serif">{"09:00–17:00"}</text>
+      <text x="229" y="153" textAnchor="middle" fontSize="9" fill="#1a7f37" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewShiftDay}</text>
 
       <rect x="396" y="138" width="98" height="22" rx="5" fill="#dcf3e3" stroke="#8fd0a6" />
-      <text x="445" y="153" textAnchor="middle" fontSize="9" fill="#1a7f37" fontFamily="system-ui, -apple-system, sans-serif">{"09:00–17:00"}</text>
+      <text x="445" y="153" textAnchor="middle" fontSize="9" fill="#1a7f37" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewShiftDay}</text>
 
       <rect x="126" y="174" width="152" height="22" rx="5" fill="#fff1d6" stroke="#f0c36a" />
-      <text x="202" y="189" textAnchor="middle" fontSize="9" fill="#a15c07" fontFamily="system-ui, -apple-system, sans-serif">{"14:00–22:00"}</text>
+      <text x="202" y="189" textAnchor="middle" fontSize="9" fill="#a15c07" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewShiftEvening}</text>
 
       <rect x="342" y="174" width="98" height="22" rx="5" fill="#fff1d6" stroke="#f0c36a" />
-      <text x="391" y="189" textAnchor="middle" fontSize="9" fill="#a15c07" fontFamily="system-ui, -apple-system, sans-serif">{"14:00–22:00"}</text>
+      <text x="391" y="189" textAnchor="middle" fontSize="9" fill="#a15c07" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewShiftEvening}</text>
 
       <rect x="234" y="210" width="98" height="22" rx="5" fill="#e8defc" stroke="#c4b0ef" />
-      <text x="283" y="225" textAnchor="middle" fontSize="9" fill="#6b4fb3" fontFamily="system-ui, -apple-system, sans-serif">{"10:00–18:00"}</text>
+      <text x="283" y="225" textAnchor="middle" fontSize="9" fill="#6b4fb3" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewShiftMid}</text>
 
       <rect x="450" y="210" width="60" height="22" rx="5" fill="#fde8e6" stroke="#f2b8b1" />
-      <text x="480" y="225" textAnchor="middle" fontSize="9" fill="#b42318" fontFamily="system-ui, -apple-system, sans-serif">{"Open"}</text>
+      <text x="480" y="225" textAnchor="middle" fontSize="9" fill="#b42318" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewShiftOpen}</text>
 
       {/* coverage chart */}
-      <text x="40" y="274" fontSize="10" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Coverage"}</text>
+      <text x="40" y="274" fontSize="10" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewCoverage}</text>
       <rect x="40" y="284" width="240" height="72" rx="8" fill="#f8fafc" stroke="#e6ebf1" />
       {/* bars */}
       {[0, 1, 2, 3, 4, 5, 6].map((i) => {
@@ -134,14 +134,14 @@ function HeroIllustration() {
       ))}
 
       {/* forecast vs actual mini chart */}
-      <text x="300" y="274" fontSize="10" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Forecast vs actual"}</text>
+      <text x="300" y="274" fontSize="10" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewForecastVsActual}</text>
       <rect x="300" y="284" width="220" height="72" rx="8" fill="#f8fafc" stroke="#e6ebf1" />
       <path d="M316 334 L346 326 L376 320 L406 314 L436 308 L466 302 L496 298" fill="none" stroke="#1f5fbf" strokeWidth="2" strokeLinecap="round" />
       <path d="M316 338 L346 330 L376 316 L406 320 L436 306 L466 308 L496 300" fill="none" stroke="#1a7f37" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 3" />
       <circle cx="340" cy="302" r="3" fill="#1f5fbf" />
-      <text x="348" y="305" fontSize="8" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Forecast"}</text>
+      <text x="348" y="305" fontSize="8" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewForecast}</text>
       <circle cx="400" cy="302" r="3" fill="#1a7f37" />
-      <text x="408" y="305" fontSize="8" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{"Actual"}</text>
+      <text x="408" y="305" fontSize="8" fill="#5b6675" fontFamily="system-ui, -apple-system, sans-serif">{strings.landing.heroPreviewActual}</text>
     </svg>
   );
 }
@@ -212,7 +212,7 @@ function FeatureIcon({ kind }: { kind: "forecast" | "schedule" | "ess" | "report
   }
 }
 
-function TrustIcon({ kind }: { kind: "selfHosted" | "offline" | "data" | "openSource" | "noPayroll" }) {
+function TrustIcon({ kind }: { kind: "selfHosted" | "offline" | "data" | "openSource" | "noPayroll" | "noTelemetry" }) {
   const common = {
     width: 24,
     height: 24,
@@ -264,6 +264,14 @@ function TrustIcon({ kind }: { kind: "selfHosted" | "offline" | "data" | "openSo
           <path d="M8 12h8" />
         </svg>
       );
+    case "noTelemetry":
+      return (
+        <svg {...common}>
+          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+          <circle cx="12" cy="12" r="2.5" />
+          <path d="M4 4l16 16" />
+        </svg>
+      );
   }
 }
 
@@ -308,9 +316,9 @@ const featureCards = [
 
 const trustCards = [
   { kind: "selfHosted" as const, title: () => strings.landing.trustSelfHostedTitle, body: () => strings.landing.trustSelfHostedBody },
-  { kind: "offline" as const, title: () => strings.landing.trustOfflineTitle, body: () => strings.landing.trustOfflineBody },
-  { kind: "data" as const, title: () => strings.landing.trustDataTitle, body: () => strings.landing.trustDataBody },
   { kind: "openSource" as const, title: () => strings.landing.trustOpenSourceTitle, body: () => strings.landing.trustOpenSourceBody },
+  { kind: "noTelemetry" as const, title: () => strings.landing.trustNoTelemetryTitle, body: () => strings.landing.trustNoTelemetryBody },
+  { kind: "data" as const, title: () => strings.landing.trustDataTitle, body: () => strings.landing.trustDataBody },
   { kind: "noPayroll" as const, title: () => strings.landing.trustNoPayrollTitle, body: () => strings.landing.trustNoPayrollBody },
 ];
 
@@ -322,9 +330,9 @@ const stats = [
 ];
 
 const howSteps = [
-  { number: "1", title: () => strings.landing.howStep1Title, body: () => strings.landing.howStep1Body },
-  { number: "2", title: () => strings.landing.howStep2Title, body: () => strings.landing.howStep2Body },
-  { number: "3", title: () => strings.landing.howStep3Title, body: () => strings.landing.howStep3Body },
+  { number: () => strings.landing.howStep1Number, title: () => strings.landing.howStep1Title, body: () => strings.landing.howStep1Body },
+  { number: () => strings.landing.howStep2Number, title: () => strings.landing.howStep2Title, body: () => strings.landing.howStep2Body },
+  { number: () => strings.landing.howStep3Number, title: () => strings.landing.howStep3Title, body: () => strings.landing.howStep3Body },
 ];
 
 const faqItems = [
@@ -333,6 +341,12 @@ const faqItems = [
   { q: () => strings.landing.faq3Q, a: () => strings.landing.faq3A },
   { q: () => strings.landing.faq4Q, a: () => strings.landing.faq4A },
   { q: () => strings.landing.faq5Q, a: () => strings.landing.faq5A },
+];
+
+const heroProofPoints = [
+  () => strings.landing.heroProofSelfHosted,
+  () => strings.landing.heroProofNoTelemetry,
+  () => strings.landing.heroProofDocker,
 ];
 
 export function HomePage() {
@@ -388,7 +402,14 @@ export function HomePage() {
         <section className="ls-landing-hero" aria-labelledby="landing-hero-title">
           <div className="ls-landing-hero__inner">
             <div className="ls-landing-hero__copy">
-              <p className="ls-landing-eyebrow">{strings.landing.heroEyebrow}</p>
+              <div className="ls-landing-hero__eyebrow-row">
+                <p className="ls-landing-eyebrow">{strings.landing.heroEyebrow}</p>
+                <p className="ls-landing-prealpha" aria-label={strings.landing.preAlphaBadge}>
+                  <span className="ls-landing-prealpha__dot" aria-hidden="true" />
+                  <span className="ls-landing-prealpha__label">{strings.landing.preAlphaBadge}</span>
+                  <span className="ls-landing-prealpha__detail">{strings.landing.preAlphaBadgeDetail}</span>
+                </p>
+              </div>
               <h1 className="ls-landing-hero__title" id="landing-hero-title">
                 {strings.home.headline}
               </h1>
@@ -397,14 +418,39 @@ export function HomePage() {
                 <Link className="ls-button ls-landing-button--lg" to="/signup">
                   {strings.landing.heroPrimaryCta}
                 </Link>
-                <Link className="ls-button ls-button--secondary ls-landing-button--lg" to="/signin">
-                  {strings.landing.heroSecondaryCta}
-                </Link>
+                <a
+                  className="ls-button ls-button--secondary ls-landing-button--lg"
+                  href="https://github.com/srinunaidu/LibreSchedule"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {strings.landing.heroSourceCta}
+                </a>
               </div>
+              <ul className="ls-landing-hero__proofs" aria-label={strings.landing.trustLabel}>
+                {heroProofPoints.map((point) => (
+                  <li key={point()} className="ls-landing-hero__proof">
+                    <span className="ls-landing-hero__proof-icon" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    </span>
+                    <span>{point()}</span>
+                  </li>
+                ))}
+              </ul>
               <p className="ls-landing-hero__note">{strings.landing.heroNote}</p>
             </div>
             <div className="ls-landing-hero__visual">
-              <HeroIllustration />
+              <div className="ls-landing-hero__visual-frame">
+                <div className="ls-landing-hero__visual-top">
+                  <span className="ls-landing-hero__visual-pill">{strings.app.name}</span>
+                  <span className="ls-landing-hero__visual-pill ls-landing-hero__visual-pill--muted">
+                    {strings.landing.trustSelfHostedTitle}
+                  </span>
+                </div>
+                <HeroIllustration />
+              </div>
             </div>
           </div>
         </section>
@@ -482,6 +528,7 @@ export function HomePage() {
                 strings.home.trustSingleTenant,
                 strings.home.trustData,
                 strings.home.trustNoPayroll,
+                strings.home.trustNoTelemetry,
               ].map((item) => (
                 <li key={item} className="ls-landing-pill">
                   <span className="ls-landing-pill__dot" aria-hidden="true" />
@@ -503,9 +550,9 @@ export function HomePage() {
             </div>
             <ol className="ls-landing-steps">
               {howSteps.map((step, index) => (
-                <li className="ls-landing-step" key={step.number}>
+                <li className="ls-landing-step" key={step.number()}>
                   <div className="ls-landing-step__marker" aria-hidden="true">
-                    <span className="ls-landing-step__number">{step.number}</span>
+                    <span className="ls-landing-step__number">{step.number()}</span>
                     {index < howSteps.length - 1 && <span className="ls-landing-step__line" />}
                   </div>
                   <div className="ls-landing-step__content">
