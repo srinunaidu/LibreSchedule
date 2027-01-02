@@ -6,8 +6,10 @@ import type { EmployeeRef, ShiftTemplateRef } from "./scheduleEditorUtils";
 import {
   DEFAULT_SCHEDULE_VIEW_FILTERS,
   buildCoverageRows,
+  buildScheduleViewCsv,
   conflictsToParam,
   coverageToParam,
+  csvEscape,
   deriveScheduleConflicts,
   extractSolverDemandSnapshot,
   filterScheduleView,
@@ -18,6 +20,7 @@ import {
   isoWeekday,
   parseConflictsToggle,
   parseCoverageToggle,
+  scheduleViewCsvFilename,
   timeOffOverlapsDate,
 } from "./scheduleViewUtils";
 import { computeCoverage } from "./scheduleEditorUtils";
@@ -411,5 +414,124 @@ describe("conflict / availability indicators (WSV-4)", () => {
     expect(res.availabilityStatus).toBe("unavailable");
     // no false "unavailable" indicator from missing data
     expect((res.byCell.get("1|2026-01-05") ?? []).some((i) => i.kind === "unavailable")).toBe(false);
+  });
+});
+
+describe("scheduleViewUtils (WSV-5 CSV export)", () => {
+  it("escapes CSV values per RFC 4180", () => {
+    expect(csvEscape("plain")).toBe("plain");
+    expect(csvEscape("hello, world")).toBe('"hello, world"');
+    expect(csvEscape('he said "hi"')).toBe('"he said ""hi"""');
+    expect(csvEscape("line1\nline2")).toBe('"line1\nline2"');
+    expect(csvEscape(null)).toBe("");
+    expect(csvEscape(undefined)).toBe("");
+    expect(csvEscape(42)).toBe("42");
+  });
+
+  it("builds CSV with header and rows for filtered/rendered assignments", () => {
+    const employeesById = new Map<number, EmployeeRef>([
+      [1, { id: 1, first_name: "Ada", last_name: "Lovelace", role_id: 10, team_id: 2 }],
+      [2, { id: 2, first_name: "Bob", last_name: "Jones", role_id: 11, team_id: 2 }],
+    ]);
+    const rolesById = new Map<number, { name?: string; code?: string }>([
+      [10, { name: "Nurse" }],
+      [11, { name: "Tech" }],
+    ]);
+    const teamsById = new Map<number, { name?: string }>([[2, { name: "ICU" }]]);
+    const blockNamesById = new Map<number, string>([[9, "Morning"]]);
+    const templatesById = new Map<number, ShiftTemplateRef>([
+      [5, { id: 5, name: "AM", code: "AM", shift_block_id: 9, start_time: "06:00:00", end_time: "14:00:00" }],
+    ]);
+
+    const filtered: ScheduleAssignment[] = [
+      a({ id: 100, employee_id: 1, shift_template_id: 5, date: "2026-01-05" }),
+      a({ id: 102, employee_id: null, shift_template_id: 5, date: "2026-01-06" }),
+    ];
+
+    const csv = buildScheduleViewCsv({
+      context: { siteId: 7, weekStart: "2026-01-05", scheduleId: 77 },
+      assignments: filtered,
+      employeesById,
+      templatesById,
+      rolesById,
+      teamsById,
+      blockNamesById,
+    });
+
+    const lines = csv.trim().split("\r\n");
+    expect(lines[0]).toBe(
+      "site_id,week_start,schedule_id,date,employee_id,employee_name,team,role,shift_template,shift_block,shift_start,shift_end,assignment_status,source",
+    );
+    expect(lines).toHaveLength(3);
+    // first row: assigned Ada
+    expect(lines[1]).toContain("7,2026-01-05,77,2026-01-05,1,Ada Lovelace,ICU,Nurse,AM,Morning,06:00,14:00,assigned,manual");
+    // second row: open shift
+    expect(lines[2]).toContain("7,2026-01-05,77,2026-01-06,,Open shift,,,AM,Morning,06:00,14:00,open,manual");
+  });
+
+  it("reflects filter result (only passed assignments exported) and keeps deterministic order", () => {
+    const employeesById = new Map<number, EmployeeRef>([
+      [1, { id: 1, first_name: "Ada", last_name: "Lovelace", role_id: 10 }],
+      [2, { id: 2, first_name: "Bob", last_name: "Jones", role_id: 11 }],
+      [3, { id: 3, first_name: "Cara", last_name: "Ng", role_id: 10 }],
+    ]);
+    const templatesById = new Map<number, ShiftTemplateRef>([
+      [5, { id: 5, name: "AM", code: "AM" }],
+      [6, { id: 6, name: "Night", code: "N" }],
+    ]);
+    // Simulate "open only" filter result
+    const openOnly = filterScheduleView({
+      assignments,
+      employees,
+      templatesById,
+      filters: { ...DEFAULT_SCHEDULE_VIEW_FILTERS, assignmentStatus: "open" },
+    });
+    const csv = buildScheduleViewCsv({
+      context: { siteId: 1, weekStart: "2026-01-05", scheduleId: 77 },
+      assignments: openOnly.assignments,
+      employeesById,
+      templatesById,
+      rolesById: new Map(),
+      teamsById: new Map(),
+      blockNamesById: new Map(),
+    });
+    const lines = csv.trim().split("\r\n");
+    expect(lines).toHaveLength(2); // header + 1 open row
+    expect(lines[1]).toContain(",open,");
+    expect(lines[1]).toContain(",Open shift,");
+    expect(lines[1]).not.toContain("Ada Lovelace");
+  });
+
+  it("escapes commas, quotes, and newlines in CSV fields", () => {
+    const employeesById = new Map<number, EmployeeRef>([
+      [1, { id: 1, display_name: 'Ada, "RN"', role_id: 10, team_id: 2 }],
+    ]);
+    const templatesById = new Map<number, ShiftTemplateRef>([
+      [5, { id: 5, name: "AM, \"Early\"\nShift", code: "AM" }],
+    ]);
+    const rolesById = new Map<number, { name?: string }>([[10, { name: "Nurse, Lead" }]]);
+    const teamsById = new Map<number, { name?: string }>([[2, { name: "ICU, West" }]]);
+    const csv = buildScheduleViewCsv({
+      context: { siteId: 1, weekStart: "2026-01-05", scheduleId: 9 },
+      assignments: [a({ id: 1, employee_id: 1, shift_template_id: 5, date: "2026-01-05" })],
+      employeesById,
+      templatesById,
+      rolesById,
+      teamsById,
+      blockNamesById: new Map(),
+    });
+    const lines = csv.trim().split(/\r\n/);
+    // Header is clean
+    expect(lines[0].startsWith("site_id,")).toBe(true);
+    // The row should contain escaped quoted fields
+    expect(csv).toContain('"Ada, ""RN"""');
+    expect(csv).toContain('"Nurse, Lead"');
+    expect(csv).toContain('"ICU, West"');
+    expect(csv).toContain('"AM, ""Early""\nShift"');
+  });
+
+  it("builds filename with site and week_start", () => {
+    expect(scheduleViewCsvFilename(7, "2026-01-05")).toBe("schedule-view-site-7-2026-01-05.csv");
+    expect(scheduleViewCsvFilename("  ", "")).toBe("schedule-view-site-unknown-week.csv");
   });
 });

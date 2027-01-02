@@ -4766,6 +4766,8 @@ form.ls-panel {
 .ls-sv-indicator--time_off { color: #9f1239; background: #fff1f2; border-color: #fecdd3; }
 .ls-sv-indicator--unavailable { color: #92400e; background: #fffbeb; border-color: #fde68a; }
 .ls-sv-indicator--double_booking { color: #b45309; background: #fff7ed; border-color: #fed7aa; }
+.ls-sv-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ls-sv-print-summary { display: none; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; font-size: 12px; color: var(--ls-text, #1b2a3a); }
 .ls-sv-coverage { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ls-border, #d9e3ee); }
 .ls-sv-coverage__header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 16px; margin-bottom: 10px; }
 .ls-sv-coverage__title { margin: 0; font-size: 15px; color: var(--ls-text, #1b2a3a); }
@@ -4783,9 +4785,10 @@ form.ls-panel {
 }
 @media print {
   .ls-sv-filters .ls-sv-filter-actions, .ls-sv-chips, .ls-sv-coverage-toggle { display: none !important; }
-  .ls-sidebar, .ls-topbar, .ls-bottom-nav, .ls-sv-controls button, .ls-page-header__actions { display: none !important; }
-  .ls-sv-controls .ls-input, .ls-sv-controls .ls-select { border: 0; padding-left: 0; }
+  .ls-sidebar, .ls-topbar, .ls-bottom-nav, .ls-sv-controls, .ls-sv-filters, .ls-sv-actions, .ls-page-header__actions { display: none !important; }
+  .ls-sv-print-summary { display: flex !important; }
   .ls-content { padding: 0; }
   .ls-panel { box-shadow: none; border: 1px solid #ccc; }
   .ls-sv-stickycol { position: static; }
+  .ls-sv-table th, .ls-sv-table td { padding: 4px 6px; font-size: 11px; }
 }

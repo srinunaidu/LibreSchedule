@@ -529,3 +529,103 @@ export function deriveScheduleConflicts(args: {
 
   return { byCell, availabilityStatus };
 }
+
+// ── WSV-5: CSV export (RFC 4180) ─────────────────────────────────────────
+
+export function csvEscape(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const s = String(value);
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+export type ScheduleViewCsvContext = {
+  siteId: string | number;
+  weekStart: string;
+  scheduleId: number | null;
+};
+
+export function buildScheduleViewCsv(args: {
+  context: ScheduleViewCsvContext;
+  assignments: ScheduleAssignment[];
+  employeesById: Map<number, EmployeeRef>;
+  templatesById: Map<number, ShiftTemplateRef>;
+  rolesById: Map<number, { name?: string; code?: string }>;
+  teamsById: Map<number, { name?: string; code?: string }>;
+  blockNamesById: Map<number, string>;
+}): string {
+  const { context, assignments, employeesById, templatesById, rolesById, teamsById, blockNamesById } = args;
+
+  const header = [
+    "site_id",
+    "week_start",
+    "schedule_id",
+    "date",
+    "employee_id",
+    "employee_name",
+    "team",
+    "role",
+    "shift_template",
+    "shift_block",
+    "shift_start",
+    "shift_end",
+    "assignment_status",
+    "source",
+  ];
+
+  const rows = [...assignments].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    const ea = a.employee_id === null ? Number.POSITIVE_INFINITY : a.employee_id;
+    const eb = b.employee_id === null ? Number.POSITIVE_INFINITY : b.employee_id;
+    if (ea !== eb) return ea - eb;
+    if (a.shift_template_id !== b.shift_template_id) return a.shift_template_id - b.shift_template_id;
+    return a.id - b.id;
+  });
+
+  const lines: string[] = [header.join(",")];
+
+  for (const a of rows) {
+    const emp = a.employee_id != null ? employeesById.get(a.employee_id) : undefined;
+    const tpl = templatesById.get(a.shift_template_id);
+    const roleId = emp ? employeeRoleId(emp) : null;
+    const role = roleId != null ? rolesById.get(roleId) : undefined;
+    const teamId = emp?.team_id ?? null;
+    const team = teamId != null ? teamsById.get(Number(teamId)) : undefined;
+    const blockId = tpl?.shift_block_id;
+    const blockName = blockId != null ? (blockNamesById.get(Number(blockId)) ?? String(blockId)) : "";
+    const status = a.employee_id === null ? "open" : "assigned";
+
+    const start = (tpl?.start_time ?? "").toString().slice(0, 5);
+    const end = (tpl?.end_time ?? "").toString().slice(0, 5);
+    const cols: Array<string | number | null | undefined> = [
+      context.siteId,
+      context.weekStart,
+      context.scheduleId ?? "",
+      a.date,
+      a.employee_id ?? "",
+      a.employee_id === null ? "Open shift" : (emp ? employeeName(emp) : `Employee #${a.employee_id}`),
+      team ? (team.name ?? team.code ?? String(teamId)) : (teamId != null ? String(teamId) : ""),
+      role ? (role.name ?? role.code ?? String(roleId)) : (roleId != null ? String(roleId) : ""),
+      tpl ? templateLabel(tpl) : `Template #${a.shift_template_id}`,
+      blockName,
+      start,
+      end,
+      status,
+      a.source ?? "",
+    ];
+    lines.push(cols.map(csvEscape).join(","));
+  }
+
+  // RFC 4180: lines end with CRLF is common, but LF is widely accepted; use CRLF for strictness.
+  return lines.join("\r\n") + "\r\n";
+}
+
+export function scheduleViewCsvFilename(siteId: string | number, weekStart: string): string {
+  const clean = (v: string | number, fallback: string) => {
+    const s = String(v ?? "").trim();
+    if (!s) return fallback;
+    const safe = s.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+    return safe || fallback;
+  };
+  return `schedule-view-site-${clean(siteId, "unknown")}-${clean(weekStart, "week")}.csv`;
+}

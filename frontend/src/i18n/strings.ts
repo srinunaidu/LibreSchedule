@@ -475,6 +475,8 @@ export const strings = {
     coverageOk: "OK",
     coverageShort: "{count} short",
     coverageNoBlocks: "No shift blocks to show coverage for.",
+    exportCsv: "Export CSV",
+    print: "Print",
   },
 
   ui: {

@@ -26,6 +26,7 @@ import {
 } from "./scheduleEditorUtils";
 import {
   buildCoverageRows,
+  buildScheduleViewCsv,
   conflictsToParam,
   coverageToParam,
   deriveScheduleConflicts,
@@ -39,6 +40,7 @@ import {
   parseConflictsToggle,
   parseCoverageToggle,
   parsePositiveInt,
+  scheduleViewCsvFilename,
   type AvailabilityOverrideRef,
   type AvailabilityRuleRef,
   type ScheduleViewFilters,
@@ -610,6 +612,50 @@ export function ScheduleWeekViewPage() {
     { value: "archived", label: strings.scheduleView.statusArchived },
   ];
 
+  const teamsById = useMemo(() => {
+    const m = new Map<number, Opt>();
+    for (const t of teams) m.set(Number(t.id), t);
+    return m;
+  }, [teams]);
+
+  const employeesById = useMemo(() => {
+    const m = new Map<number, EmployeeRef>();
+    for (const e of scopedEmployees) m.set(e.id, e);
+    // include any employee referenced by assignments even if out of scope (defensive)
+    for (const e of employees) if (!m.has(e.id)) m.set(e.id, e);
+    return m;
+  }, [scopedEmployees, employees]);
+
+  function handleExportCsv() {
+    if (!schedule) return;
+    const csv = buildScheduleViewCsv({
+      context: {
+        siteId: siteId || schedule.site_id,
+        weekStart,
+        scheduleId: schedule.id,
+      },
+      assignments: filteredView.assignments,
+      employeesById,
+      templatesById,
+      rolesById,
+      teamsById,
+      blockNamesById: blockNames,
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = scheduleViewCsvFilename(siteId || schedule.site_id, weekStart);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function handlePrint() {
+    window.print();
+  }
+
   const siteName = sites.find((s) => String(s.id) === String(siteId))?.name;
 
   function renderCell(as: ScheduleAssignment[], indicators: Array<{ kind: string; label: string; detail: string }> = []) {
@@ -719,11 +765,21 @@ export function ScheduleWeekViewPage() {
         title={strings.scheduleView.title}
         description={strings.scheduleView.subtitle}
         actions={
-          schedule ? (
-            <Link className="ls-button ls-button--secondary" to={`/schedules/${schedule.id}`}>
-              {strings.scheduleView.openSchedule}
-            </Link>
-          ) : undefined
+          <div className="ls-sv-actions">
+            {schedule ? (
+              <Button variant="secondary" size="sm" onClick={handleExportCsv}>
+                {strings.scheduleView.exportCsv}
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="sm" onClick={handlePrint}>
+              {strings.scheduleView.print}
+            </Button>
+            {schedule ? (
+              <Link className="ls-button ls-button--secondary" to={`/schedules/${schedule.id}`}>
+                {strings.scheduleView.openSchedule}
+              </Link>
+            ) : null}
+          </div>
         }
       />
 
@@ -968,6 +1024,14 @@ export function ScheduleWeekViewPage() {
                 .replace("{status}", schedule.status)}</span>
             </span>
           ) : null}
+        </div>
+        <div className="ls-sv-print-summary" aria-hidden="true">
+          <span><strong>{strings.scheduleView.site}:</strong> {siteName || siteId || "—"}</span>
+          <span><strong>{strings.scheduleView.weekStart}:</strong> {weekStart}</span>
+          <span><strong>{strings.scheduleView.status}:</strong> {status}</span>
+          <span>
+            <strong>{strings.scheduleView.filters}:</strong>{" "}{activeFilterChips.length > 0 ? activeFilterChips.map((c) => c.label).join("; ") : strings.scheduleView.assignmentStatusAll}
+          </span>
         </div>
       </section>
 
