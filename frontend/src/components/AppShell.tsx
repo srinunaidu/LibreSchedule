@@ -62,6 +62,8 @@ const ADMIN_GROUPS: NavGroup[] = [
       { to: "/admin/signup-requests", label: N.signupRequests, icon: IconUserPlus },
       { to: "/associates", label: N.associates, icon: IconBadge },
       { to: "/time-off", label: N.timeOff, icon: IconSun },
+      { to: "/approvals", label: "Approvals inbox", icon: IconBadge },
+      { to: "/open-shifts", label: "Open shifts", icon: IconCalendar },
     ],
   },
   {
@@ -147,6 +149,8 @@ const TITLES: Array<[string, string]> = [
   ["/setup", strings.setupWizard.title],
   ["/settings", N.settings],
   ["/time-off", N.timeOff],
+  ["/approvals", "Approvals inbox"],
+  ["/open-shifts", "Open shifts"],
   ["/dashboard", N.dashboard],
   ["/my-availability", N.myAvailability],
   ["/me/time-off", N.myTimeOff],

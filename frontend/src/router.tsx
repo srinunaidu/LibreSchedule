@@ -58,6 +58,12 @@ const ProfilePage = lazy(() =>
 const TimeOffReviewPage = lazy(() =>
   import("./pages/TimeOffReviewPage").then((m) => ({ default: m.TimeOffReviewPage })),
 );
+const ApprovalsInboxPage = lazy(() =>
+  import("./pages/ApprovalsInboxPage").then((m) => ({ default: m.ApprovalsInboxPage })),
+);
+const OpenShiftsPage = lazy(() =>
+  import("./pages/OpenShiftsPage").then((m) => ({ default: m.OpenShiftsPage })),
+);
 const UsersListPage = lazy(() =>
   import("./pages/UsersListPage").then((m) => ({ default: m.UsersListPage })),
 );
@@ -218,6 +224,8 @@ export const router = createBrowserRouter([
           { path: "/reports", element: deferred(ReportsPage) },
           { path: "/settings", element: deferred(SettingsPage) },
           { path: "/time-off", element: deferred(TimeOffReviewPage) },
+          { path: "/approvals", element: deferred(ApprovalsInboxPage) },
+          { path: "/open-shifts", element: deferred(OpenShiftsPage) },
           { path: "/audit-log", element: deferred(AuditLogPage) },
           { path: "/imports", element: deferred(ImportsPage) },
           { path: "/system-status", element: deferred(SystemStatusPage) },

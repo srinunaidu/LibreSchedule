@@ -181,6 +181,11 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "swap_requests.create_self": frozenset({ADMIN, ANALYST, ESS}),
     "swap_requests.accept_self": frozenset({ADMIN, ANALYST, ESS}),
     "swap_requests.withdraw_self": frozenset({ADMIN, ANALYST, ESS}),
+    # approvals inbox / open shifts (B23)
+    "approvals.read": frozenset({ADMIN, ANALYST}),
+    "approvals.decide": frozenset({ADMIN, ANALYST}),
+    "open_shifts.read": frozenset({ADMIN, ANALYST}),
+    "open_shifts.update": frozenset({ADMIN, ANALYST}),
 }
 
 # Audit actions an Analyst may read (workforce/schedule/import/forecast scope,
@@ -193,6 +198,8 @@ ANALYST_AUDIT_ACTION_PREFIXES: Final[frozenset[str]] = frozenset(
         "schedule.",
         "import.",
         "forecast.",
+        "approval.",
+        "open_shift.",
         "solver.",
         "availability.",
         "attendance.",
