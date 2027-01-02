@@ -1306,6 +1306,247 @@ components:
       - deleted
       title: DemandPurgeResult
       type: object
+    DemandTemplateApplyIn:
+      properties:
+        date_from:
+          format: date
+          title: Date From
+          type: string
+        date_to:
+          format: date
+          title: Date To
+          type: string
+        dry_run:
+          default: false
+          title: Dry Run
+          type: boolean
+      required:
+      - date_from
+      - date_to
+      title: DemandTemplateApplyIn
+      type: object
+    DemandTemplateApplyResult:
+      properties:
+        created:
+          title: Created
+          type: integer
+        daily_rows:
+          title: Daily Rows
+          type: integer
+        date_from:
+          title: Date From
+          type: string
+        date_to:
+          title: Date To
+          type: string
+        dry_run:
+          title: Dry Run
+          type: boolean
+        interval_rows:
+          title: Interval Rows
+          type: integer
+        skipped:
+          title: Skipped
+          type: integer
+        template_id:
+          title: Template Id
+          type: integer
+        total:
+          title: Total
+          type: integer
+        updated:
+          title: Updated
+          type: integer
+      required:
+      - template_id
+      - date_from
+      - date_to
+      - dry_run
+      - created
+      - updated
+      - skipped
+      - total
+      - daily_rows
+      - interval_rows
+      title: DemandTemplateApplyResult
+      type: object
+    DemandTemplateCreateIn:
+      properties:
+        name:
+          maxLength: 200
+          minLength: 1
+          title: Name
+          type: string
+        rows:
+          items:
+            $ref: '#/components/schemas/DemandTemplateRowIn'
+          maxItems: 5000
+          title: Rows
+          type: array
+        site_id:
+          title: Site Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+      required:
+      - site_id
+      - team_id
+      - name
+      title: DemandTemplateCreateIn
+      type: object
+    DemandTemplateOut:
+      properties:
+        active:
+          title: Active
+          type: boolean
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        id:
+          title: Id
+          type: integer
+        name:
+          title: Name
+          type: string
+        rows:
+          default: []
+          items:
+            $ref: '#/components/schemas/DemandTemplateRowOut'
+          title: Rows
+          type: array
+        site_id:
+          title: Site Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - site_id
+      - team_id
+      - name
+      - active
+      - created_by
+      - updated_at
+      title: DemandTemplateOut
+      type: object
+    DemandTemplatePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DemandTemplateOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: DemandTemplatePage
+      type: object
+    DemandTemplateRowIn:
+      properties:
+        day_of_week:
+          maximum: 6.0
+          minimum: 0.0
+          title: Day Of Week
+          type: integer
+        interval_start_minutes:
+          anyOf:
+          - exclusiveMaximum: 1440.0
+            minimum: 0.0
+            type: integer
+          - type: 'null'
+          title: Interval Start Minutes
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        required_headcount:
+          maximum: 1000.0
+          minimum: 0.0
+          title: Required Headcount
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+      required:
+      - day_of_week
+      - job_role_id
+      - shift_block_id
+      - required_headcount
+      title: DemandTemplateRowIn
+      type: object
+    DemandTemplateRowOut:
+      properties:
+        day_of_week:
+          title: Day Of Week
+          type: integer
+        id:
+          title: Id
+          type: integer
+        interval_start_minutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Interval Start Minutes
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        required_headcount:
+          title: Required Headcount
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+      required:
+      - id
+      - day_of_week
+      - job_role_id
+      - shift_block_id
+      - interval_start_minutes
+      - required_headcount
+      title: DemandTemplateRowOut
+      type: object
+    DemandTemplateUpdateIn:
+      properties:
+        active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+        name:
+          anyOf:
+          - maxLength: 200
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        rows:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/DemandTemplateRowIn'
+            maxItems: 5000
+            type: array
+          - type: 'null'
+          title: Rows
+      title: DemandTemplateUpdateIn
+      type: object
     DemandUpsertIn:
       properties:
         date:
@@ -6484,6 +6725,212 @@ paths:
       tags:
       - demand
       x-permission: demand_history.delete
+  /api/v1/demand/templates:
+    get:
+      operationId: demand_templates_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 100
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: active
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandTemplatePage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List demand templates
+      tags:
+      - demand
+      x-permission: demand_history.read
+    post:
+      operationId: demand_templates_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandTemplateCreateIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create demand template
+      tags:
+      - demand
+      x-permission: demand_history.create
+  /api/v1/demand/templates/{template_id}:
+    get:
+      operationId: demand_templates_get
+      parameters:
+      - in: path
+        name: template_id
+        required: true
+        schema:
+          title: Template Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get demand template
+      tags:
+      - demand
+      x-permission: demand_history.read
+    put:
+      operationId: demand_templates_update
+      parameters:
+      - in: path
+        name: template_id
+        required: true
+        schema:
+          title: Template Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandTemplateUpdateIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update demand template
+      tags:
+      - demand
+      x-permission: demand_history.update
+  /api/v1/demand/templates/{template_id}/apply:
+    post:
+      operationId: demand_templates_apply
+      parameters:
+      - in: path
+        name: template_id
+        required: true
+        schema:
+          title: Template Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandTemplateApplyIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandTemplateApplyResult'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Apply demand template to date range (dry-run supported)
+      tags:
+      - demand
+      x-permission: demand_history.create
+  /api/v1/demand/templates/{template_id}/archive:
+    post:
+      operationId: demand_templates_archive
+      parameters:
+      - in: path
+        name: template_id
+        required: true
+        schema:
+          title: Template Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandTemplateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Archive demand template
+      tags:
+      - demand
+      x-permission: demand_history.update
   /api/v1/demand/upsert:
     post:
       operationId: demand_upsert

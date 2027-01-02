@@ -13,6 +13,7 @@ import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
 import { Button } from "../components/ui";
 import { strings } from "../i18n/strings";
+import { DemandTemplatesPanel } from "./DemandTemplatesPanel";
 
 type Opt = { id: number; name: string; code?: string; site_id?: number };
 
@@ -539,6 +540,16 @@ export function DemandGridPage() {
           </Button>
         </div>
       ) : null}
+
+      <DemandTemplatesPanel
+        siteId={siteId}
+        teamId={teamId}
+        canEdit={canEdit}
+        onApplied={() => {
+          void loadGrid();
+          void loadIntervalGrid();
+        }}
+      />
 
       <div className="ls-panel ls-flex-row ls-flex-row--end">
         <label className="ls-field">

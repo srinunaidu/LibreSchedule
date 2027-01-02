@@ -23,7 +23,12 @@ from libreschedule.api.v1.deps_rbac import require_csrf, require_permission
 from libreschedule.core.audit import write_audit
 from libreschedule.core.pagination import page_response, parse_pagination
 from libreschedule.errors import ProblemError
-from libreschedule.models import DemandHistory, DemandHistoryInterval, Team
+from libreschedule.models import (
+    DemandHistory,
+    DemandHistoryInterval,
+    DemandTemplate,
+    Team,
+)
 from libreschedule.services.demand import (
     DemandGrain,
     DemandIntervalGrain,
@@ -36,6 +41,11 @@ from libreschedule.services.demand import (
     validate_interval_minutes,
 )
 from libreschedule.services.demand import copy_week as copy_week_service
+from libreschedule.services.demand_templates import (
+    TemplateRowInput,
+    replace_template_rows,
+)
+from libreschedule.services.demand_templates import apply_template as apply_template_service
 
 router = APIRouter(prefix="/demand", tags=["demand"])
 
@@ -383,6 +393,391 @@ def copy_week(
         },
     )
     return DemandCopyWeekResult(**result)
+
+
+class DemandTemplateRowIn(BaseModel):
+    day_of_week: int = Field(ge=0, le=6)
+    job_role_id: int
+    shift_block_id: int
+    interval_start_minutes: int | None = Field(default=None, ge=0, lt=1440)
+    required_headcount: int = Field(ge=0, le=1000)
+
+
+class DemandTemplateCreateIn(BaseModel):
+    site_id: int
+    team_id: int
+    name: str = Field(min_length=1, max_length=200)
+    rows: list[DemandTemplateRowIn] = Field(default_factory=list, max_length=5000)
+
+
+class DemandTemplateUpdateIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    active: bool | None = None
+    rows: list[DemandTemplateRowIn] | None = Field(default=None, max_length=5000)
+
+
+class DemandTemplateRowOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    day_of_week: int
+    job_role_id: int
+    shift_block_id: int
+    interval_start_minutes: int | None
+    required_headcount: int
+
+
+class DemandTemplateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    site_id: int
+    team_id: int
+    name: str
+    active: bool
+    created_by: int | None
+    updated_at: datetime
+    rows: list[DemandTemplateRowOut] = []
+
+
+class DemandTemplatePage(BaseModel):
+    items: list[DemandTemplateOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class DemandTemplateApplyIn(BaseModel):
+    date_from: date_type
+    date_to: date_type
+    dry_run: bool = False
+
+
+class DemandTemplateApplyResult(BaseModel):
+    template_id: int
+    date_from: str
+    date_to: str
+    dry_run: bool
+    created: int
+    updated: int
+    skipped: int
+    total: int
+    daily_rows: int
+    interval_rows: int
+
+
+def _snapshot_template(t: DemandTemplate) -> dict[str, Any]:
+    return {
+        "id": t.id,
+        "site_id": t.site_id,
+        "team_id": t.team_id,
+        "name": t.name,
+        "active": t.active,
+        "rows": [
+            {
+                "day_of_week": r.day_of_week,
+                "job_role_id": r.job_role_id,
+                "shift_block_id": r.shift_block_id,
+                "interval_start_minutes": r.interval_start_minutes,
+                "required_headcount": r.required_headcount,
+            }
+            for r in t.rows
+        ],
+    }
+
+
+def _template_or_404(db: OrmSession, template_id: int) -> DemandTemplate:
+    t = db.get(DemandTemplate, template_id)
+    if t is None:
+        raise ProblemError(status=404, code="not_found", detail="Demand template not found.")
+    return t
+
+
+def _audit_template(
+    db: OrmSession,
+    *,
+    ctx: AuthContext,
+    req: Request,
+    action: str,
+    resource_id: int | None,
+    before: dict[str, Any] | None,
+    after: dict[str, Any] | None,
+) -> None:
+    write_audit(
+        db,
+        action=action,
+        resource_type="demand_template",
+        resource_id=resource_id,
+        before=before,
+        after=after,
+        actor_user_id=ctx.user.id,
+        actor_role=ctx.user.role_code,
+        ip=client_ip(req),
+        user_agent=client_user_agent(req),
+        request_id=request_id(req),
+    )
+
+
+@router.get(
+    "/templates",
+    operation_id="demand_templates_list",
+    summary="List demand templates",
+    openapi_extra={"x-permission": "demand_history.read"},
+)
+def list_demand_templates(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=100, ge=1, le=100),
+    site_id: int | None = Query(default=None),
+    team_id: int | None = Query(default=None),
+    active: bool | None = Query(default=None),
+    _ctx: AuthContext = Depends(require_permission("demand_history.read")),
+    db: OrmSession = Depends(get_db),
+) -> DemandTemplatePage:
+    stmt = select(DemandTemplate)
+    if site_id is not None:
+        stmt = stmt.where(DemandTemplate.site_id == site_id)
+    if team_id is not None:
+        stmt = stmt.where(DemandTemplate.team_id == team_id)
+    if active is not None:
+        stmt = stmt.where(DemandTemplate.active == active)
+    paging = parse_pagination(page=page, page_size=page_size)
+    total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+    items = list(
+        db.scalars(
+            stmt.order_by(DemandTemplate.id.desc()).offset(paging.offset).limit(paging.page_size)
+        ).all()
+    )
+    # ensure rows loaded
+    for t in items:
+        _ = t.rows
+    return DemandTemplatePage(
+        **page_response([DemandTemplateOut.model_validate(x) for x in items], total, paging)
+    )
+
+
+@router.post(
+    "/templates",
+    operation_id="demand_templates_create",
+    summary="Create demand template",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.create"},
+)
+def create_demand_template(
+    payload: DemandTemplateCreateIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.create")),
+    db: OrmSession = Depends(get_db),
+) -> DemandTemplateOut:
+    team = db.get(Team, payload.team_id)
+    if team is None:
+        raise ProblemError(status=404, code="not_found", detail="Team not found.")
+    if team.site_id != payload.site_id:
+        raise ProblemError(
+            status=400,
+            code="site_mismatch",
+            detail="Team does not belong to site.",
+            errors=[
+                {
+                    "field": "team_id",
+                    "code": "site_mismatch",
+                    "message": "team site does not match requested site",
+                }
+            ],
+        )
+    existing = db.scalar(
+        select(DemandTemplate).where(
+            DemandTemplate.site_id == payload.site_id,
+            DemandTemplate.team_id == payload.team_id,
+            DemandTemplate.name == payload.name,
+        )
+    )
+    if existing is not None:
+        raise ProblemError(
+            status=409,
+            code="conflict",
+            detail="Demand template already exists for this site/team/name.",
+        )
+    t = DemandTemplate(
+        site_id=payload.site_id,
+        team_id=payload.team_id,
+        name=payload.name,
+        active=True,
+        created_by=ctx.user.id,
+        updated_at=datetime.now(UTC),
+    )
+    db.add(t)
+    db.flush()
+    row_inputs = [
+        TemplateRowInput(
+            day_of_week=r.day_of_week,
+            job_role_id=r.job_role_id,
+            shift_block_id=r.shift_block_id,
+            interval_start_minutes=r.interval_start_minutes,
+            required_headcount=r.required_headcount,
+        )
+        for r in payload.rows
+    ]
+    replace_template_rows(db, template=t, rows=row_inputs)
+    db.flush()
+    _audit_template(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_template.create",
+        resource_id=t.id,
+        before=None,
+        after=_snapshot_template(t),
+    )
+    db.refresh(t)
+    _ = t.rows
+    return DemandTemplateOut.model_validate(t)
+
+
+@router.get(
+    "/templates/{template_id}",
+    operation_id="demand_templates_get",
+    summary="Get demand template",
+    openapi_extra={"x-permission": "demand_history.read"},
+)
+def get_demand_template(
+    template_id: int,
+    _ctx: AuthContext = Depends(require_permission("demand_history.read")),
+    db: OrmSession = Depends(get_db),
+) -> DemandTemplateOut:
+    t = _template_or_404(db, template_id)
+    _ = t.rows
+    return DemandTemplateOut.model_validate(t)
+
+
+@router.put(
+    "/templates/{template_id}",
+    operation_id="demand_templates_update",
+    summary="Update demand template",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.update"},
+)
+def update_demand_template(
+    template_id: int,
+    payload: DemandTemplateUpdateIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.update")),
+    db: OrmSession = Depends(get_db),
+) -> DemandTemplateOut:
+    t = _template_or_404(db, template_id)
+    before = _snapshot_template(t)
+    if payload.name is not None:
+        # uniqueness
+        other = db.scalar(
+            select(DemandTemplate).where(
+                DemandTemplate.site_id == t.site_id,
+                DemandTemplate.team_id == t.team_id,
+                DemandTemplate.name == payload.name,
+                DemandTemplate.id != t.id,
+            )
+        )
+        if other is not None:
+            raise ProblemError(
+                status=409,
+                code="conflict",
+                detail="Demand template name already exists for this site/team.",
+            )
+        t.name = payload.name
+    if payload.active is not None:
+        t.active = payload.active
+    if payload.rows is not None:
+        row_inputs = [
+            TemplateRowInput(
+                day_of_week=r.day_of_week,
+                job_role_id=r.job_role_id,
+                shift_block_id=r.shift_block_id,
+                interval_start_minutes=r.interval_start_minutes,
+                required_headcount=r.required_headcount,
+            )
+            for r in payload.rows
+        ]
+        replace_template_rows(db, template=t, rows=row_inputs)
+    t.updated_at = datetime.now(UTC)
+    db.flush()
+    _audit_template(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_template.update",
+        resource_id=t.id,
+        before=before,
+        after=_snapshot_template(t),
+    )
+    db.refresh(t)
+    _ = t.rows
+    return DemandTemplateOut.model_validate(t)
+
+
+@router.post(
+    "/templates/{template_id}/archive",
+    operation_id="demand_templates_archive",
+    summary="Archive demand template",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.update"},
+)
+def archive_demand_template(
+    template_id: int,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.update")),
+    db: OrmSession = Depends(get_db),
+) -> DemandTemplateOut:
+    t = _template_or_404(db, template_id)
+    before = _snapshot_template(t)
+    t.active = False
+    t.updated_at = datetime.now(UTC)
+    db.flush()
+    _audit_template(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_template.archive",
+        resource_id=t.id,
+        before=before,
+        after=_snapshot_template(t),
+    )
+    db.refresh(t)
+    _ = t.rows
+    return DemandTemplateOut.model_validate(t)
+
+
+@router.post(
+    "/templates/{template_id}/apply",
+    operation_id="demand_templates_apply",
+    summary="Apply demand template to date range (dry-run supported)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.create"},
+)
+def apply_demand_template(
+    template_id: int,
+    payload: DemandTemplateApplyIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.create")),
+    db: OrmSession = Depends(get_db),
+) -> DemandTemplateApplyResult:
+    t = _template_or_404(db, template_id)
+    result = apply_template_service(
+        db,
+        template=t,
+        date_from=payload.date_from,
+        date_to=payload.date_to,
+        actor_user_id=ctx.user.id,
+        dry_run=payload.dry_run,
+    )
+    _audit_template(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_template.apply",
+        resource_id=t.id,
+        before=None,
+        after=result,
+    )
+    return DemandTemplateApplyResult(**result)
+
 
 
 @router.patch(

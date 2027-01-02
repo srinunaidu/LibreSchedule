@@ -25,6 +25,8 @@ from libreschedule.errors import ProblemError
 from libreschedule.models import (
     AvailabilityRule,
     DemandHistory,
+    DemandTemplate,
+    DemandTemplateRow,
     Employee,
     EmployeeSkill,
     EmploymentStatus,
@@ -103,6 +105,16 @@ TEMPLATES: dict[str, list[str]] = {
     "availability": ["employee_number*", "weekday*", "kind*", "start_time", "end_time"],
     "time_off": ["employee_number*", "type_code*", "start_date*", "end_date*", "partial_day"],
     "demand_history": ["date*", "team_code*", "role_code*", "block_code*", "required_headcount*"],
+    "demand_template": [
+        "template_name*",
+        "site_code*",
+        "team_code*",
+        "day_of_week*",
+        "role_code*",
+        "block_code*",
+        "interval_start_minutes",
+        "required_headcount*",
+    ],
     "attendance": ["employee_number*", "date*", "status*", "hours_worked"],
     "users": ["email*", "role_code*", "employee_number", "display_name"],
 }
@@ -517,6 +529,22 @@ def _natural_key(import_type: str, n: dict[str, Any]) -> str | None:
         if g("team_code") and g("role_code") and g("block_code") and g("date"):
             return f"demand_history:{g('team_code')}:{g('role_code')}:{g('block_code')}:{g('date')}"
         return None
+    if import_type == "demand_template":
+        if (
+            g("template_name")
+            and g("site_code")
+            and g("team_code")
+            and g("day_of_week")
+            and g("role_code")
+            and g("block_code")
+        ):
+            iv = g("interval_start_minutes") or "daily"
+            return (
+                f"demand_template:{g('site_code')}:{g('team_code')}:"
+                f"{g('template_name')}:{g('day_of_week')}:{g('role_code')}:"
+                f"{g('block_code')}:{iv}"
+            )
+        return None
     if import_type == "users":
         return f"user:{g('email')}" if g("email") else None
     # generic fallback: no within-file dup enforcement
@@ -590,6 +618,50 @@ def _validate_type_fields(
                     "required_headcount must be between 0 and 1000",
                 )
             )
+    if import_type == "demand_template":
+        dow = _norm_int(n.get("day_of_week"))
+        if n.get("day_of_week") and dow is None:
+            errors.append(
+                _row_error("day_of_week", "bad_number", "Must be an integer 0-6")
+            )
+        if dow is not None and (dow < 0 or dow > 6):
+            errors.append(
+                _row_error(
+                    "day_of_week", "out_of_range", "day_of_week must be 0-6 (Mon=0)"
+                )
+            )
+        rh = _norm_int(n.get("required_headcount"))
+        if n.get("required_headcount") and rh is None:
+            errors.append(
+                _row_error("required_headcount", "bad_number", "Must be an integer")
+            )
+        if rh is not None and (rh < 0 or rh > 1000):
+            errors.append(
+                _row_error(
+                    "required_headcount",
+                    "out_of_range",
+                    "required_headcount must be between 0 and 1000",
+                )
+            )
+        iv = n.get("interval_start_minutes")
+        if not _is_blank(iv):
+            ivn = _norm_int(iv)
+            if ivn is None:
+                errors.append(
+                    _row_error(
+                        "interval_start_minutes",
+                        "bad_number",
+                        "Must be an integer minute offset",
+                    )
+                )
+            elif ivn < 0 or ivn >= 1440 or ivn % 30 != 0:
+                errors.append(
+                    _row_error(
+                        "interval_start_minutes",
+                        "out_of_range",
+                        "interval_start_minutes must be 0..1410 in 30-min steps",
+                    )
+                )
     if import_type == "shift_blocks":
         for col in ("start_time", "end_time"):
             if n.get(col) and _parse_time(n.get(col), col)[1]:
@@ -2756,6 +2828,189 @@ class DemandHistoryAdapter(ImportAdapter):
         return "update", {"id": existing.id}
 
 
+class DemandTemplateAdapter(ImportAdapter):
+    import_type = "demand_template"
+    key_fields = (
+        "site_code",
+        "team_code",
+        "template_name",
+        "day_of_week",
+        "role_code",
+        "block_code",
+        "interval_start_minutes",
+    )
+
+    def _resolve(self, db: OrmSession, n: dict[str, Any]) -> ResolveResult:
+        template_name = str(n.get("template_name") or "").strip()
+        site_code = str(n.get("site_code") or "").strip()
+        team_code = str(n.get("team_code") or "").strip()
+        role_code = str(n.get("role_code") or "").strip()
+        block_code = str(n.get("block_code") or "").strip()
+        if not template_name:
+            return None, _row_error(
+                "template_name", "missing_required", "template_name is required"
+            )
+        if not site_code:
+            return None, _row_error("site_code", "missing_required", "site_code is required")
+        if not team_code:
+            return None, _row_error("team_code", "missing_required", "team_code is required")
+        if not role_code:
+            return None, _row_error("role_code", "missing_required", "role_code is required")
+        if not block_code:
+            return None, _row_error("block_code", "missing_required", "block_code is required")
+        dow = _norm_int(n.get("day_of_week"))
+        if dow is None or dow < 0 or dow > 6:
+            return None, _row_error(
+                "day_of_week", "out_of_range", "day_of_week must be 0-6 (Mon=0)"
+            )
+        rh = _norm_int(n.get("required_headcount"))
+        if rh is None or rh < 0 or rh > 1000:
+            return None, _row_error(
+                "required_headcount", "out_of_range", "required_headcount must be 0-1000"
+            )
+        interval_start_minutes = None
+        if not _is_blank(n.get("interval_start_minutes")):
+            interval_start_minutes = _norm_int(n.get("interval_start_minutes"))
+            if (
+                interval_start_minutes is None
+                or interval_start_minutes < 0
+                or interval_start_minutes >= 1440
+                or interval_start_minutes % 30 != 0
+            ):
+                return None, _row_error(
+                    "interval_start_minutes",
+                    "out_of_range",
+                    "interval_start_minutes must be 0..1410 in 30-min steps",
+                )
+
+        site = db.scalar(select(Site).where(Site.code == site_code))
+        if site is None:
+            return None, _row_error("site_code", "unknown_site", f"Unknown site_code '{site_code}'")
+        team = db.scalar(select(Team).where(Team.code == team_code, Team.site_id == site.id))
+        if team is None:
+            return None, _row_error(
+                "team_code", "unknown_team", f"Unknown team_code '{team_code}' for site"
+            )
+        roles = list(db.scalars(select(JobRole).where(JobRole.code == role_code)).all())
+        if not roles:
+            return None, _row_error(
+                "role_code", "unknown_job_role", f"Unknown role_code '{role_code}'"
+            )
+        role = roles[0]
+        blocks = list(
+            db.scalars(
+                select(ShiftBlock).where(
+                    ShiftBlock.code == block_code, ShiftBlock.site_id == site.id
+                )
+            ).all()
+        )
+        if not blocks:
+            return None, _row_error(
+                "block_code",
+                "unknown_shift_block",
+                f"Unknown block_code '{block_code}' for site",
+            )
+        block = blocks[0]
+        return {
+            "template_name": template_name,
+            "site": site,
+            "team": team,
+            "job_role": role,
+            "shift_block": block,
+            "day_of_week": dow,
+            "interval_start_minutes": interval_start_minutes,
+            "required_headcount": rh,
+        }, None
+
+    def _find_template(self, db: OrmSession, r: dict[str, Any]) -> DemandTemplate | None:
+        return db.scalar(
+            select(DemandTemplate).where(
+                DemandTemplate.site_id == r["site"].id,
+                DemandTemplate.team_id == r["team"].id,
+                DemandTemplate.name == r["template_name"],
+            )
+        )
+
+    def _find_row(
+        self, db: OrmSession, template_id: int, r: dict[str, Any]
+    ) -> DemandTemplateRow | None:
+        stmt = select(DemandTemplateRow).where(
+            DemandTemplateRow.template_id == template_id,
+            DemandTemplateRow.day_of_week == r["day_of_week"],
+            DemandTemplateRow.job_role_id == r["job_role"].id,
+            DemandTemplateRow.shift_block_id == r["shift_block"].id,
+        )
+        if r["interval_start_minutes"] is None:
+            stmt = stmt.where(DemandTemplateRow.interval_start_minutes.is_(None))
+        else:
+            stmt = stmt.where(
+                DemandTemplateRow.interval_start_minutes == r["interval_start_minutes"]
+            )
+        return db.scalar(stmt)
+
+    def dry_run_row(self, db: OrmSession, normalized: dict[str, Any]) -> RowResult:
+        r, err = self._resolve(db, normalized)
+        if err:
+            return "error", None, err
+        payload = {
+            "template_name": r["template_name"],
+            "site_code": r["site"].code,
+            "team_code": r["team"].code,
+            "day_of_week": r["day_of_week"],
+            "role_code": r["job_role"].code,
+            "block_code": r["shift_block"].code,
+            "interval_start_minutes": r["interval_start_minutes"],
+            "required_headcount": r["required_headcount"],
+        }
+        t = self._find_template(db, r)
+        if t is None:
+            return "create", payload, None
+        existing = self._find_row(db, t.id, r)
+        if existing is None:
+            return "create", payload, None
+        if existing.required_headcount == r["required_headcount"]:
+            return "skip", payload, None
+        return "update", payload, None
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ) -> ApplyResult:
+        r, err = self._resolve(db, normalized)
+        if err:
+            raise ValueError(err["message"])
+        actor = context.actor_user_id if context is not None else None
+        t = self._find_template(db, r)
+        if t is None:
+            t = DemandTemplate(
+                site_id=r["site"].id,
+                team_id=r["team"].id,
+                name=r["template_name"],
+                active=True,
+                created_by=actor,
+                updated_at=utcnow(),
+            )
+            db.add(t)
+            db.flush()
+        existing = self._find_row(db, t.id, r)
+        if existing is None:
+            row = DemandTemplateRow(
+                template_id=t.id,
+                day_of_week=r["day_of_week"],
+                job_role_id=r["job_role"].id,
+                shift_block_id=r["shift_block"].id,
+                interval_start_minutes=r["interval_start_minutes"],
+                required_headcount=r["required_headcount"],
+            )
+            db.add(row)
+            db.flush()
+            return "create", {"template_id": t.id, "row_id": row.id}
+        if existing.required_headcount == r["required_headcount"]:
+            return "skip", {"template_id": t.id, "row_id": existing.id}
+        existing.required_headcount = r["required_headcount"]
+        db.flush()
+        return "update", {"template_id": t.id, "row_id": existing.id}
+
+
 class _UnsupportedAdapter(ImportAdapter):
     def __init__(self, import_type: str, message: str, code: str = "unsupported_type"):
         self.import_type = import_type
@@ -2788,6 +3043,7 @@ ADAPTERS: dict[str, ImportAdapter] = {
     "time_off": TimeOffAdapter(),
     "users": UsersAdapter(),
     "demand_history": DemandHistoryAdapter(),
+    "demand_template": DemandTemplateAdapter(),
     # explicit out-of-scope types
     "attendance": _UnsupportedAdapter(
         "attendance", "attendance import is post-MVP and not supported."

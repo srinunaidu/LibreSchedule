@@ -26,6 +26,11 @@ vi.mock("../api/demand", () => ({
     listIntervals: vi.fn().mockResolvedValue({ ok: true, status: 200, data: { items: [], total: 0, page: 1, page_size: 100 } }),
     bulkUpsertIntervals: vi.fn().mockResolvedValue({ ok: true, status: 200, data: { created: 0, updated: 0, skipped: 0, total: 0 } }),
     generateIntervals: vi.fn().mockResolvedValue({ ok: true, status: 200, data: { created: 0, updated: 0, skipped: 0, total: 0, site_id: 1, team_id: 20, date_from: "2026-01-05", date_to: "2026-01-11", interval_minutes: 60, source_rows: 0, generated_rows: 0, skipped_no_window: [], dry_run: true } }),
+    listTemplates: vi.fn().mockResolvedValue({ ok: true, status: 200, data: { items: [], total: 0, page: 1, page_size: 100 } }),
+    createTemplate: vi.fn(),
+    updateTemplate: vi.fn(),
+    archiveTemplate: vi.fn(),
+    applyTemplate: vi.fn(),
   },
 }));
 

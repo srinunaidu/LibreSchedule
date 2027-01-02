@@ -63,6 +63,41 @@ export type DemandGenerateResult = DemandBulkResult & {
   dry_run: boolean;
 };
 
+export type DemandTemplateRow = {
+  id: number;
+  day_of_week: number;
+  job_role_id: number;
+  shift_block_id: number;
+  interval_start_minutes: number | null;
+  required_headcount: number;
+};
+
+export type DemandTemplate = {
+  id: number;
+  site_id: number;
+  team_id: number;
+  name: string;
+  active: boolean;
+  created_by: number | null;
+  updated_at: string;
+  rows: DemandTemplateRow[];
+};
+
+export type DemandTemplatePage = { items: DemandTemplate[]; total: number; page: number; page_size: number };
+
+export type DemandTemplateApplyResult = {
+  template_id: number;
+  date_from: string;
+  date_to: string;
+  dry_run: boolean;
+  created: number;
+  updated: number;
+  skipped: number;
+  total: number;
+  daily_rows: number;
+  interval_rows: number;
+};
+
 async function raw(
   method: string,
   path: string,
@@ -171,5 +206,41 @@ export const demandApi = {
     dry_run: boolean;
   }): Promise<ApiResult<DemandGenerateResult>> {
     return mutate((token) => raw("POST", "/api/v1/demand/generate", body, token));
+  },
+  async listTemplates(params: Record<string, any>): Promise<ApiResult<DemandTemplatePage>> {
+    return toResult((await raw("GET", `/api/v1/demand/templates${qs(params)}`)) as any) as any;
+  },
+  createTemplate(body: {
+    site_id: number;
+    team_id: number;
+    name: string;
+    rows: Array<{
+      day_of_week: number;
+      job_role_id: number;
+      shift_block_id: number;
+      interval_start_minutes: number | null;
+      required_headcount: number;
+    }>;
+  }): Promise<ApiResult<DemandTemplate>> {
+    return mutate((token) => raw("POST", "/api/v1/demand/templates", body, token));
+  },
+  updateTemplate(id: number, body: {
+    name?: string;
+    active?: boolean;
+    rows?: Array<{
+      day_of_week: number;
+      job_role_id: number;
+      shift_block_id: number;
+      interval_start_minutes: number | null;
+      required_headcount: number;
+    }>;
+  }): Promise<ApiResult<DemandTemplate>> {
+    return mutate((token) => raw("PUT", `/api/v1/demand/templates/${id}`, body, token));
+  },
+  archiveTemplate(id: number): Promise<ApiResult<DemandTemplate>> {
+    return mutate((token) => raw("POST", `/api/v1/demand/templates/${id}/archive`, {}, token));
+  },
+  applyTemplate(id: number, body: { date_from: string; date_to: string; dry_run: boolean }): Promise<ApiResult<DemandTemplateApplyResult>> {
+    return mutate((token) => raw("POST", `/api/v1/demand/templates/${id}/apply`, body, token));
   },
 };

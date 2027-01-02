@@ -617,6 +617,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demand/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List demand templates */
+        get: operations["demand_templates_list"];
+        put?: never;
+        /** Create demand template */
+        post: operations["demand_templates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get demand template */
+        get: operations["demand_templates_get"];
+        /** Update demand template */
+        put: operations["demand_templates_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/templates/{template_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply demand template to date range (dry-run supported) */
+        post: operations["demand_templates_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/templates/{template_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive demand template */
+        post: operations["demand_templates_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demand/upsert": {
         parameters: {
             query?: never;
@@ -3941,6 +4011,131 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** DemandTemplateApplyIn */
+        DemandTemplateApplyIn: {
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+        };
+        /** DemandTemplateApplyResult */
+        DemandTemplateApplyResult: {
+            /** Created */
+            created: number;
+            /** Daily Rows */
+            daily_rows: number;
+            /** Date From */
+            date_from: string;
+            /** Date To */
+            date_to: string;
+            /** Dry Run */
+            dry_run: boolean;
+            /** Interval Rows */
+            interval_rows: number;
+            /** Skipped */
+            skipped: number;
+            /** Template Id */
+            template_id: number;
+            /** Total */
+            total: number;
+            /** Updated */
+            updated: number;
+        };
+        /** DemandTemplateCreateIn */
+        DemandTemplateCreateIn: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows?: components["schemas"]["DemandTemplateRowIn"][];
+            /** Site Id */
+            site_id: number;
+            /** Team Id */
+            team_id: number;
+        };
+        /** DemandTemplateOut */
+        DemandTemplateOut: {
+            /** Active */
+            active: boolean;
+            /** Created By */
+            created_by: number | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["DemandTemplateRowOut"][];
+            /** Site Id */
+            site_id: number;
+            /** Team Id */
+            team_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** DemandTemplatePage */
+        DemandTemplatePage: {
+            /** Items */
+            items: components["schemas"]["DemandTemplateOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** DemandTemplateRowIn */
+        DemandTemplateRowIn: {
+            /** Day Of Week */
+            day_of_week: number;
+            /** Interval Start Minutes */
+            interval_start_minutes?: number | null;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+        };
+        /** DemandTemplateRowOut */
+        DemandTemplateRowOut: {
+            /** Day Of Week */
+            day_of_week: number;
+            /** Id */
+            id: number;
+            /** Interval Start Minutes */
+            interval_start_minutes: number | null;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+        };
+        /** DemandTemplateUpdateIn */
+        DemandTemplateUpdateIn: {
+            /** Active */
+            active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Rows */
+            rows?: components["schemas"]["DemandTemplateRowIn"][] | null;
+        };
         /** DemandUpsertIn */
         DemandUpsertIn: {
             /**
@@ -7190,6 +7385,206 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemandPurgeResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_templates_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                site_id?: number | null;
+                team_id?: number | null;
+                active?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandTemplatePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_templates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandTemplateCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandTemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandTemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_templates_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandTemplateUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandTemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_templates_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandTemplateApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandTemplateApplyResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_templates_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandTemplateOut"];
                 };
             };
             /** @description Validation Error */

@@ -134,6 +134,7 @@ export const IMPORT_TYPES = [
   "availability",
   "time_off",
   "demand_history",
+  "demand_template",
   "attendance",
   "users",
 ] as const;
