@@ -7,6 +7,7 @@ import { availabilityApi } from "../api/availability";
 import { orgApi } from "../api/org";
 import { schedulesApi, type Schedule, type ScheduleAssignment, type SolverRun, type TimeOffRequest } from "../api/schedules";
 import { workforceApi } from "../api/workforce";
+import { useAuth } from "../auth/AuthProvider";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingState } from "../components/LoadingState";
@@ -45,6 +46,14 @@ import {
   type AvailabilityRuleRef,
   type ScheduleViewFilters,
 } from "./scheduleViewUtils";
+import {
+  buildPresetPayload,
+  deleteScheduleViewPreset,
+  loadScheduleViewPresets,
+  presetToSearchParams,
+  saveScheduleViewPreset,
+  type ScheduleViewPreset,
+} from "./scheduleViewPresets";
 
 type Opt = { id: number; name: string; code?: string; site_id?: number; color?: string | null };
 
@@ -107,10 +116,12 @@ function contrastText(hex: string): string {
 }
 
 export function ScheduleWeekViewPage() {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchParamsRef = useRef(searchParams);
   useEffect(() => { searchParamsRef.current = searchParams; }, [searchParams]);
   const todayMonday = useMemo(() => isoMonday(new Date()), []);
+  const presetUserKey = user ? String(user.id) : "anon";
 
   const siteId = searchParams.get("site_id") ?? "";
   const weekStart = searchParams.get("week_start") || todayMonday;
@@ -151,6 +162,20 @@ export function ScheduleWeekViewPage() {
   const [availabilityOverrides, setAvailabilityOverrides] = useState<AvailabilityOverrideRef[] | null>(null);
   const [conflictsLoading, setConflictsLoading] = useState(false);
   const [conflictsError, setConflictsError] = useState<string | null>(null);
+
+  // WSV-6 saved view presets (localStorage, per user)
+  const [presets, setPresets] = useState<ScheduleViewPreset[]>([]);
+  const [presetName, setPresetName] = useState("");
+  const [selectedPresetId, setSelectedPresetId] = useState("");
+  const [presetNotice, setPresetNotice] = useState<string | null>(null);
+  const [presetError, setPresetError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPresets(loadScheduleViewPresets(presetUserKey));
+    setSelectedPresetId("");
+    setPresetNotice(null);
+    setPresetError(null);
+  }, [presetUserKey]);
 
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
 
@@ -193,6 +218,51 @@ export function ScheduleWeekViewPage() {
     if (showCoverage) next.set("show_coverage", "1");
     setSearchParams(next, { replace: true });
     setSearchDraft("");
+  }
+
+  function saveCurrentPreset() {
+    setPresetNotice(null);
+    setPresetError(null);
+    const payload = buildPresetPayload({
+      siteId,
+      teamId,
+      status,
+      filters,
+      showCoverage,
+    });
+    const res = saveScheduleViewPreset(presetUserKey, presetName, payload);
+    if (!res.ok) {
+      setPresetError(strings.scheduleView.presetNameRequired);
+      return;
+    }
+    setPresets(res.presets);
+    setSelectedPresetId(res.preset.id);
+    setPresetName(res.preset.name);
+    setPresetNotice(strings.scheduleView.presetSaved);
+  }
+
+  function applySelectedPreset() {
+    setPresetNotice(null);
+    setPresetError(null);
+    const preset = presets.find((p) => p.id === selectedPresetId);
+    if (!preset) return;
+    const next = presetToSearchParams(searchParamsRef.current, preset, todayMonday);
+    // Keep shareable defaults stable.
+    if (!next.get("week_start")) next.set("week_start", todayMonday);
+    if (!next.get("status")) next.set("status", "published");
+    setSearchParams(next, { replace: true });
+    setSearchDraft(preset.payload.filters.query);
+    setPresetNotice(strings.scheduleView.presetApplied);
+  }
+
+  function deleteSelectedPreset() {
+    setPresetNotice(null);
+    setPresetError(null);
+    if (!selectedPresetId) return;
+    const next = deleteScheduleViewPreset(presetUserKey, selectedPresetId);
+    setPresets(next);
+    setSelectedPresetId("");
+    setPresetNotice(strings.scheduleView.presetDeleted);
   }
 
   function onSearchChange(value: string) {
@@ -993,6 +1063,52 @@ export function ScheduleWeekViewPage() {
               ))}
             </div>
           ) : null}
+
+          <div className="ls-sv-presets" aria-label={strings.scheduleView.presets}>
+            <div className="ls-sv-filters__title">{strings.scheduleView.presets}</div>
+            <div className="ls-sv-controls ls-sv-controls--presets">
+              <div className="ls-field">
+                <label className="ls-label" htmlFor="sv-preset-name">{strings.scheduleView.presetName}</label>
+                <input
+                  id="sv-preset-name"
+                  className="ls-input"
+                  type="text"
+                  value={presetName}
+                  placeholder={strings.scheduleView.presetNamePlaceholder}
+                  onChange={(e) => setPresetName(e.target.value)}
+                />
+              </div>
+              <div className="ls-sv-filter-actions">
+                <Button variant="secondary" size="sm" onClick={saveCurrentPreset}>
+                  {strings.scheduleView.savePreset}
+                </Button>
+              </div>
+              <div className="ls-field">
+                <label className="ls-label" htmlFor="sv-preset-select">{strings.scheduleView.presetSelect}</label>
+                <select
+                  id="sv-preset-select"
+                  className="ls-select"
+                  value={selectedPresetId}
+                  onChange={(e) => setSelectedPresetId(e.target.value)}
+                >
+                  <option value="">{strings.scheduleView.presetNone}</option>
+                  {presets.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="ls-sv-filter-actions">
+                <Button variant="secondary" size="sm" onClick={applySelectedPreset} disabled={!selectedPresetId}>
+                  {strings.scheduleView.applyPreset}
+                </Button>
+                <Button variant="secondary" size="sm" onClick={deleteSelectedPreset} disabled={!selectedPresetId}>
+                  {strings.scheduleView.deletePreset}
+                </Button>
+              </div>
+            </div>
+            {presetError ? <Alert kind="warning">{presetError}</Alert> : null}
+            {presetNotice ? <p className="ls-muted" role="status" aria-live="polite">{presetNotice}</p> : null}
+          </div>
         </div>
 
         {showConflicts ? (

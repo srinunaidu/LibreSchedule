@@ -81,11 +81,15 @@ const api = vi.hoisted(() => ({
 const org = vi.hoisted(() => ({ list: vi.fn() }));
 const wf = vi.hoisted(() => ({ listEmployees: vi.fn() }));
 const demand = vi.hoisted(() => ({ list: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  useAuth: vi.fn(() => ({ user: { id: 42, email: "admin@example.com", role_code: "admin" } })),
+}));
 
 vi.mock("../api/schedules", () => ({ schedulesApi: api }));
 vi.mock("../api/org", () => ({ orgApi: org }));
 vi.mock("../api/workforce", () => ({ workforceApi: wf }));
 vi.mock("../api/demand", () => ({ demandApi: demand }));
+vi.mock("../auth/AuthProvider", () => ({ useAuth: auth.useAuth }));
 
 function renderView(initial = "/schedules/view?site_id=10&week_start=2026-01-05&status=published") {
   return render(
@@ -317,5 +321,138 @@ describe("ScheduleWeekViewPage (WSV-3 coverage overlay)", () => {
     await screen.findByText("Ada Lovelace");
     expect(await screen.findByText("Solver (latest run)")).toBeInTheDocument();
     expect(await screen.findByText("4 short")).toBeInTheDocument(); // 5 required, 1 assigned on 2026-01-05
+  });
+});
+
+describe("ScheduleWeekViewPage (WSV-6 presets)", () => {
+  const memoryStore = new Map<string, string>();
+  const localStorageMock = {
+    getItem: (k: string) => (memoryStore.has(k) ? memoryStore.get(k)! : null),
+    setItem: (k: string, v: string) => { memoryStore.set(k, String(v)); },
+    removeItem: (k: string) => { memoryStore.delete(k); },
+    clear: () => { memoryStore.clear(); },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    memoryStore.clear();
+    Object.defineProperty(window, "localStorage", { value: localStorageMock, configurable: true, writable: true });
+    org.list.mockImplementation(async (resource: string) => {
+      if (resource === "sites") return ok({ items: [site], total: 1, page: 1, page_size: 200 });
+      if (resource === "teams") return ok({ items: [team], total: 1, page: 1, page_size: 500 });
+      if (resource === "job-roles") return ok({ items: [role], total: 1, page: 1, page_size: 500 });
+      if (resource === "shift-templates") return ok({ items: [template], total: 1, page: 1, page_size: 500 });
+      return ok({ items: [], total: 0, page: 1, page_size: 200 });
+    });
+    wf.listEmployees.mockResolvedValue(ok(employees));
+    api.list.mockResolvedValue(ok({ items: [schedule], total: 1, limit: 100, offset: 0 }));
+    api.listAssignments.mockResolvedValue(ok({ items: assignments }));
+  });
+
+  afterEach(() => cleanup());
+
+  it("saves a named preset for the current user", async () => {
+    renderView("/schedules/view?site_id=10&week_start=2026-01-05&status=published&team_id=2&assignment_status=open&show_coverage=1");
+    await screen.findByText("Ada Lovelace");
+
+    const nameInput = screen.getByLabelText("Preset name");
+    fireEvent.change(nameInput, { target: { value: "Open nights" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save current view" }));
+
+    expect(await screen.findByText("View saved.")).toBeInTheDocument();
+    const raw = window.localStorage.getItem("libreschedule:wsv-presets:v1:42");
+    expect(raw).toBeTruthy();
+    const parsed = JSON.parse(raw as string);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].name).toBe("Open nights");
+    expect(parsed[0].payload.site_id).toBe("10");
+    expect(parsed[0].payload.team_id).toBe("2");
+    expect(parsed[0].payload.filters.assignmentStatus).toBe("open");
+    expect(parsed[0].payload.show_coverage).toBe(true);
+    expect(parsed[0].payload.week_mode).toBe("current");
+  });
+
+  it("applies a saved preset and updates URL/query state without pinning past week", async () => {
+    window.localStorage.setItem(
+      "libreschedule:wsv-presets:v1:42",
+      JSON.stringify([
+        {
+          id: "p1",
+          name: "Open only",
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+          payload: {
+            version: 1,
+            site_id: "10",
+            team_id: "2",
+            status: "published",
+            filters: { employeeId: null, roleId: null, shiftTemplateId: null, assignmentStatus: "open", query: "" },
+            show_coverage: false,
+            week_mode: "current",
+          },
+        },
+      ]),
+    );
+
+    // start on a different/past week with no filters
+    renderView("/schedules/view?site_id=10&week_start=2025-12-01&status=published");
+    await screen.findByText("Ada Lovelace");
+
+    const select = screen.getByLabelText("Saved view");
+    fireEvent.change(select, { target: { value: "p1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(await screen.findByText("View preset applied.")).toBeInTheDocument();
+    // applied preset sets assignment_status=open (chip appears) and restores team/site
+    expect(await screen.findByRole("button", { name: /Remove filter: Assignment status: Open/i })).toBeInTheDocument();
+    // week should default to current week (todayMonday) not the old 2025-12-01
+    expect(screen.queryByText("Week of 2025-12-01")).not.toBeInTheDocument();
+  });
+
+  it("deletes own preset", async () => {
+    window.localStorage.setItem(
+      "libreschedule:wsv-presets:v1:42",
+      JSON.stringify([
+        {
+          id: "p1",
+          name: "To delete",
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+          payload: {
+            version: 1,
+            site_id: "10",
+            team_id: null,
+            status: "published",
+            filters: { employeeId: null, roleId: null, shiftTemplateId: null, assignmentStatus: "all", query: "" },
+            show_coverage: false,
+            week_mode: "current",
+          },
+        },
+      ]),
+    );
+
+    renderView();
+    await screen.findByText("Ada Lovelace");
+
+    const select = screen.getByLabelText("Saved view");
+    fireEvent.change(select, { target: { value: "p1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("View preset deleted.")).toBeInTheDocument();
+    const raw = window.localStorage.getItem("libreschedule:wsv-presets:v1:42");
+    expect(JSON.parse(raw as string)).toEqual([]);
+  });
+
+  it("handles corrupt localStorage gracefully and requires name to save", async () => {
+    window.localStorage.setItem("libreschedule:wsv-presets:v1:42", "{not-json");
+    renderView();
+    await screen.findByText("Ada Lovelace");
+
+    // corrupt storage does not crash; presets list is empty
+    const select = screen.getByLabelText("Saved view") as HTMLSelectElement;
+    expect(select.options.length).toBe(1); // only placeholder
+
+    fireEvent.click(screen.getByRole("button", { name: "Save current view" }));
+    expect(await screen.findByText("Enter a preset name.")).toBeInTheDocument();
   });
 });
