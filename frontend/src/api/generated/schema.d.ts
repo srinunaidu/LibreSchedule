@@ -4,212 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/admin/announcements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List announcements */
-        get: operations["admin_announcements_list"];
-        put?: never;
-        /** Create an announcement */
-        post: operations["admin_announcements_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/announcements/{announcement_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update an announcement */
-        patch: operations["admin_announcements_update"];
-        trace?: never;
-    };
-    "/api/v1/admin/announcements/{announcement_id}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Archive an announcement */
-        post: operations["admin_announcements_archive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/data-quality": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Admin data quality checks */
-        get: operations["admin_data_quality_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/exports/{export_type}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download an Admin export (CSV/XLSX) */
-        get: operations["admin_export_download"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/jobs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List jobs (Admin) */
-        get: operations["admin_jobs_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/jobs/{job_id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel a job (Admin) */
-        post: operations["admin_jobs_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/jobs/{job_id}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Retry a failed/cancelled job (Admin) */
-        post: operations["admin_jobs_retry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Admin overview counts */
-        get: operations["admin_overview_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/runtime": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get runtime maintenance and feature flags */
-        get: operations["admin_runtime_get"];
-        /** Update runtime maintenance and feature flags */
-        put: operations["admin_runtime_update"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List user sessions */
-        get: operations["admin_sessions_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/sessions/{session_id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Revoke a user session */
-        post: operations["admin_sessions_revoke"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/signup-requests": {
         parameters: {
             query?: never;
@@ -306,40 +100,6 @@ export interface paths {
         put?: never;
         /** Send a test email (Admin, SMTP must be enabled) */
         post: operations["admin_smtp_test"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/users/{user_id}/revoke-sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Revoke all sessions for a user */
-        post: operations["admin_users_revoke_sessions"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/users/{user_id}/unlock": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Unlock a locked user account */
-        post: operations["admin_users_unlock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -645,57 +405,6 @@ export interface paths {
         };
         /** Download a backup file (Admin only) */
         get: operations["backups_download"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/backups/{backup_id}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Restore a verified backup (Admin only; destructive, explicit confirmation) */
-        post: operations["backups_restore"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/backups/{backup_id}/restore-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview a backup restore and compatibility (Admin only) */
-        get: operations["backups_restore_preview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/backups/{backup_id}/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Verify a backup's files and checksums (Admin only) */
-        get: operations["backups_verify"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1623,6 +1332,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/job-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List job schedules */
+        get: operations["job_schedules_list"];
+        put?: never;
+        /** Create a job schedule */
+        post: operations["job_schedules_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/job-schedules/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a job schedule */
+        get: operations["job_schedules_get"];
+        put?: never;
+        post?: never;
+        /** Delete a job schedule */
+        delete: operations["job_schedules_delete"];
+        options?: never;
+        head?: never;
+        /** Update a job schedule */
+        patch: operations["job_schedules_update"];
+        trace?: never;
+    };
+    "/api/v1/job-schedules/{schedule_id}/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a job schedule immediately */
+        post: operations["job_schedules_run_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -1651,23 +1414,6 @@ export interface paths {
         put?: never;
         /** Request cooperative cancel of a job */
         post: operations["jobs_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/announcements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Active announcements for the current user */
-        get: operations["me_announcements_list"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3542,23 +3288,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/bulk-actions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Apply a bulk action to users (Admin) */
-        post: operations["users_bulk_actions"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/users/{user_id}": {
         parameters: {
             query?: never;
@@ -3655,174 +3384,6 @@ export interface components {
             password: string;
             /** Token */
             token: string;
-        };
-        /** AdminJobListOut */
-        AdminJobListOut: {
-            /** Items */
-            items: components["schemas"]["JobOut"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /** AdminOverviewOut */
-        AdminOverviewOut: {
-            /**
-             * Checked At
-             * Format: date-time
-             */
-            checked_at: string;
-            /** Employees */
-            employees: number;
-            /** Failed Jobs */
-            failed_jobs: number;
-            /** Last Backup */
-            last_backup?: {
-                [key: string]: unknown;
-            } | null;
-            /** Open Shifts */
-            open_shifts: number;
-            /** Published Schedules */
-            published_schedules: number;
-            /** Queued Jobs */
-            queued_jobs: number;
-            /** Running Jobs */
-            running_jobs: number;
-            /** Sites */
-            sites: number;
-            /** Users Active */
-            users_active: number;
-        };
-        /** AdminSessionListOut */
-        AdminSessionListOut: {
-            /** Items */
-            items: components["schemas"]["AdminSessionOut"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /** AdminSessionOut */
-        AdminSessionOut: {
-            /** Active */
-            active: boolean;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
-            /** Id */
-            id: number;
-            /** Ip */
-            ip: string | null;
-            /**
-             * Last Seen At
-             * Format: date-time
-             */
-            last_seen_at: string;
-            /** Revoked At */
-            revoked_at: string | null;
-            /** Role Code */
-            role_code: string;
-            /** User Agent */
-            user_agent: string | null;
-            /** User Email */
-            user_email: string;
-            /** User Id */
-            user_id: number;
-        };
-        /** AnnouncementIn */
-        AnnouncementIn: {
-            /** Audience Role */
-            audience_role?: string | null;
-            /** Body */
-            body: string;
-            /** Ends At */
-            ends_at?: string | null;
-            /**
-             * Severity
-             * @default info
-             * @enum {string}
-             */
-            severity: "info" | "warning" | "critical";
-            /** Site Id */
-            site_id?: number | null;
-            /** Starts At */
-            starts_at?: string | null;
-            /** Team Id */
-            team_id?: number | null;
-            /** Title */
-            title: string;
-        };
-        /** AnnouncementListOut */
-        AnnouncementListOut: {
-            /** Items */
-            items: components["schemas"]["AnnouncementOut"][];
-            /** Total */
-            total: number;
-        };
-        /** AnnouncementOut */
-        AnnouncementOut: {
-            /** Archived At */
-            archived_at: string | null;
-            /** Audience Role */
-            audience_role: string | null;
-            /** Body */
-            body: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Created By */
-            created_by: number | null;
-            /** Ends At */
-            ends_at: string | null;
-            /** Id */
-            id: number;
-            /** Severity */
-            severity: string;
-            /** Site Id */
-            site_id: number | null;
-            /** Starts At */
-            starts_at: string | null;
-            /** Team Id */
-            team_id: number | null;
-            /** Title */
-            title: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /** AnnouncementPatch */
-        AnnouncementPatch: {
-            /** Audience Role */
-            audience_role?: string | null;
-            /** Body */
-            body?: string | null;
-            /** Ends At */
-            ends_at?: string | null;
-            /** Severity */
-            severity?: ("info" | "warning" | "critical") | null;
-            /** Site Id */
-            site_id?: number | null;
-            /** Starts At */
-            starts_at?: string | null;
-            /** Team Id */
-            team_id?: number | null;
-            /** Title */
-            title?: string | null;
         };
         /** ApplyOut */
         ApplyOut: {
@@ -4058,55 +3619,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["BackupDetail"][];
         };
-        /** BackupRestoreIn */
-        BackupRestoreIn: {
-            /**
-             * Acknowledge Data Loss
-             * @default false
-             */
-            acknowledge_data_loss: boolean;
-            /** Confirm Backup Id */
-            confirm_backup_id: string;
-            /** Confirm Phrase */
-            confirm_phrase: string;
-        };
-        /** BackupRestorePreviewOut */
-        BackupRestorePreviewOut: {
-            backup: components["schemas"]["BackupDetail"];
-            /** Backup Id */
-            backup_id: string;
-            /** Can Restore */
-            can_restore: boolean;
-            compatibility: components["schemas"]["RestoreCompatibilityOut"];
-            current: components["schemas"]["RestoreCurrentStateOut"];
-            impact: components["schemas"]["RestoreImpactOut"];
-            requires: components["schemas"]["RestoreRequiresOut"];
-            verification: components["schemas"]["BackupVerifyOut"];
-            /** Warnings */
-            warnings?: string[];
-        };
-        /** BackupVerifyFileOut */
-        BackupVerifyFileOut: {
-            /** Name */
-            name: string;
-            /** Size Bytes */
-            size_bytes?: number | null;
-        };
-        /** BackupVerifyOut */
-        BackupVerifyOut: {
-            /** Backup Id */
-            backup_id: string;
-            /** Checksum Status */
-            checksum_status: string;
-            /** Files */
-            files?: components["schemas"]["BackupVerifyFileOut"][];
-            /** Manifest Ok */
-            manifest_ok: boolean;
-            /** Missing Files */
-            missing_files?: string[];
-            /** Verified */
-            verified: boolean;
-        };
         /** Body_imports_upload */
         Body_imports_upload: {
             /**
@@ -4173,18 +3685,6 @@ export interface components {
             ok: boolean;
             /** Status */
             status?: string | null;
-        };
-        /** BulkUserActionRequest */
-        BulkUserActionRequest: {
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "activate" | "deactivate" | "set_role";
-            /** Role Code */
-            role_code?: string | null;
-            /** User Ids */
-            user_ids: number[];
         };
         /** CandidateOut */
         CandidateOut: {
@@ -4287,8 +3787,6 @@ export interface components {
              * Format: email
              */
             email: string;
-            /** Employee Id */
-            employee_id?: number | null;
             /** Password */
             password?: string | null;
             /** Role Code */
@@ -4298,32 +3796,6 @@ export interface components {
         CsrfResponse: {
             /** Csrf Token */
             csrf_token: string;
-        };
-        /** DataQualityOut */
-        DataQualityOut: {
-            /**
-             * Checked At
-             * Format: date-time
-             */
-            checked_at: string;
-            /** Employees Without Availability */
-            employees_without_availability: number;
-            /** Employees Without Pattern */
-            employees_without_pattern: number;
-            /** Employees Without Skills */
-            employees_without_skills: number;
-            /** Employees Without Team */
-            employees_without_team: number;
-            /** Failed Jobs */
-            failed_jobs: number;
-            /** Missing Demand Days Next 2 Weeks */
-            missing_demand_days_next_2_weeks: number;
-            /** Sites Without Shift Blocks */
-            sites_without_shift_blocks: number;
-            /** Sites Without Teams */
-            sites_without_teams: number;
-            /** Stale Draft Schedules */
-            stale_draft_schedules: number;
         };
         /** DbStatusOut */
         DbStatusOut: {
@@ -5452,6 +4924,124 @@ export interface components {
              */
             updated_at: string;
         };
+        /** JobScheduleCreateRequest */
+        JobScheduleCreateRequest: {
+            /** Cron Expr */
+            cron_expr?: string | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Interval Minutes */
+            interval_minutes?: number | null;
+            /** Kind */
+            kind: string;
+            /**
+             * Misfire Policy
+             * @default skip
+             */
+            misfire_policy: string;
+            /** Name */
+            name: string;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            };
+            /** Schedule Type */
+            schedule_type: string;
+            /**
+             * Timezone
+             * @default UTC
+             */
+            timezone: string;
+        };
+        /** JobScheduleListResponse */
+        JobScheduleListResponse: {
+            /** Items */
+            items: components["schemas"]["JobScheduleOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * JobScheduleOut
+         * @description Scheduled job configuration (V06-S5).
+         */
+        JobScheduleOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by?: number | null;
+            /** Cron Expr */
+            cron_expr?: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Id */
+            id: number;
+            /** Interval Minutes */
+            interval_minutes?: number | null;
+            /** Kind */
+            kind: string;
+            /** Last Dispatched Slot */
+            last_dispatched_slot?: string | null;
+            /** Last Error */
+            last_error?: string | null;
+            /** Last Job Id */
+            last_job_id?: number | null;
+            /** Last Run At */
+            last_run_at?: string | null;
+            /** Last Status */
+            last_status?: string | null;
+            /** Misfire Policy */
+            misfire_policy: string;
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            };
+            /** Schedule Type */
+            schedule_type: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** JobScheduleUpdateRequest */
+        JobScheduleUpdateRequest: {
+            /** Cron Expr */
+            cron_expr?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Interval Minutes */
+            interval_minutes?: number | null;
+            /** Kind */
+            kind?: string | null;
+            /** Misfire Policy */
+            misfire_policy?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+            /** Schedule Type */
+            schedule_type?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+        };
         /** LastBackupOut */
         LastBackupOut: {
             /** Checksum Status */
@@ -5917,59 +5507,6 @@ export interface components {
             total: number;
         } & {
             [key: string]: unknown;
-        };
-        /** RestoreCompatibilityOut */
-        RestoreCompatibilityOut: {
-            /** App Version Matches */
-            app_version_matches: boolean;
-            /** Backup App Version */
-            backup_app_version?: string | null;
-            /** Backup Db Revision */
-            backup_db_revision?: string | null;
-            /** Current App Version */
-            current_app_version?: string | null;
-            /** Current Db Revision */
-            current_db_revision?: string | null;
-            /** Revision Matches */
-            revision_matches: boolean;
-        };
-        /** RestoreCurrentStateOut */
-        RestoreCurrentStateOut: {
-            /** App Version */
-            app_version?: string | null;
-            /** Db Revision */
-            db_revision?: string | null;
-            /** Maintenance Mode */
-            maintenance_mode: boolean;
-            /** Row Counts */
-            row_counts?: {
-                [key: string]: number;
-            };
-        };
-        /** RestoreImpactOut */
-        RestoreImpactOut: {
-            /** Backup Row Counts */
-            backup_row_counts?: {
-                [key: string]: unknown;
-            };
-            /** Current Row Counts */
-            current_row_counts?: {
-                [key: string]: number;
-            };
-        };
-        /** RestoreRequiresOut */
-        RestoreRequiresOut: {
-            /** Confirmation Phrase */
-            confirmation_phrase: string;
-            /** Maintenance Mode */
-            maintenance_mode: boolean;
-        };
-        /** RuntimeIn */
-        RuntimeIn: {
-            /** Value */
-            value: {
-                [key: string]: unknown;
-            };
         };
         /** ScheduleIn */
         ScheduleIn: {
@@ -6782,8 +6319,6 @@ export interface components {
             active?: boolean | null;
             /** Display Name */
             display_name?: string | null;
-            /** Employee Id */
-            employee_id?: number | null;
             /** Role Code */
             role_code?: string | null;
         };
@@ -6934,430 +6469,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    admin_announcements_list: {
-        parameters: {
-            query?: {
-                include_archived?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnouncementListOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_announcements_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnnouncementIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnouncementOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_announcements_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                announcement_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnnouncementPatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnouncementOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_announcements_archive: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                announcement_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnouncementOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_data_quality_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataQualityOut"];
-                };
-            };
-        };
-    };
-    admin_export_download: {
-        parameters: {
-            query?: {
-                format?: "csv" | "xlsx";
-            };
-            header?: never;
-            path: {
-                export_type: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_jobs_list: {
-        parameters: {
-            query?: {
-                status?: string | null;
-                kind?: string | null;
-                created_by?: number | null;
-                page?: number;
-                page_size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminJobListOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_jobs_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_jobs_retry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_overview_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminOverviewOut"];
-                };
-            };
-        };
-    };
-    admin_runtime_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    admin_runtime_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RuntimeIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_sessions_list: {
-        parameters: {
-            query?: {
-                user_id?: number | null;
-                active_only?: boolean;
-                page?: number;
-                page_size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminSessionListOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_sessions_revoke: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     admin_signup_requests_list: {
         parameters: {
             query?: {
@@ -7532,72 +6643,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SmtpTestResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_users_revoke_sessions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_users_unlock: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */
@@ -8183,103 +7228,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    backups_restore: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                backup_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BackupRestoreIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    backups_restore_preview: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                backup_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupRestorePreviewOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    backups_verify: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                backup_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupVerifyOut"];
                 };
             };
             /** @description Validation Error */
@@ -10634,6 +9582,199 @@ export interface operations {
             };
         };
     };
+    job_schedules_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobScheduleListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_schedules_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobScheduleCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_schedules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_schedules_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_schedules_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobScheduleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_schedules_run_now: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     jobs_get: {
         parameters: {
             query?: never;
@@ -10692,26 +9833,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    me_announcements_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnouncementOut"][];
                 };
             };
         };
@@ -15177,41 +14298,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    users_bulk_actions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BulkUserActionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */

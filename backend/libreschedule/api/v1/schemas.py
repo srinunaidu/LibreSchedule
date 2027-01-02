@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -59,7 +59,6 @@ class CreateUserRequest(BaseModel):
     display_name: str | None = None
     role_code: str
     password: str | None = Field(default=None, min_length=1)
-    employee_id: int | None = None
 
 
 class UpdateUserRequest(BaseModel):
@@ -68,13 +67,6 @@ class UpdateUserRequest(BaseModel):
     display_name: str | None = None
     role_code: str | None = None
     active: bool | None = None
-    employee_id: int | None = None
-
-
-class BulkUserActionRequest(BaseModel):
-    user_ids: list[int] = Field(min_length=1, max_length=500)
-    action: Literal["activate", "deactivate", "set_role"]
-    role_code: str | None = None
 
 
 class UserPage(BaseModel):
@@ -119,7 +111,6 @@ class AuditPage(BaseModel):
     total: int
     page: int
     page_size: int
-
 
 class SignupRequestIn(BaseModel):
     email: EmailStr
@@ -208,6 +199,63 @@ class JobOut(BaseModel):
     finished_at: datetime | None = None
 
 
+class JobScheduleOut(BaseModel):
+    """Scheduled job configuration (V06-S5)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    kind: str
+    schedule_type: str
+    cron_expr: str | None = None
+    interval_minutes: int | None = None
+    timezone: str
+    payload: dict[str, Any] = Field(default_factory=dict)
+    misfire_policy: str
+    enabled: bool
+    next_run_at: datetime | None = None
+    last_run_at: datetime | None = None
+    last_dispatched_slot: datetime | None = None
+    last_job_id: int | None = None
+    last_status: str | None = None
+    last_error: str | None = None
+    created_by: int | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobScheduleCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: str = Field(min_length=1, max_length=128)
+    schedule_type: str = Field(pattern="^(cron|interval)$")
+    cron_expr: str | None = Field(default=None, max_length=200)
+    interval_minutes: int | None = Field(default=None, ge=1, le=525600)
+    timezone: str = Field(default="UTC", min_length=1, max_length=64)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    misfire_policy: str = Field(default="skip", pattern="^(skip|run_once)$")
+    enabled: bool = True
+
+
+class JobScheduleUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    kind: str | None = Field(default=None, min_length=1, max_length=128)
+    schedule_type: str | None = Field(default=None, pattern="^(cron|interval)$")
+    cron_expr: str | None = Field(default=None, max_length=200)
+    interval_minutes: int | None = Field(default=None, ge=1, le=525600)
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    payload: dict[str, Any] | None = None
+    misfire_policy: str | None = Field(default=None, pattern="^(skip|run_once)$")
+    enabled: bool | None = None
+
+
+class JobScheduleListResponse(BaseModel):
+    items: list[JobScheduleOut]
+    total: int
+    limit: int
+    offset: int
+
+
 class BackupFileOut(BaseModel):
     name: str
     size_bytes: int | None = None
@@ -227,64 +275,6 @@ class BackupDetail(BaseModel):
 
 class BackupListOut(BaseModel):
     items: list[BackupDetail]
-
-
-class BackupVerifyFileOut(BaseModel):
-    name: str
-    size_bytes: int | None = None
-
-
-class BackupVerifyOut(BaseModel):
-    backup_id: str
-    verified: bool
-    checksum_status: str
-    missing_files: list[str] = Field(default_factory=list)
-    manifest_ok: bool
-    files: list[BackupVerifyFileOut] = Field(default_factory=list)
-
-
-class RestoreCurrentStateOut(BaseModel):
-    app_version: str | None = None
-    db_revision: str | None = None
-    maintenance_mode: bool
-    row_counts: dict[str, int] = Field(default_factory=dict)
-
-
-class RestoreCompatibilityOut(BaseModel):
-    backup_db_revision: str | None = None
-    current_db_revision: str | None = None
-    revision_matches: bool
-    backup_app_version: str | None = None
-    current_app_version: str | None = None
-    app_version_matches: bool
-
-
-class RestoreImpactOut(BaseModel):
-    backup_row_counts: dict[str, Any] = Field(default_factory=dict)
-    current_row_counts: dict[str, int] = Field(default_factory=dict)
-
-
-class RestoreRequiresOut(BaseModel):
-    maintenance_mode: bool
-    confirmation_phrase: str
-
-
-class BackupRestorePreviewOut(BaseModel):
-    backup_id: str
-    backup: BackupDetail
-    verification: BackupVerifyOut
-    current: RestoreCurrentStateOut
-    compatibility: RestoreCompatibilityOut
-    impact: RestoreImpactOut
-    can_restore: bool
-    requires: RestoreRequiresOut
-    warnings: list[str] = Field(default_factory=list)
-
-
-class BackupRestoreIn(BaseModel):
-    confirm_backup_id: str
-    confirm_phrase: str
-    acknowledge_data_loss: bool = False
 
 
 class UpdateCheckStatusOut(BaseModel):

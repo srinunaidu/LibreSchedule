@@ -174,6 +174,14 @@ def register_builtin_handlers() -> None:
     except Exception:
         logger.debug("b17_solver_handlers_not_registered", exc_info=True)
 
+    # V06-S5 scheduleable job handlers.
+    try:
+        from libreschedule.services.job_schedules import register_job_schedule_handlers
+
+        register_job_schedule_handlers()
+    except Exception:
+        logger.debug("v06_schedule_handlers_not_registered", exc_info=True)
+
 
 def _handle_test_sleep(ctx: JobContext, job: Job) -> dict[str, Any]:
     """Test/demo handler: sleeps in short steps, supports cancel/progress.

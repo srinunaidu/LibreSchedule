@@ -17,356 +17,6 @@ components:
       - password
       title: AcceptTokenRequest
       type: object
-    AdminJobListOut:
-      properties:
-        items:
-          items:
-            $ref: '#/components/schemas/JobOut'
-          title: Items
-          type: array
-        page:
-          title: Page
-          type: integer
-        page_size:
-          title: Page Size
-          type: integer
-        total:
-          title: Total
-          type: integer
-      required:
-      - items
-      - total
-      - page
-      - page_size
-      title: AdminJobListOut
-      type: object
-    AdminOverviewOut:
-      properties:
-        checked_at:
-          format: date-time
-          title: Checked At
-          type: string
-        employees:
-          title: Employees
-          type: integer
-        failed_jobs:
-          title: Failed Jobs
-          type: integer
-        last_backup:
-          anyOf:
-          - additionalProperties: true
-            type: object
-          - type: 'null'
-          title: Last Backup
-        open_shifts:
-          title: Open Shifts
-          type: integer
-        published_schedules:
-          title: Published Schedules
-          type: integer
-        queued_jobs:
-          title: Queued Jobs
-          type: integer
-        running_jobs:
-          title: Running Jobs
-          type: integer
-        sites:
-          title: Sites
-          type: integer
-        users_active:
-          title: Users Active
-          type: integer
-      required:
-      - users_active
-      - employees
-      - sites
-      - published_schedules
-      - open_shifts
-      - failed_jobs
-      - queued_jobs
-      - running_jobs
-      - checked_at
-      title: AdminOverviewOut
-      type: object
-    AdminSessionListOut:
-      properties:
-        items:
-          items:
-            $ref: '#/components/schemas/AdminSessionOut'
-          title: Items
-          type: array
-        page:
-          title: Page
-          type: integer
-        page_size:
-          title: Page Size
-          type: integer
-        total:
-          title: Total
-          type: integer
-      required:
-      - items
-      - total
-      - page
-      - page_size
-      title: AdminSessionListOut
-      type: object
-    AdminSessionOut:
-      properties:
-        active:
-          title: Active
-          type: boolean
-        created_at:
-          format: date-time
-          title: Created At
-          type: string
-        expires_at:
-          format: date-time
-          title: Expires At
-          type: string
-        id:
-          title: Id
-          type: integer
-        ip:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Ip
-        last_seen_at:
-          format: date-time
-          title: Last Seen At
-          type: string
-        revoked_at:
-          anyOf:
-          - format: date-time
-            type: string
-          - type: 'null'
-          title: Revoked At
-        role_code:
-          title: Role Code
-          type: string
-        user_agent:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: User Agent
-        user_email:
-          title: User Email
-          type: string
-        user_id:
-          title: User Id
-          type: integer
-      required:
-      - id
-      - user_id
-      - user_email
-      - role_code
-      - created_at
-      - last_seen_at
-      - expires_at
-      - revoked_at
-      - ip
-      - user_agent
-      - active
-      title: AdminSessionOut
-      type: object
-    AnnouncementIn:
-      properties:
-        audience_role:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Audience Role
-        body:
-          maxLength: 5000
-          minLength: 1
-          title: Body
-          type: string
-        ends_at:
-          anyOf:
-          - format: date-time
-            type: string
-          - type: 'null'
-          title: Ends At
-        severity:
-          default: info
-          enum:
-          - info
-          - warning
-          - critical
-          title: Severity
-          type: string
-        site_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Site Id
-        starts_at:
-          anyOf:
-          - format: date-time
-            type: string
-          - type: 'null'
-          title: Starts At
-        team_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Team Id
-        title:
-          maxLength: 200
-          minLength: 1
-          title: Title
-          type: string
-      required:
-      - title
-      - body
-      title: AnnouncementIn
-      type: object
-    AnnouncementListOut:
-      properties:
-        items:
-          items:
-            $ref: '#/components/schemas/AnnouncementOut'
-          title: Items
-          type: array
-        total:
-          title: Total
-          type: integer
-      required:
-      - items
-      - total
-      title: AnnouncementListOut
-      type: object
-    AnnouncementOut:
-      properties:
-        archived_at:
-          anyOf:
-          - format: date-time
-            type: string
-          - type: 'null'
-          title: Archived At
-        audience_role:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Audience Role
-        body:
-          title: Body
-          type: string
-        created_at:
-          format: date-time
-          title: Created At
-          type: string
-        created_by:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Created By
-        ends_at:
-          anyOf:
-          - format: date-time
-            type: string
-          - type: 'null'
-          title: Ends At
-        id:
-          title: Id
-          type: integer
-        severity:
-          title: Severity
-          type: string
-        site_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Site Id
-        starts_at:
-          anyOf:
-          - format: date-time
-            type: string
-          - type: 'null'
-          title: Starts At
-        team_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Team Id
-        title:
-          title: Title
-          type: string
-        updated_at:
-          format: date-time
-          title: Updated At
-          type: string
-      required:
-      - id
-      - title
-      - body
-      - severity
-      - audience_role
-      - site_id
-      - team_id
-      - starts_at
-      - ends_at
-      - created_by
-      - archived_at
-      - created_at
-      - updated_at
-      title: AnnouncementOut
-      type: object
-    AnnouncementPatch:
-      properties:
-        audience_role:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Audience Role
-        body:
-          anyOf:
-          - maxLength: 5000
-            minLength: 1
-            type: string
-          - type: 'null'
-          title: Body
-        ends_at:
-          anyOf:
-          - format: date-time
-            type: string
-          - type: 'null'
-          title: Ends At
-        severity:
-          anyOf:
-          - enum:
-            - info
-            - warning
-            - critical
-            type: string
-          - type: 'null'
-          title: Severity
-        site_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Site Id
-        starts_at:
-          anyOf:
-          - format: date-time
-            type: string
-          - type: 'null'
-          title: Starts At
-        team_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Team Id
-        title:
-          anyOf:
-          - maxLength: 200
-            minLength: 1
-            type: string
-          - type: 'null'
-          title: Title
-      title: AnnouncementPatch
-      type: object
     ApplyOut:
       properties:
         created:
@@ -811,104 +461,6 @@ components:
       - items
       title: BackupListOut
       type: object
-    BackupRestoreIn:
-      properties:
-        acknowledge_data_loss:
-          default: false
-          title: Acknowledge Data Loss
-          type: boolean
-        confirm_backup_id:
-          title: Confirm Backup Id
-          type: string
-        confirm_phrase:
-          title: Confirm Phrase
-          type: string
-      required:
-      - confirm_backup_id
-      - confirm_phrase
-      title: BackupRestoreIn
-      type: object
-    BackupRestorePreviewOut:
-      properties:
-        backup:
-          $ref: '#/components/schemas/BackupDetail'
-        backup_id:
-          title: Backup Id
-          type: string
-        can_restore:
-          title: Can Restore
-          type: boolean
-        compatibility:
-          $ref: '#/components/schemas/RestoreCompatibilityOut'
-        current:
-          $ref: '#/components/schemas/RestoreCurrentStateOut'
-        impact:
-          $ref: '#/components/schemas/RestoreImpactOut'
-        requires:
-          $ref: '#/components/schemas/RestoreRequiresOut'
-        verification:
-          $ref: '#/components/schemas/BackupVerifyOut'
-        warnings:
-          items:
-            type: string
-          title: Warnings
-          type: array
-      required:
-      - backup_id
-      - backup
-      - verification
-      - current
-      - compatibility
-      - impact
-      - can_restore
-      - requires
-      title: BackupRestorePreviewOut
-      type: object
-    BackupVerifyFileOut:
-      properties:
-        name:
-          title: Name
-          type: string
-        size_bytes:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Size Bytes
-      required:
-      - name
-      title: BackupVerifyFileOut
-      type: object
-    BackupVerifyOut:
-      properties:
-        backup_id:
-          title: Backup Id
-          type: string
-        checksum_status:
-          title: Checksum Status
-          type: string
-        files:
-          items:
-            $ref: '#/components/schemas/BackupVerifyFileOut'
-          title: Files
-          type: array
-        manifest_ok:
-          title: Manifest Ok
-          type: boolean
-        missing_files:
-          items:
-            type: string
-          title: Missing Files
-          type: array
-        verified:
-          title: Verified
-          type: boolean
-      required:
-      - backup_id
-      - verified
-      - checksum_status
-      - manifest_ok
-      title: BackupVerifyOut
-      type: object
     Body_imports_upload:
       properties:
         file:
@@ -1042,32 +594,6 @@ components:
       - id
       - ok
       title: BulkTimeOffResultItem
-      type: object
-    BulkUserActionRequest:
-      properties:
-        action:
-          enum:
-          - activate
-          - deactivate
-          - set_role
-          title: Action
-          type: string
-        role_code:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Role Code
-        user_ids:
-          items:
-            type: integer
-          maxItems: 500
-          minItems: 1
-          title: User Ids
-          type: array
-      required:
-      - user_ids
-      - action
-      title: BulkUserActionRequest
       type: object
     CandidateOut:
       properties:
@@ -1258,11 +784,6 @@ components:
           format: email
           title: Email
           type: string
-        employee_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Employee Id
         password:
           anyOf:
           - minLength: 1
@@ -1285,52 +806,6 @@ components:
       required:
       - csrf_token
       title: CsrfResponse
-      type: object
-    DataQualityOut:
-      properties:
-        checked_at:
-          format: date-time
-          title: Checked At
-          type: string
-        employees_without_availability:
-          title: Employees Without Availability
-          type: integer
-        employees_without_pattern:
-          title: Employees Without Pattern
-          type: integer
-        employees_without_skills:
-          title: Employees Without Skills
-          type: integer
-        employees_without_team:
-          title: Employees Without Team
-          type: integer
-        failed_jobs:
-          title: Failed Jobs
-          type: integer
-        missing_demand_days_next_2_weeks:
-          title: Missing Demand Days Next 2 Weeks
-          type: integer
-        sites_without_shift_blocks:
-          title: Sites Without Shift Blocks
-          type: integer
-        sites_without_teams:
-          title: Sites Without Teams
-          type: integer
-        stale_draft_schedules:
-          title: Stale Draft Schedules
-          type: integer
-      required:
-      - employees_without_team
-      - employees_without_skills
-      - employees_without_availability
-      - employees_without_pattern
-      - sites_without_teams
-      - sites_without_shift_blocks
-      - missing_demand_days_next_2_weeks
-      - stale_draft_schedules
-      - failed_jobs
-      - checked_at
-      title: DataQualityOut
       type: object
     DbStatusOut:
       properties:
@@ -3426,6 +2901,240 @@ components:
       - archived_at
       title: JobRoleOut
       type: object
+    JobScheduleCreateRequest:
+      properties:
+        cron_expr:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Cron Expr
+        enabled:
+          default: true
+          title: Enabled
+          type: boolean
+        interval_minutes:
+          anyOf:
+          - maximum: 525600.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Interval Minutes
+        kind:
+          maxLength: 128
+          minLength: 1
+          title: Kind
+          type: string
+        misfire_policy:
+          default: skip
+          pattern: ^(skip|run_once)$
+          title: Misfire Policy
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          title: Name
+          type: string
+        payload:
+          additionalProperties: true
+          title: Payload
+          type: object
+        schedule_type:
+          pattern: ^(cron|interval)$
+          title: Schedule Type
+          type: string
+        timezone:
+          default: UTC
+          maxLength: 64
+          minLength: 1
+          title: Timezone
+          type: string
+      required:
+      - name
+      - kind
+      - schedule_type
+      title: JobScheduleCreateRequest
+      type: object
+    JobScheduleListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/JobScheduleOut'
+          title: Items
+          type: array
+        limit:
+          title: Limit
+          type: integer
+        offset:
+          title: Offset
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: JobScheduleListResponse
+      type: object
+    JobScheduleOut:
+      description: Scheduled job configuration (V06-S5).
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        cron_expr:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cron Expr
+        enabled:
+          title: Enabled
+          type: boolean
+        id:
+          title: Id
+          type: integer
+        interval_minutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Interval Minutes
+        kind:
+          title: Kind
+          type: string
+        last_dispatched_slot:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Last Dispatched Slot
+        last_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error
+        last_job_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Last Job Id
+        last_run_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Last Run At
+        last_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Status
+        misfire_policy:
+          title: Misfire Policy
+          type: string
+        name:
+          title: Name
+          type: string
+        next_run_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Next Run At
+        payload:
+          additionalProperties: true
+          title: Payload
+          type: object
+        schedule_type:
+          title: Schedule Type
+          type: string
+        timezone:
+          title: Timezone
+          type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - name
+      - kind
+      - schedule_type
+      - timezone
+      - misfire_policy
+      - enabled
+      - created_at
+      - updated_at
+      title: JobScheduleOut
+      type: object
+    JobScheduleUpdateRequest:
+      properties:
+        cron_expr:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Cron Expr
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+        interval_minutes:
+          anyOf:
+          - maximum: 525600.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Interval Minutes
+        kind:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Kind
+        misfire_policy:
+          anyOf:
+          - pattern: ^(skip|run_once)$
+            type: string
+          - type: 'null'
+          title: Misfire Policy
+        name:
+          anyOf:
+          - maxLength: 200
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        payload:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Payload
+        schedule_type:
+          anyOf:
+          - pattern: ^(cron|interval)$
+            type: string
+          - type: 'null'
+          title: Schedule Type
+        timezone:
+          anyOf:
+          - maxLength: 64
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Timezone
+      title: JobScheduleUpdateRequest
+      type: object
     LastBackupOut:
       properties:
         checksum_status:
@@ -4263,99 +3972,6 @@ components:
       - page_size
       - summary
       title: ReportResponse
-      type: object
-    RestoreCompatibilityOut:
-      properties:
-        app_version_matches:
-          title: App Version Matches
-          type: boolean
-        backup_app_version:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Backup App Version
-        backup_db_revision:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Backup Db Revision
-        current_app_version:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Current App Version
-        current_db_revision:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Current Db Revision
-        revision_matches:
-          title: Revision Matches
-          type: boolean
-      required:
-      - revision_matches
-      - app_version_matches
-      title: RestoreCompatibilityOut
-      type: object
-    RestoreCurrentStateOut:
-      properties:
-        app_version:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: App Version
-        db_revision:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Db Revision
-        maintenance_mode:
-          title: Maintenance Mode
-          type: boolean
-        row_counts:
-          additionalProperties:
-            type: integer
-          title: Row Counts
-          type: object
-      required:
-      - maintenance_mode
-      title: RestoreCurrentStateOut
-      type: object
-    RestoreImpactOut:
-      properties:
-        backup_row_counts:
-          additionalProperties: true
-          title: Backup Row Counts
-          type: object
-        current_row_counts:
-          additionalProperties:
-            type: integer
-          title: Current Row Counts
-          type: object
-      title: RestoreImpactOut
-      type: object
-    RestoreRequiresOut:
-      properties:
-        confirmation_phrase:
-          title: Confirmation Phrase
-          type: string
-        maintenance_mode:
-          title: Maintenance Mode
-          type: boolean
-      required:
-      - maintenance_mode
-      - confirmation_phrase
-      title: RestoreRequiresOut
-      type: object
-    RuntimeIn:
-      properties:
-        value:
-          additionalProperties: true
-          title: Value
-          type: object
-      required:
-      - value
-      title: RuntimeIn
       type: object
     ScheduleIn:
       properties:
@@ -5903,11 +5519,6 @@ components:
           - type: string
           - type: 'null'
           title: Display Name
-        employee_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Employee Id
         role_code:
           anyOf:
           - type: string
@@ -6154,424 +5765,6 @@ info:
   version: 0.1.0.dev0
 openapi: 3.1.0
 paths:
-  /api/v1/admin/announcements:
-    get:
-      operationId: admin_announcements_list
-      parameters:
-      - in: query
-        name: include_archived
-        required: false
-        schema:
-          default: false
-          title: Include Archived
-          type: boolean
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnnouncementListOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: List announcements
-      tags:
-      - admin
-      x-permission: announcements.read
-    post:
-      operationId: admin_announcements_create
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AnnouncementIn'
-        required: true
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnnouncementOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Create an announcement
-      tags:
-      - admin
-      x-permission: announcements.write
-  /api/v1/admin/announcements/{announcement_id}:
-    patch:
-      operationId: admin_announcements_update
-      parameters:
-      - in: path
-        name: announcement_id
-        required: true
-        schema:
-          title: Announcement Id
-          type: integer
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AnnouncementPatch'
-        required: true
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnnouncementOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Update an announcement
-      tags:
-      - admin
-      x-permission: announcements.write
-  /api/v1/admin/announcements/{announcement_id}/archive:
-    post:
-      operationId: admin_announcements_archive
-      parameters:
-      - in: path
-        name: announcement_id
-        required: true
-        schema:
-          title: Announcement Id
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnnouncementOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Archive an announcement
-      tags:
-      - admin
-      x-permission: announcements.write
-  /api/v1/admin/data-quality:
-    get:
-      operationId: admin_data_quality_get
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DataQualityOut'
-          description: Successful Response
-      summary: Admin data quality checks
-      tags:
-      - admin
-      x-permission: admin_data_quality.read
-  /api/v1/admin/exports/{export_type}:
-    get:
-      operationId: admin_export_download
-      parameters:
-      - in: path
-        name: export_type
-        required: true
-        schema:
-          title: Export Type
-          type: string
-      - in: query
-        name: format
-        required: false
-        schema:
-          default: csv
-          enum:
-          - csv
-          - xlsx
-          title: Format
-          type: string
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: {}
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Download an Admin export (CSV/XLSX)
-      tags:
-      - admin
-      x-permission: admin_exports.read
-  /api/v1/admin/jobs:
-    get:
-      operationId: admin_jobs_list
-      parameters:
-      - in: query
-        name: status
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Status
-      - in: query
-        name: kind
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Kind
-      - in: query
-        name: created_by
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Created By
-      - in: query
-        name: page
-        required: false
-        schema:
-          default: 1
-          minimum: 1
-          title: Page
-          type: integer
-      - in: query
-        name: page_size
-        required: false
-        schema:
-          default: 50
-          maximum: 100
-          minimum: 1
-          title: Page Size
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminJobListOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: List jobs (Admin)
-      tags:
-      - admin
-      x-permission: admin_jobs.read
-  /api/v1/admin/jobs/{job_id}/cancel:
-    post:
-      operationId: admin_jobs_cancel
-      parameters:
-      - in: path
-        name: job_id
-        required: true
-        schema:
-          title: Job Id
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/JobOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Cancel a job (Admin)
-      tags:
-      - admin
-      x-permission: admin_jobs.cancel
-  /api/v1/admin/jobs/{job_id}/retry:
-    post:
-      operationId: admin_jobs_retry
-      parameters:
-      - in: path
-        name: job_id
-        required: true
-        schema:
-          title: Job Id
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/JobOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Retry a failed/cancelled job (Admin)
-      tags:
-      - admin
-      x-permission: admin_jobs.retry
-  /api/v1/admin/overview:
-    get:
-      operationId: admin_overview_get
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminOverviewOut'
-          description: Successful Response
-      summary: Admin overview counts
-      tags:
-      - admin
-      x-permission: admin_overview.read
-  /api/v1/admin/runtime:
-    get:
-      operationId: admin_runtime_get
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                additionalProperties: true
-                title: Response Admin Runtime Get
-                type: object
-          description: Successful Response
-      summary: Get runtime maintenance and feature flags
-      tags:
-      - admin
-      x-permission: runtime.read
-    put:
-      operationId: admin_runtime_update
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RuntimeIn'
-        required: true
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                additionalProperties: true
-                title: Response Admin Runtime Update
-                type: object
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Update runtime maintenance and feature flags
-      tags:
-      - admin
-      x-permission: runtime.update
-  /api/v1/admin/sessions:
-    get:
-      operationId: admin_sessions_list
-      parameters:
-      - in: query
-        name: user_id
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: User Id
-      - in: query
-        name: active_only
-        required: false
-        schema:
-          default: true
-          title: Active Only
-          type: boolean
-      - in: query
-        name: page
-        required: false
-        schema:
-          default: 1
-          minimum: 1
-          title: Page
-          type: integer
-      - in: query
-        name: page_size
-        required: false
-        schema:
-          default: 50
-          maximum: 100
-          minimum: 1
-          title: Page Size
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminSessionListOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: List user sessions
-      tags:
-      - admin
-      x-permission: sessions.read
-  /api/v1/admin/sessions/{session_id}/revoke:
-    post:
-      operationId: admin_sessions_revoke
-      parameters:
-      - in: path
-        name: session_id
-        required: true
-        schema:
-          title: Session Id
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                additionalProperties: true
-                title: Response Admin Sessions Revoke
-                type: object
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Revoke a user session
-      tags:
-      - admin
-      x-permission: sessions.manage
   /api/v1/admin/signup-requests:
     get:
       operationId: admin_signup_requests_list
@@ -6752,64 +5945,6 @@ paths:
       tags:
       - signup
       x-permission: smtp.test
-  /api/v1/admin/users/{user_id}/revoke-sessions:
-    post:
-      operationId: admin_users_revoke_sessions
-      parameters:
-      - in: path
-        name: user_id
-        required: true
-        schema:
-          title: User Id
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                additionalProperties: true
-                title: Response Admin Users Revoke Sessions
-                type: object
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Revoke all sessions for a user
-      tags:
-      - admin
-      x-permission: sessions.manage
-  /api/v1/admin/users/{user_id}/unlock:
-    post:
-      operationId: admin_users_unlock
-      parameters:
-      - in: path
-        name: user_id
-        required: true
-        schema:
-          title: User Id
-          type: integer
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                additionalProperties: true
-                title: Response Admin Users Unlock
-                type: object
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Unlock a locked user account
-      tags:
-      - admin
-      x-permission: users.update
   /api/v1/approvals/inbox:
     get:
       operationId: approvals_inbox_list
@@ -7470,93 +6605,6 @@ paths:
       tags:
       - backups
       x-permission: backups.download
-  /api/v1/backups/{backup_id}/restore:
-    post:
-      operationId: backups_restore
-      parameters:
-      - in: path
-        name: backup_id
-        required: true
-        schema:
-          title: Backup Id
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BackupRestoreIn'
-        required: true
-      responses:
-        '202':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/JobOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Restore a verified backup (Admin only; destructive, explicit confirmation)
-      tags:
-      - backups
-      x-permission: backups.restore
-  /api/v1/backups/{backup_id}/restore-preview:
-    get:
-      operationId: backups_restore_preview
-      parameters:
-      - in: path
-        name: backup_id
-        required: true
-        schema:
-          title: Backup Id
-          type: string
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BackupRestorePreviewOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Preview a backup restore and compatibility (Admin only)
-      tags:
-      - backups
-      x-permission: backups.read
-  /api/v1/backups/{backup_id}/verify:
-    get:
-      operationId: backups_verify
-      parameters:
-      - in: path
-        name: backup_id
-        required: true
-        schema:
-          title: Backup Id
-          type: string
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BackupVerifyOut'
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Verify a backup's files and checksums (Admin only)
-      tags:
-      - backups
-      x-permission: backups.read
   /api/v1/config/apply:
     post:
       operationId: config_apply
@@ -10102,6 +9150,185 @@ paths:
       tags:
       - imports
       x-permission: imports.manage
+  /api/v1/job-schedules:
+    get:
+      operationId: job_schedules_list
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          title: Offset
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobScheduleListResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List job schedules
+      tags:
+      - job-schedules
+      x-permission: job_schedules.read
+    post:
+      operationId: job_schedules_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobScheduleCreateRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create a job schedule
+      tags:
+      - job-schedules
+      x-permission: job_schedules.create
+  /api/v1/job-schedules/{schedule_id}:
+    delete:
+      operationId: job_schedules_delete
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete a job schedule
+      tags:
+      - job-schedules
+      x-permission: job_schedules.delete
+    get:
+      operationId: job_schedules_get
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get a job schedule
+      tags:
+      - job-schedules
+      x-permission: job_schedules.read
+    patch:
+      operationId: job_schedules_update
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobScheduleUpdateRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update a job schedule
+      tags:
+      - job-schedules
+      x-permission: job_schedules.update
+  /api/v1/job-schedules/{schedule_id}/run-now:
+    post:
+      operationId: job_schedules_run_now
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Run a job schedule immediately
+      tags:
+      - job-schedules
+      x-permission: job_schedules.run
   /api/v1/jobs/{job_id}:
     get:
       operationId: jobs_get
@@ -10156,23 +9383,6 @@ paths:
       tags:
       - jobs
       x-permission: jobs.cancel
-  /api/v1/me/announcements:
-    get:
-      operationId: me_announcements_list
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: '#/components/schemas/AnnouncementOut'
-                title: Response Me Announcements List
-                type: array
-          description: Successful Response
-      summary: Active announcements for the current user
-      tags:
-      - me
-      x-permission: announcements.read_self
   /api/v1/me/availability/overrides:
     get:
       operationId: me_availability_overrides_list
@@ -14868,34 +14078,6 @@ paths:
       tags:
       - users
       x-permission: users.create
-  /api/v1/users/bulk-actions:
-    post:
-      operationId: users_bulk_actions
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BulkUserActionRequest'
-        required: true
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                additionalProperties: true
-                title: Response Users Bulk Actions
-                type: object
-          description: Successful Response
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-          description: Validation Error
-      summary: Apply a bulk action to users (Admin)
-      tags:
-      - users
-      x-permission: users.update
   /api/v1/users/{user_id}:
     get:
       operationId: users_get

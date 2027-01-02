@@ -41,6 +41,12 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     # jobs (B04) - scope (Analyst kind/ownership) enforced in service
     "jobs.read": frozenset({ADMIN, ANALYST}),
     "jobs.cancel": frozenset({ADMIN, ANALYST}),
+    # job schedules (V06-S5)
+    "job_schedules.read": frozenset({ADMIN, ANALYST}),
+    "job_schedules.create": frozenset({ADMIN}),
+    "job_schedules.update": frozenset({ADMIN}),
+    "job_schedules.delete": frozenset({ADMIN}),
+    "job_schedules.run": frozenset({ADMIN}),
     # org config (B05)
     "sites.read": frozenset({ADMIN, ANALYST}),
     "sites.create": frozenset({ADMIN, ANALYST}),
@@ -129,7 +135,6 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "backups.read": frozenset({ADMIN}),
     "backups.create": frozenset({ADMIN}),
     "backups.download": frozenset({ADMIN}),
-    "backups.restore": frozenset({ADMIN}),
     # update check (B11) - read Admin+Analyst (summary), run Admin only
     "update_check.read": frozenset({ADMIN, ANALYST}),
     "update_check.run": frozenset({ADMIN}),
@@ -138,20 +143,6 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "update_apply.run": frozenset({ADMIN}),
     # system status (B11) - Admin+Analyst read-only
     "system.read": frozenset({ADMIN, ANALYST}),
-    # admin center (OPS-2) - Admin only
-    "admin_jobs.read": frozenset({ADMIN}),
-    "admin_jobs.retry": frozenset({ADMIN}),
-    "admin_jobs.cancel": frozenset({ADMIN}),
-    "admin_exports.read": frozenset({ADMIN}),
-    "announcements.read": frozenset({ADMIN}),
-    "announcements.write": frozenset({ADMIN}),
-    "announcements.read_self": ALL_ROLES,
-    "runtime.read": frozenset({ADMIN}),
-    "runtime.update": frozenset({ADMIN}),
-    "sessions.read": frozenset({ADMIN}),
-    "sessions.manage": frozenset({ADMIN}),
-    "admin_overview.read": frozenset({ADMIN}),
-    "admin_data_quality.read": frozenset({ADMIN}),
     # imports (B12) - Admin only (owner decision: all imports restricted to Admin)
     "imports.read": frozenset({ADMIN}),
     "imports.upload": frozenset({ADMIN}),
