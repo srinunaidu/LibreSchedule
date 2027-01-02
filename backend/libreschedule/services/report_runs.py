@@ -170,6 +170,32 @@ def _render_csv(kind: str, rows: list[dict[str, Any]]) -> bytes:
     return buf.getvalue().encode("utf-8")
 
 
+def render_xlsx(columns: list[str], rows: list[dict[str, Any]]) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "report"
+    ws.append(columns)
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+    for row in rows:
+        ws.append([_csv_val(row.get(col)) for col in columns])
+    ws.freeze_panes = "A2"
+    for idx, col in enumerate(columns, start=1):
+        max_len = max(
+            [len(str(col))]
+            + [len(str(_csv_val(row.get(col)) or "")) for row in rows[:200]]
+        )
+        ws.column_dimensions[ws.cell(row=1, column=idx).column_letter].width = min(
+            45, max(10, max_len + 2)
+        )
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
 def create_report_run(
     db: OrmSession,
     *,
@@ -198,10 +224,20 @@ def execute_report_run(
     kind = normalize_kind(run.kind)
     f = filters_from_payload(run.filters)
     rows = _collect_all_rows(db, kind=kind, f=f)
-    data = _render_csv(kind, rows)
+    fmt = str((run.filters or {}).get("format") or "csv").lower()
+    if fmt not in {"csv", "xlsx"}:
+        fmt = "csv"
+    if fmt == "xlsx":
+        data = render_xlsx(REPORT_COLUMNS[kind], rows)
+        content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    else:
+        data = _render_csv(kind, rows)
+        content_type = "text/csv; charset=utf-8"
     sha = hashlib.sha256(data).hexdigest()
     out_dir = _export_dir()
-    file_name = f"report-{kind}-{f.date_from.isoformat()}-{f.date_to.isoformat()}-run{run.id}.csv"
+    file_name = (
+        f"report-{kind}-{f.date_from.isoformat()}-{f.date_to.isoformat()}-run{run.id}.{fmt}"
+    )
     path = out_dir / file_name
     path.write_bytes(data)
     run.kind = kind
@@ -209,6 +245,7 @@ def execute_report_run(
     run.sha256 = sha
     run.storage_path = str(path)
     run.file_name = file_name
+    run.content_type = content_type
     run.status = "succeeded"
     run.completed_at = datetime.now(UTC)
     run.error = None

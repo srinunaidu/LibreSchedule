@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useMemo, useState } from "react";
 
-import { reportsApi, type ReportKind, type ReportResponse, type ReportRun } from "../api/reports";
+import {
+  reportsApi,
+  type AnalyticsOverview,
+  type AnalyticsSiteRow,
+  type ReportKind,
+  type ReportResponse,
+  type ReportRun,
+} from "../api/reports";
 import { jobSchedulesApi, type JobSchedule } from "../api/jobSchedules";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
@@ -99,6 +106,10 @@ export function ReportsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportFormat, setExportFormat] = useState<"csv" | "xlsx">("csv");
+  const [analytics, setAnalytics] = useState<AnalyticsOverview | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [report, setReport] = useState<ReportResponse | null>(null);
@@ -136,6 +147,24 @@ export function ReportsPage() {
 
   const filteredTeams = useMemo(() => teams.filter((t) => (siteId ? t.site_id === siteId : true)), [teams, siteId]);
 
+  async function loadAnalytics() {
+    if (typeof reportsApi.analyticsOverview !== "function") return;
+    setAnalyticsLoading(true);
+    try {
+      const res = await reportsApi.analyticsOverview(dateFrom, dateTo);
+      if (res.ok) {
+        setAnalytics(res.data);
+        setAnalyticsError(null);
+      } else {
+        setAnalyticsError(problemText(res.error) || strings.reports.error);
+      }
+    } catch {
+      setAnalyticsError(strings.reports.error);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }
+
   async function loadRuns() {
     const res = await reportsApi.listRuns(20, 0);
     if (res.ok) { setRuns(res.data.items ?? []); setRunsError(null); }
@@ -152,19 +181,24 @@ export function ReportsPage() {
       setSchedError(problemText(res.error) || "");
     }
   }
-  useEffect(() => { void loadRuns(); void loadSchedules(); }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void loadRuns(); void loadSchedules(); void loadAnalytics(); }, []);
 
   async function onRunExportJob() {
     if (!siteId) return;
     setExporting(true);
     setError(null);
     try {
-      const res = await reportsApi.enqueueRun(tab, {
-        site_id: Number(siteId),
-        team_id: teamId === "" ? undefined : Number(teamId),
-        date_from: dateFrom,
-        date_to: dateTo,
-      });
+      const res = await reportsApi.enqueueRun(
+        tab,
+        {
+          site_id: Number(siteId),
+          team_id: teamId === "" ? undefined : Number(teamId),
+          date_from: dateFrom,
+          date_to: dateTo,
+        },
+        exportFormat,
+      );
       if (!res.ok) setError(problemText(res.error) || strings.reports.error);
       else await loadRuns();
     } finally {
@@ -183,6 +217,7 @@ export function ReportsPage() {
       team_id: teamId === "" ? undefined : Number(teamId),
       date_from: dateFrom,
       date_to: dateTo,
+      format: exportFormat,
     };
     const res = await jobSchedulesApi.create({
       name: schedName.trim(),
@@ -252,6 +287,7 @@ export function ReportsPage() {
     e.preventDefault();
     setPage(1);
     void load(1, tab);
+    void loadAnalytics();
   }
 
   async function onExport() {
@@ -259,12 +295,16 @@ export function ReportsPage() {
     setExporting(true);
     setError(null);
     try {
-      await reportsApi.exportCsv(tab, {
-        site_id: Number(siteId),
-        team_id: teamId === "" ? undefined : Number(teamId),
-        date_from: dateFrom,
-        date_to: dateTo,
-      });
+      await reportsApi.exportCsv(
+        tab,
+        {
+          site_id: Number(siteId),
+          team_id: teamId === "" ? undefined : Number(teamId),
+          date_from: dateFrom,
+          date_to: dateTo,
+        },
+        exportFormat,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : strings.reports.error);
     } finally {
@@ -448,6 +488,69 @@ export function ReportsPage() {
     <div className="ls-page-stack">
       <PageHeader title={strings.reports.title} description={strings.reports.subtitle} actions={<Link className="ls-button ls-button--secondary" to="/settings#settings-reports-defaults">{strings.settingsPage.configure}</Link>} />
 
+      <section className="ls-panel">
+        <div className="ls-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <div>
+            <h3 className="ls-section-title" style={{ marginBottom: 2 }}>{strings.reports.analyticsTitle}</h3>
+            <p className="ls-muted" style={{ margin: 0 }}>{strings.reports.analyticsSubtitle}</p>
+          </div>
+          <button type="button" className="ls-btn ls-btn--secondary" onClick={() => void loadAnalytics()} disabled={analyticsLoading}>
+            {strings.reports.analyticsRefresh}
+          </button>
+        </div>
+        {analyticsLoading && !analytics ? <LoadingState label={strings.reports.analyticsLoading} /> : null}
+        {analyticsError ? <Alert kind="error">{analyticsError}</Alert> : null}
+        {analytics && analytics.items.length === 0 && !analyticsLoading ? <EmptyState message={strings.reports.analyticsEmpty} /> : null}
+        {analytics && analytics.items.length > 0 ? (
+          <div className="ls-table-wrap">
+            <table className="ls-table">
+              <thead>
+                <tr>
+                  <th>{strings.reports.analyticsSite}</th>
+                  <th>{strings.reports.analyticsEmployees}</th>
+                  <th>{strings.reports.analyticsTeams}</th>
+                  <th>{strings.reports.analyticsSchedules}</th>
+                  <th>{strings.reports.analyticsAssigned}</th>
+                  <th>{strings.reports.analyticsOpen}</th>
+                  <th>{strings.reports.analyticsFillRate}</th>
+                  <th>{strings.reports.analyticsHours}</th>
+                  <th>{strings.reports.analyticsOvertime}</th>
+                  <th>{strings.reports.analyticsAbsences}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {analytics.items.map((row: AnalyticsSiteRow) => (
+                  <tr key={row.site_id}>
+                    <td>{row.site_name} <span className="ls-muted">({row.site_code})</span></td>
+                    <td>{fmtNum(row.employees)}</td>
+                    <td>{fmtNum(row.teams)}</td>
+                    <td>{fmtNum(row.published_schedules)}</td>
+                    <td>{fmtNum(row.assigned_shifts)}</td>
+                    <td>{fmtNum(row.open_shifts)}</td>
+                    <td>{fmtPct(row.fill_rate_pct)}</td>
+                    <td>{fmtNum(row.scheduled_hours)}</td>
+                    <td>{fmtNum(row.overtime_hours)}</td>
+                    <td>{fmtNum(row.absence_days)}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td><strong>{strings.reports.analyticsTotals}</strong></td>
+                  <td>{fmtNum(analytics.totals.employees)}</td>
+                  <td>{fmtNum(analytics.totals.teams)}</td>
+                  <td>{fmtNum(analytics.totals.published_schedules)}</td>
+                  <td>{fmtNum(analytics.totals.assigned_shifts)}</td>
+                  <td>{fmtNum(analytics.totals.open_shifts)}</td>
+                  <td>{fmtPct(analytics.totals.fill_rate_pct)}</td>
+                  <td>{fmtNum(analytics.totals.scheduled_hours)}</td>
+                  <td>{fmtNum(analytics.totals.overtime_hours)}</td>
+                  <td>{fmtNum(analytics.totals.absence_days)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+
       <div className="ls-panel">
         <div className="ls-row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           {TABS.map((t) => (
@@ -485,9 +588,16 @@ export function ReportsPage() {
             <span className="ls-label">{strings.reports.dateTo}</span>
             <input className="ls-input" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </label>
+          <label className="ls-field">
+            <span className="ls-label">{strings.reports.exportFormat}</span>
+            <select className="ls-select" value={exportFormat} onChange={(e) => setExportFormat(e.target.value as "csv" | "xlsx")}>
+              <option value="csv">CSV</option>
+              <option value="xlsx">XLSX</option>
+            </select>
+          </label>
           <button type="submit" className="ls-btn ls-btn--primary" disabled={!siteId || loading}>{strings.reports.apply}</button>
           <button type="button" className="ls-btn ls-btn--secondary" onClick={() => void onExport()} disabled={!siteId || exporting}>
-            {exporting ? strings.reports.exporting : strings.reports.exportCsv}
+            {exporting ? strings.reports.exporting : exportFormat === "xlsx" ? strings.reports.exportXlsx : strings.reports.exportCsv}
           </button>
           <button type="button" className="ls-btn ls-btn--secondary" onClick={() => void onRunExportJob()} disabled={!siteId || exporting}>
             {exporting ? strings.reports.runningExport : strings.reports.runExport}
@@ -504,11 +614,11 @@ export function ReportsPage() {
       {report && !loading && !forbidden ? (
         <div className="ls-panel">
           <h3 className="ls-section-title" style={{ marginBottom: 12 }}>{strings.reports.summary}</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, marginBottom: 10 }}>
             {summaryTiles.map((tile) => (
-              <div key={tile.label} className="ls-panel" style={{ padding: 12 }}>
-                <div className="ls-muted" style={{ fontSize: 12 }}>{tile.label}</div>
-                <div style={{ fontSize: 22, fontWeight: 600 }}>{tile.value}</div>
+              <div key={tile.label} className="ls-panel" style={{ padding: 8 }}>
+                <div className="ls-muted" style={{ fontSize: 11 }}>{tile.label}</div>
+                <div style={{ fontSize: 16, fontWeight: 600 }}>{tile.value}</div>
               </div>
             ))}
           </div>
@@ -651,7 +761,7 @@ export function ReportsPage() {
       </div>
 
       {tab === "scheduled-vs-actual" && report?.definition ? (
-        <p className="ls-muted" style={{ fontSize: 12 }}>{String(report.definition)}</p>
+        <p className="ls-muted" style={{ fontSize: 11 }}>{String(report.definition)}</p>
       ) : null}
     </div>
   );

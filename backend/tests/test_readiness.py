@@ -92,4 +92,4 @@ def test_evaluate_readiness_unknown_head_when_alembic_config_missing(
 
 
 def test_alembic_head_is_latest_migration() -> None:
-    assert get_alembic_head() == "0022_phase1_2_ops"
+    assert get_alembic_head() == "0023_fk_hardening"

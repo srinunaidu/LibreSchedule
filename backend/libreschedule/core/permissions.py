@@ -170,6 +170,8 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "schedule_audit.read": frozenset({ADMIN}),
     "schedule_audit.export": frozenset({ADMIN}),
     "schedule_audit.rollback": frozenset({ADMIN}),
+    "compliance.export": frozenset({ADMIN}),
+    "roles.read": frozenset({ADMIN}),
     # imports (B12) - Admin only (owner decision: all imports restricted to Admin)
     "imports.read": frozenset({ADMIN}),
     "imports.upload": frozenset({ADMIN}),

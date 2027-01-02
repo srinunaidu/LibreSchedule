@@ -16,7 +16,28 @@ const KINDS = [
   "reports.export",
   "schedule_audit.export",
   "notifications.digest",
+  "schedule.auto_publish",
+  "schedule.stale_draft_cleanup",
+  "schedule.shift_reminders",
 ] as const;
+
+const RECIPE_PRESETS: Record<string, { payload: string; cron: string; interval: string }> = {
+  "schedule.auto_publish": {
+    payload: '{"horizon_weeks": 2}',
+    cron: "0 18 * * 5",
+    interval: "10080",
+  },
+  "schedule.stale_draft_cleanup": {
+    payload: '{"older_than_days": 14}',
+    cron: "0 3 * * 0",
+    interval: "10080",
+  },
+  "schedule.shift_reminders": {
+    payload: '{"days_ahead": 3}',
+    cron: "0 8 * * *",
+    interval: "1440",
+  },
+};
 const S = strings.automation;
 
 type FormState = {
@@ -66,6 +87,31 @@ export function AutomationPage() {
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function applyKind(kind: string) {
+    const preset = RECIPE_PRESETS[kind];
+    setForm((f) => ({
+      ...f,
+      kind,
+      payloadText: preset ? preset.payload : "{}",
+      cron_expr: preset ? preset.cron : f.cron_expr,
+      interval_minutes: preset ? preset.interval : f.interval_minutes,
+    }));
+  }
+
+  function applyRecipe(kind: string, name: string) {
+    const preset = RECIPE_PRESETS[kind];
+    if (!preset) return;
+    setForm((f) => ({
+      ...f,
+      name,
+      kind,
+      schedule_type: "cron",
+      cron_expr: preset.cron,
+      interval_minutes: preset.interval,
+      payloadText: preset.payload,
+    }));
   }
 
   async function onCreate(e: React.FormEvent) {
@@ -135,12 +181,24 @@ export function AutomationPage() {
       {isAdmin ? (
         <section className="ls-panel">
           <h3 className="ls-panel__title">{S.create}</h3>
+          <p className="ls-muted ls-mb-2">{S.recipeHint}</p>
+          <div className="ls-flex-row ls-mb-3">
+            <button type="button" className="ls-button ls-button--secondary ls-button--sm" onClick={() => applyRecipe("schedule.auto_publish", S.recipeAutoPublish)}>
+              {S.recipeAutoPublish}
+            </button>
+            <button type="button" className="ls-button ls-button--secondary ls-button--sm" onClick={() => applyRecipe("schedule.stale_draft_cleanup", S.recipeStaleCleanup)}>
+              {S.recipeStaleCleanup}
+            </button>
+            <button type="button" className="ls-button ls-button--secondary ls-button--sm" onClick={() => applyRecipe("schedule.shift_reminders", S.recipeShiftReminders)}>
+              {S.recipeShiftReminders}
+            </button>
+          </div>
           <form onSubmit={(e) => void onCreate(e)} className="ls-form-grid">
             <label className="ls-field">{S.name}
               <input className="ls-input" value={form.name} onChange={(e) => update("name", e.target.value)} required maxLength={200} />
             </label>
             <label className="ls-field">{S.kind}
-              <select className="ls-input" value={form.kind} onChange={(e) => update("kind", e.target.value)}>
+              <select className="ls-input" value={form.kind} onChange={(e) => applyKind(e.target.value)}>
                 {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
               </select>
             </label>

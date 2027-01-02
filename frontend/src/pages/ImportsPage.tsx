@@ -41,6 +41,42 @@ export function ImportsPage() {
   const [allowPartial, setAllowPartial] = useState(false);
   const [deactivateMissing, setDeactivateMissing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [hasTemplate, setHasTemplate] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHasTemplate(Boolean(window.localStorage.getItem(`ls-import-mapping:${type}`)));
+    } catch {
+      setHasTemplate(false);
+    }
+  }, [type]);
+
+  function onSaveTemplate() {
+    try {
+      window.localStorage.setItem(`ls-import-mapping:${type}`, JSON.stringify(mapping));
+      setHasTemplate(true);
+      setNotice(strings.importsPage.templateSaved);
+    } catch {
+      setError(strings.importsPage.loadError);
+    }
+  }
+
+  function onApplyTemplate() {
+    try {
+      const raw = window.localStorage.getItem(`ls-import-mapping:${type}`);
+      if (!raw) {
+        setNotice(strings.importsPage.noTemplate);
+        return;
+      }
+      const parsed = JSON.parse(raw) as Record<string, string>;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        setMapping((prev) => ({ ...prev, ...parsed }));
+        setNotice(strings.importsPage.templateApplied);
+      }
+    } catch {
+      setError(strings.importsPage.loadError);
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -223,7 +259,12 @@ export function ImportsPage() {
                   </select>
                 </div>
               ))}
-              <button className="ls-button ls-button--secondary" onClick={() => void onSaveMapping()} disabled={busy}>{strings.importsPage.saveMapping}</button>
+              <div className="ls-flex-row">
+                <button className="ls-button ls-button--secondary" onClick={() => void onSaveMapping()} disabled={busy}>{strings.importsPage.saveMapping}</button>
+                <button className="ls-button ls-button--secondary" type="button" onClick={onSaveTemplate}>{strings.importsPage.saveTemplate}</button>
+                <button className="ls-button ls-button--secondary" type="button" onClick={onApplyTemplate} disabled={!hasTemplate}>{strings.importsPage.applyTemplate}</button>
+              </div>
+              <p className="muted">{strings.importsPage.templateHint}</p>
             </div>
           )}
 

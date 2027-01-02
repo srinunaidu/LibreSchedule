@@ -25,6 +25,7 @@ KNOWN_KEYS: tuple[str, ...] = (
     "overtime.rules",
     "update_check",
     "backup",
+    "compliance",
 )
 
 KNOWN_KEY_SET = frozenset(KNOWN_KEYS)
@@ -131,7 +132,7 @@ class AutomationDefaultsSettings(StrictModel):
 
 
 class ReportsDefaultsSettings(StrictModel):
-    default_format: Literal["csv"] = "csv"
+    default_format: Literal["csv", "xlsx"] = "csv"
     include_headers: bool = True
     default_timezone: str | None = Field(default=None, min_length=1, max_length=64)
 
@@ -169,6 +170,12 @@ class BackupSettings(StrictModel):
     path: str | None = Field(default=None, min_length=1, max_length=1024)
 
 
+class ComplianceSettings(StrictModel):
+    audit_retention_days: int = Field(default=365, ge=30, le=3650)
+    legal_hold: bool = False
+    export_include_metadata: bool = True
+
+
 SCHEMAS: dict[str, type[StrictModel]] = {
     "org": OrgSettings,
     "workweek": WorkweekSettings,
@@ -184,6 +191,7 @@ SCHEMAS: dict[str, type[StrictModel]] = {
     "overtime.rules": OvertimeRulesSettings,
     "update_check": UpdateCheckSettings,
     "backup": BackupSettings,
+    "compliance": ComplianceSettings,
 }
 
 

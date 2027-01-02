@@ -58,7 +58,7 @@ disallow_any_generics = true
 no_implicit_reexport = true
 
 [[tool.mypy.overrides]]
-module = ["alembic.*", "scripts.*", "openpyxl", "openpyxl.*", "ortools", "ortools.*"]
+module = ["alembic.*", "argon2", "argon2.*", "scripts.*", "openpyxl", "openpyxl.*", "ortools", "ortools.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

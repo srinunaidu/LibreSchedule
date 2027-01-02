@@ -63,13 +63,13 @@ def _dummy_hash() -> str:
 
 def hash_password(password: str) -> str:
     """Hash ``password`` with Argon2id using the configured parameters."""
-    return _hasher.hasher().hash(password)
+    return str(_hasher.hasher().hash(password))
 
 
 def verify_password(password: str, password_hash: str) -> bool:
     """Verify ``password`` against an Argon2id hash (constant-time)."""
     try:
-        return _hasher.hasher().verify(password_hash, password)
+        return bool(_hasher.hasher().verify(password_hash, password))
     except (VerificationError, InvalidHashError):
         return False
 

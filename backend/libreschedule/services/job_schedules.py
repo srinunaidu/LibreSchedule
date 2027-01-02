@@ -24,6 +24,9 @@ SCHEDULE_KINDS: frozenset[str] = frozenset(
         "reports.export",
         "schedule_audit.export",
         "notifications.digest",
+        "schedule.auto_publish",
+        "schedule.stale_draft_cleanup",
+        "schedule.shift_reminders",
     }
 )
 MISFIRE_POLICIES: frozenset[str] = frozenset({"skip", "run_once"})
@@ -585,6 +588,31 @@ def _handle_reports_export(ctx: JobContext, job: Job) -> dict[str, Any]:
         ctx.db.flush()
         raise
     ctx.db.flush()
+    if job.created_by is not None:
+        try:
+            from libreschedule.services.notifications import notify
+
+            notify(
+                ctx.db,
+                user_id=job.created_by,
+                kind="report_ready",
+                title="Scheduled report ready",
+                body=(
+                    f"Report '{run.kind}' is ready for download "
+                    f"({run.row_count or 0} rows)."
+                ),
+                link="/reports",
+                payload={
+                    "kind": "report_ready",
+                    "report_run_id": run.id,
+                    "report_kind": run.kind,
+                    "file_name": run.file_name,
+                },
+                send_email=True,
+            )
+            ctx.db.flush()
+        except Exception:
+            logger.warning("report_ready_notify_failed", exc_info=True)
     ctx.set_progress(100, "report export complete")
     return {
         "ok": True,
@@ -735,3 +763,18 @@ def register_job_schedule_handlers() -> None:
         register_handler("schedule_audit.export", _handle_schedule_audit_export)
     if not is_registered_kind("notifications.digest"):
         register_handler("notifications.digest", _handle_notifications_digest)
+    from libreschedule.services.automation_recipes import (
+        AUTO_PUBLISH_KIND,
+        SHIFT_REMINDER_KIND,
+        STALE_CLEANUP_KIND,
+        run_auto_publish,
+        run_shift_reminders,
+        run_stale_draft_cleanup,
+    )
+
+    if not is_registered_kind(AUTO_PUBLISH_KIND):
+        register_handler(AUTO_PUBLISH_KIND, run_auto_publish)
+    if not is_registered_kind(STALE_CLEANUP_KIND):
+        register_handler(STALE_CLEANUP_KIND, run_stale_draft_cleanup)
+    if not is_registered_kind(SHIFT_REMINDER_KIND):
+        register_handler(SHIFT_REMINDER_KIND, run_shift_reminders)

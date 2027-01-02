@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 
 import { ReportsPage } from "./ReportsPage";
 import { strings } from "../i18n/strings";
@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   exportCsv: vi.fn(),
   listRuns: vi.fn(),
   enqueueRun: vi.fn(),
+  analyticsOverview: vi.fn(),
   downloadRun: vi.fn(),
   listSchedules: vi.fn(),
   createSchedule: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("../api/reports", () => ({
     exportCsv: mocks.exportCsv,
     listRuns: mocks.listRuns,
     enqueueRun: mocks.enqueueRun,
+    analyticsOverview: mocks.analyticsOverview,
     downloadRun: mocks.downloadRun,
   },
 }));
@@ -67,6 +69,45 @@ describe("ReportsPage (B20)", () => {
     });
     mocks.listRuns.mockResolvedValue({ ok: true, status: 200, data: { items: [], total: 0, limit: 20, offset: 0 } });
     mocks.listSchedules.mockResolvedValue({ ok: true, status: 200, data: { items: [], total: 0, limit: 100, offset: 0 } });
+    mocks.exportCsv.mockResolvedValue(undefined);
+    mocks.analyticsOverview.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        date_from: "2026-01-01",
+        date_to: "2026-01-14",
+        generated_at: "2026-01-02T00:00:00Z",
+        items: [
+          {
+            site_id: 1,
+            site_code: "MAIN",
+            site_name: "Main",
+            employees: 500,
+            teams: 3,
+            published_schedules: 2,
+            assignments: 10,
+            assigned_shifts: 8,
+            open_shifts: 2,
+            fill_rate_pct: 80,
+            scheduled_hours: 64,
+            overtime_hours: 2,
+            absence_days: 1,
+          },
+        ],
+        totals: {
+          employees: 500,
+          teams: 3,
+          published_schedules: 2,
+          assignments: 10,
+          assigned_shifts: 8,
+          open_shifts: 2,
+          fill_rate_pct: 80,
+          scheduled_hours: 64,
+          overtime_hours: 2,
+          absence_days: 1,
+        },
+      },
+    });
   });
 
   it("renders report tabs, summary and table rows", async () => {
@@ -81,5 +122,26 @@ describe("ReportsPage (B20)", () => {
     expect(screen.getByText(strings.reports.exportCsv)).toBeInTheDocument();
     // summary value renders when report loads
     await waitFor(() => expect(screen.getAllByText(/66\.67%|2/).length).toBeGreaterThan(0));
+    expect(screen.getByText(strings.reports.analyticsTitle)).toBeInTheDocument();
+    await waitFor(() => expect(mocks.analyticsOverview).toHaveBeenCalled());
+  });
+
+  it("exports XLSX when the format is selected", async () => {
+    renderWithRouter(<ReportsPage />, {
+      initialPath: "/reports",
+      user: makeUser({ role_code: "admin" }),
+    });
+    await waitFor(() => expect(mocks.get).toHaveBeenCalled());
+    fireEvent.change(screen.getByLabelText(strings.reports.exportFormat), {
+      target: { value: "xlsx" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: strings.reports.exportXlsx }));
+    await waitFor(() =>
+      expect(mocks.exportCsv).toHaveBeenCalledWith(
+        "coverage",
+        expect.objectContaining({ site_id: 1 }),
+        "xlsx",
+      ),
+    );
   });
 });

@@ -26,11 +26,13 @@ from libreschedule.core.audit import write_audit
 from libreschedule.core.jobs import enqueue_job
 from libreschedule.errors import ProblemError
 from libreschedule.services import admin_ops
+from libreschedule.services.analytics import multi_site_analytics
 from libreschedule.services.report_runs import (
     create_report_run,
     get_report_run_or_404,
     list_report_runs,
     normalize_kind,
+    render_xlsx,
     resolve_download_path,
 )
 from libreschedule.services.reports import (
@@ -169,6 +171,17 @@ def _csv_response(
     return StreamingResponse(
         _iter(),
         media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _xlsx_response(
+    *, filename: str, columns: list[str], rows: list[dict[str, Any]]
+) -> StreamingResponse:
+    data = render_xlsx(columns, rows)
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
@@ -383,6 +396,32 @@ def get_scheduled_vs_actual_report(
     return ReportResponse(**report_scheduled_vs_actual(db, f=f))
 
 
+class AnalyticsOverviewOut(BaseModel):
+    date_from: str
+    date_to: str
+    generated_at: datetime
+    items: list[dict[str, Any]]
+    totals: dict[str, Any]
+
+
+@router.get(
+    "/analytics/overview",
+    operation_id="reports_analytics_overview",
+    response_model=AnalyticsOverviewOut,
+    summary="Multi-site analytics overview (published schedules only)",
+    openapi_extra={"x-permission": "reports.read"},
+)
+def analytics_overview(
+    date_from: date | None = Query(default=None, description="Start date YYYY-MM-DD"),
+    date_to: date | None = Query(default=None, description="End date YYYY-MM-DD"),
+    _ctx: AuthContext = Depends(require_permission("reports.read")),
+    db: OrmSession = Depends(get_db),
+) -> AnalyticsOverviewOut:
+    return AnalyticsOverviewOut.model_validate(
+        multi_site_analytics(db, date_from=date_from, date_to=date_to)
+    )
+
+
 @router.get(
     "/{kind}/export",
     operation_id="reports_export_csv",
@@ -404,13 +443,14 @@ def export_report_csv(
         db, "reports_export_enabled", "Report exports are disabled by an administrator."
     )
     kind = _validate_kind(kind)
-    if format.lower() != "csv":
+    fmt = format.lower()
+    if fmt not in {"csv", "xlsx"}:
         raise ProblemError(
             status=400,
             code="invalid_report_filter",
             detail="Invalid report filters.",
             errors=[
-                {"field": "format", "code": "invalid", "message": "Only csv format is supported"}
+                {"field": "format", "code": "invalid", "message": "Format must be csv or xlsx"}
             ],
         )
     # export omits pagination (returns all rows in range) by paging through results.
@@ -449,7 +489,7 @@ def export_report_csv(
                 "date_from": str(date_from) if date_from else None,
                 "date_to": str(date_to) if date_to else None,
             },
-            "format": "csv",
+            "format": fmt,
         },
         actor_user_id=ctx.user.id,
         actor_role=ctx.user.role_code,
@@ -459,7 +499,9 @@ def export_report_csv(
     )
     db.commit()
 
-    filename = f"report-{kind}-{date_from}-{date_to}.csv"
+    filename = f"report-{kind}-{date_from}-{date_to}.{fmt}"
+    if fmt == "xlsx":
+        return _xlsx_response(filename=filename, columns=REPORT_COLUMNS[kind], rows=all_items)
     return _csv_response(filename=filename, columns=REPORT_COLUMNS[kind], rows=all_items)
 
 
@@ -504,9 +546,20 @@ def enqueue_report_export_run(
     team_id: int | None = Query(default=None, description="Team ID (optional)."),
     date_from: date | None = Query(default=None, description="Start date YYYY-MM-DD (inclusive)."),
     date_to: date | None = Query(default=None, description="End date YYYY-MM-DD (inclusive)."),
+    format: str = Query(default="csv", description="Export format (csv or xlsx)"),
     ctx: AuthContext = Depends(require_permission("reports.export")),
     db: OrmSession = Depends(get_db),
 ) -> ReportRunOut:
+    fmt = format.lower()
+    if fmt not in {"csv", "xlsx"}:
+        raise ProblemError(
+            status=400,
+            code="invalid_report_filter",
+            detail="Invalid report filters.",
+            errors=[
+                {"field": "format", "code": "invalid", "message": "Format must be csv or xlsx"}
+            ],
+        )
     admin_ops.ensure_runtime_flag(
         db, "reports_export_enabled", "Report exports are disabled by an administrator."
     )
@@ -525,6 +578,7 @@ def enqueue_report_export_run(
         "team_id": team_id,
         "date_from": date_from.isoformat() if date_from else None,
         "date_to": date_to.isoformat() if date_to else None,
+        "format": fmt,
     }
     job = enqueue_job(
         db,

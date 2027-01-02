@@ -11,6 +11,7 @@ import {
   type RuntimeSettings,
   type AdminSession,
 } from "../api/admin";
+import { complianceApi, type PermissionMatrix } from "../api/compliance";
 import { Alert } from "../components/Alert";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
@@ -31,6 +32,11 @@ export function AdminCenterPage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [runtime, setRuntime] = useState<RuntimeSettings | null>(null);
   const [sessions, setSessions] = useState<AdminSession[]>([]);
+  const [matrix, setMatrix] = useState<PermissionMatrix | null>(null);
+  const [complianceLoading, setComplianceLoading] = useState(true);
+  const [complianceError, setComplianceError] = useState<string | null>(null);
+  const [complianceNotice, setComplianceNotice] = useState<string | null>(null);
+  const [complianceBusy, setComplianceBusy] = useState(false);
 
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
@@ -62,6 +68,37 @@ export function AdminCenterPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await complianceApi.permissionMatrix();
+        if (!cancelled) {
+          if (res.ok) setMatrix(res.data);
+        }
+      } catch {
+        // Permission matrix is optional on initial render; surfaced on demand.
+      } finally {
+        if (!cancelled) setComplianceLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  async function downloadCompliancePack() {
+    setComplianceBusy(true);
+    setComplianceError(null);
+    setComplianceNotice(null);
+    try {
+      await complianceApi.downloadPack();
+      setComplianceNotice(s.complianceExported);
+    } catch (err) {
+      setComplianceError(err instanceof Error ? err.message : s.complianceExportError);
+    } finally {
+      setComplianceBusy(false);
+    }
+  }
 
   async function run(action: () => Promise<{ ok: true } | { ok: false; error: { detail?: string } }>, success?: string) {
     setBusy(true);
@@ -287,6 +324,43 @@ export function AdminCenterPage() {
                     <td>{sess.expires_at}</td>
                     <td>{sess.ip || s.none}</td>
                     <td><button className="ls-button ls-button--ghost ls-button--sm" type="button" disabled={busy} onClick={() => void run(() => adminApi.revokeSession(sess.id), s.saved)}>{s.revoke}</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="ls-panel">
+        <div className="ls-flex-between ls-mb-2">
+          <div>
+            <h3 className="ls-panel__title">{s.complianceTitle}</h3>
+            <p className="ls-muted" style={{ margin: "4px 0 0" }}>{s.complianceSubtitle}</p>
+          </div>
+          <button className="ls-button ls-button--primary ls-button--sm" type="button" disabled={complianceBusy} onClick={() => void downloadCompliancePack()}>
+            {complianceBusy ? s.complianceExporting : s.complianceExport}
+          </button>
+        </div>
+        {complianceError ? <Alert kind="error">{complianceError}</Alert> : null}
+        {complianceNotice ? <Alert kind="success">{complianceNotice}</Alert> : null}
+        <h4>{s.permissionsMatrix}</h4>
+        {complianceLoading ? <p className="ls-muted">{s.complianceLoading}</p> : !matrix ? <p className="ls-muted">{s.complianceNoData}</p> : (
+          <div className="ls-table-wrap">
+            <table className="ls-table">
+              <thead>
+                <tr>
+                  <th>{s.permission}</th>
+                  {matrix.roles.map((role) => <th key={role.code}>{role.name}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {matrix.permissions.map((cell) => (
+                  <tr key={cell.cell}>
+                    <td>{cell.cell}</td>
+                    {matrix.roles.map((role) => (
+                      <td key={role.code}>{cell.roles.includes(role.code) ? "✓" : "—"}</td>
+                    ))}
                   </tr>
                 ))}
               </tbody>

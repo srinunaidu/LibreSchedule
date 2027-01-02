@@ -903,7 +903,7 @@ export function ScheduleDetailPage() {
                 {solverActionBusy === "what-if" ? strings.schedules.runningWhatIf : strings.schedules.runWhatIf}
               </Button>
             </div>
-            <div style={{ marginTop: 8, fontSize: 13 }} className="ls-muted">
+            <div style={{ marginTop: 8, fontSize: 12 }} className="ls-muted">
               <div><strong>{strings.schedules.actionsSource}</strong> {strings.schedules.actionsSourceValue} <strong>{strings.schedules.actionsLockBehavior}</strong> {strings.schedules.actionsLockBehaviorValue} <strong>{strings.schedules.actionsWhatIf}</strong> {strings.schedules.actionsWhatIfValue}</div>
             </div>
           </section>
@@ -929,7 +929,7 @@ export function ScheduleDetailPage() {
                   {infeasible ? <p style={{ color: "#b45309" }}>{strings.schedules.solverInfeasible} {run?.error_summary ? `(${run.error_summary})` : ""}</p> : null}
                   {fallback ? <p>{strings.schedules.useFallback}</p> : null}
                   {whatIf && baseline ? (
-                    <div className="ls-muted" style={{ fontSize: 13 }}>
+                    <div className="ls-muted" style={{ fontSize: 12 }}>
                       <div><strong>{strings.schedules.whatIfBaseline}</strong> {`assigned ${String(baseline.assigned_count ?? "?")}, open ${String(baseline.open_shift_count ?? "?")}`}</div>
                       <div><strong>{strings.schedules.whatIfResult}</strong> {`assigned ${String(meta.assigned_count ?? "?")}, open ${String(meta.open_shift_count ?? "?")}, shortfall ${String(meta.shortfall_total ?? "?")}`}</div>
                       {delta ? <div><strong>{strings.schedules.whatIfDelta}</strong> {`assigned ${String(delta.assigned_count ?? "?")}, open ${String(delta.open_shift_count ?? "?")}`}</div> : null}

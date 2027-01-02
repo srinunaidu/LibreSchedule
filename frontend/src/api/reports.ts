@@ -66,6 +66,30 @@ export type ReportRun = {
 
 export type ReportRunList = { items: ReportRun[]; total: number; limit: number; offset: number };
 
+export type AnalyticsSiteRow = {
+  site_id: number;
+  site_code: string;
+  site_name: string;
+  employees: number;
+  teams: number;
+  published_schedules: number;
+  assignments: number;
+  assigned_shifts: number;
+  open_shifts: number;
+  fill_rate_pct: number | null;
+  scheduled_hours: number;
+  overtime_hours: number;
+  absence_days: number;
+};
+
+export type AnalyticsOverview = {
+  date_from: string;
+  date_to: string;
+  generated_at: string;
+  items: AnalyticsSiteRow[];
+  totals: Record<string, number | null>;
+};
+
 async function raw(method: string, path: string, body?: unknown, token?: string): Promise<{ data?: any; error?: unknown; response: Response }> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -84,8 +108,12 @@ export const reportsApi = {
     return rawGet(path).then((r) => toResult(r as any) as any);
   },
 
-  async exportCsv(kind: ReportKind, filters: Omit<ReportFilters, "page" | "page_size">): Promise<void> {
-    const path = `/api/v1/reports/${kind}/export${qs({ ...filters, format: "csv" } as any)}`;
+  async exportCsv(
+    kind: ReportKind,
+    filters: Omit<ReportFilters, "page" | "page_size">,
+    format: "csv" | "xlsx" = "csv",
+  ): Promise<void> {
+    const path = `/api/v1/reports/${kind}/export${qs({ ...filters, format } as any)}`;
     const res = await fetch(path, { method: "GET", credentials: "same-origin" });
     if (!res.ok) {
       const text = await res.text();
@@ -104,7 +132,7 @@ export const reportsApi = {
     a.href = url;
     const cd = res.headers.get("content-disposition") || "";
     const m = cd.match(/filename="([^"]+)"/);
-    a.download = m?.[1] || `report-${kind}.csv`;
+    a.download = m?.[1] || `report-${kind}.${format}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -117,11 +145,23 @@ export const reportsApi = {
     return toResult((await raw("GET", `/api/v1/reports/runs?${q.toString()}`)) as any) as any;
   },
 
-  enqueueRun(kind: ReportKind, filters: Omit<ReportFilters, "page" | "page_size">): Promise<ApiResult<ReportRun>> {
+  enqueueRun(
+    kind: ReportKind,
+    filters: Omit<ReportFilters, "page" | "page_size">,
+    format: "csv" | "xlsx" = "csv",
+  ): Promise<ApiResult<ReportRun>> {
     return withCsrf(async (token) => {
-      const path = `/api/v1/reports/${kind}/runs${qs(filters as any)}`;
+      const path = `/api/v1/reports/${kind}/runs${qs({ ...filters, format } as any)}`;
       return toResult((await raw("POST", path, undefined, token)) as any) as any;
     });
+  },
+
+  async analyticsOverview(
+    dateFrom?: string,
+    dateTo?: string,
+  ): Promise<ApiResult<AnalyticsOverview>> {
+    const path = `/api/v1/reports/analytics/overview${qs({ date_from: dateFrom, date_to: dateTo } as any)}`;
+    return toResult((await rawGet(path)) as any) as any;
   },
 
   async downloadRun(runId: number): Promise<void> {

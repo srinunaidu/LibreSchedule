@@ -170,6 +170,36 @@ components:
       - active
       title: AdminSessionOut
       type: object
+    AnalyticsOverviewOut:
+      properties:
+        date_from:
+          title: Date From
+          type: string
+        date_to:
+          title: Date To
+          type: string
+        generated_at:
+          format: date-time
+          title: Generated At
+          type: string
+        items:
+          items:
+            additionalProperties: true
+            type: object
+          title: Items
+          type: array
+        totals:
+          additionalProperties: true
+          title: Totals
+          type: object
+      required:
+      - date_from
+      - date_to
+      - generated_at
+      - items
+      - totals
+      title: AnalyticsOverviewOut
+      type: object
     AnnouncementIn:
       properties:
         audience_role:
@@ -4765,6 +4795,38 @@ components:
       - shift_template_id
       title: PatternSlotOut
       type: object
+    PermissionCellOut:
+      properties:
+        cell:
+          title: Cell
+          type: string
+        roles:
+          items:
+            type: string
+          title: Roles
+          type: array
+      required:
+      - cell
+      - roles
+      title: PermissionCellOut
+      type: object
+    PermissionMatrixOut:
+      properties:
+        permissions:
+          items:
+            $ref: '#/components/schemas/PermissionCellOut'
+          title: Permissions
+          type: array
+        roles:
+          items:
+            $ref: '#/components/schemas/RoleMatrixRoleOut'
+          title: Roles
+          type: array
+      required:
+      - roles
+      - permissions
+      title: PermissionMatrixOut
+      type: object
     PresetApplyIn:
       properties:
         preset:
@@ -5194,6 +5256,24 @@ components:
       - maintenance_mode
       - confirmation_phrase
       title: RestoreRequiresOut
+      type: object
+    RoleMatrixRoleOut:
+      properties:
+        code:
+          title: Code
+          type: string
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        name:
+          title: Name
+          type: string
+      required:
+      - code
+      - name
+      title: RoleMatrixRoleOut
       type: object
     RuntimeIn:
       properties:
@@ -7455,6 +7535,19 @@ paths:
       tags:
       - admin
       x-permission: announcements.write
+  /api/v1/admin/compliance/pack:
+    get:
+      operationId: compliance_pack_export
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+      summary: Download a JSON compliance pack (Admin)
+      tags:
+      - admin-compliance
+      x-permission: compliance.export
   /api/v1/admin/data-quality:
     get:
       operationId: admin_data_quality_get
@@ -7635,6 +7728,20 @@ paths:
       tags:
       - admin
       x-permission: admin_overview.read
+  /api/v1/admin/permissions/matrix:
+    get:
+      operationId: permissions_matrix_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionMatrixOut'
+          description: Successful Response
+      summary: List roles and permission matrix (Admin)
+      tags:
+      - admin-compliance
+      x-permission: roles.read
   /api/v1/admin/runtime:
     get:
       operationId: admin_runtime_get
@@ -14468,6 +14575,49 @@ paths:
       tags:
       - reports
       x-permission: reports.read
+  /api/v1/reports/analytics/overview:
+    get:
+      operationId: reports_analytics_overview
+      parameters:
+      - description: Start date YYYY-MM-DD
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD
+          title: Date From
+      - description: End date YYYY-MM-DD
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD
+          title: Date To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsOverviewOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Multi-site analytics overview (published schedules only)
+      tags:
+      - reports
+      x-permission: reports.read
   /api/v1/reports/coverage:
     get:
       operationId: reports_coverage
@@ -14989,6 +15139,15 @@ paths:
           - type: 'null'
           description: End date YYYY-MM-DD (inclusive).
           title: Date To
+      - description: Export format (csv or xlsx)
+        in: query
+        name: format
+        required: false
+        schema:
+          default: csv
+          description: Export format (csv or xlsx)
+          title: Format
+          type: string
       responses:
         '201':
           content:

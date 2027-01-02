@@ -56,6 +56,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/compliance/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a JSON compliance pack (Admin) */
+        get: operations["compliance_pack_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/data-quality": {
         parameters: {
             query?: never;
@@ -150,6 +167,23 @@ export interface paths {
         };
         /** Admin overview counts */
         get: operations["admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/permissions/matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List roles and permission matrix (Admin) */
+        get: operations["permissions_matrix_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2838,6 +2872,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Multi-site analytics overview (published schedules only) */
+        get: operations["reports_analytics_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/coverage": {
         parameters: {
             query?: never;
@@ -4135,6 +4186,26 @@ export interface components {
             user_email: string;
             /** User Id */
             user_id: number;
+        };
+        /** AnalyticsOverviewOut */
+        AnalyticsOverviewOut: {
+            /** Date From */
+            date_from: string;
+            /** Date To */
+            date_to: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Items */
+            items: {
+                [key: string]: unknown;
+            }[];
+            /** Totals */
+            totals: {
+                [key: string]: unknown;
+            };
         };
         /** AnnouncementIn */
         AnnouncementIn: {
@@ -6533,6 +6604,20 @@ export interface components {
             /** Weekday */
             weekday: number;
         };
+        /** PermissionCellOut */
+        PermissionCellOut: {
+            /** Cell */
+            cell: string;
+            /** Roles */
+            roles: string[];
+        };
+        /** PermissionMatrixOut */
+        PermissionMatrixOut: {
+            /** Permissions */
+            permissions: components["schemas"]["PermissionCellOut"][];
+            /** Roles */
+            roles: components["schemas"]["RoleMatrixRoleOut"][];
+        };
         /** PresetApplyIn */
         PresetApplyIn: {
             /**
@@ -6775,6 +6860,15 @@ export interface components {
             confirmation_phrase: string;
             /** Maintenance Mode */
             maintenance_mode: boolean;
+        };
+        /** RoleMatrixRoleOut */
+        RoleMatrixRoleOut: {
+            /** Code */
+            code: string;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
         };
         /** RuntimeIn */
         RuntimeIn: {
@@ -8050,6 +8144,26 @@ export interface operations {
             };
         };
     };
+    compliance_pack_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     admin_data_quality_get: {
         parameters: {
             query?: never;
@@ -8216,6 +8330,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOverviewOut"];
+                };
+            };
+        };
+    };
+    permissions_matrix_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionMatrixOut"];
                 };
             };
         };
@@ -14662,6 +14796,40 @@ export interface operations {
             };
         };
     };
+    reports_analytics_overview: {
+        parameters: {
+            query?: {
+                /** @description Start date YYYY-MM-DD */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD */
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reports_coverage: {
         parameters: {
             query?: {
@@ -14939,6 +15107,8 @@ export interface operations {
                 date_from?: string | null;
                 /** @description End date YYYY-MM-DD (inclusive). */
                 date_to?: string | null;
+                /** @description Export format (csv or xlsx) */
+                format?: string;
             };
             header?: never;
             path: {

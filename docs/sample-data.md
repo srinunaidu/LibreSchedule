@@ -83,3 +83,22 @@ There is no reset flag (to avoid deleting non-sample data). Preferred rollback i
 5. Optionally `time_off_types` (`VACATION`, `SICK`), `skills` (`FIRST_AID`, `FORKLIFT`, `CUSTOMER_SERVICE`), and the preset entities only if nothing else uses them
 
 Never drop roles/users or edit admin credentials as part of cleanup.
+
+
+## Validation workforce loader
+
+For validation/demo environments that need at least 500 realistic employees, use the dedicated idempotent loader instead of the generic demo seeder:
+
+```bash
+# dry-run (transaction rolled back)
+docker compose -p libreschedule-prod --env-file /opt/libreschedule/env/prod.env \
+  -f deploy/docker-compose.yml exec api \
+  python -m libreschedule.validation_employees --count 500
+
+# apply
+docker compose -p libreschedule-prod --env-file /opt/libreschedule/env/prod.env \
+  -f deploy/docker-compose.yml exec api \
+  python -m libreschedule.validation_employees --apply --count 500
+```
+
+It updates `SAMPLE-0001..NNNN` in place with unique realistic names, unique `@openschedule.in` work emails, two operational sites (Bengaluru/Mumbai, `Asia/Kolkata`), six site teams, five job roles, eight skills (3 per employee), contracted/max weekly hours, and seniority dates. Reruns update the same rows without duplicating employees, teams, roles, or skills. It never touches users, passwords, schedules, or environment files.

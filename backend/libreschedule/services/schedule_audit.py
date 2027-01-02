@@ -50,17 +50,15 @@ def _iso_dt(value: datetime) -> str:
 
 
 def hash_payload(row: ScheduleEditAudit) -> dict[str, Any]:
+    # FK-backed snapshot columns are excluded because ON DELETE SET NULL may
+    # clear them later; immutable snapshots live in before/after.
     return {
-        "schedule_id": row.schedule_id,
-        "site_id": row.site_id,
         "week_start": row.week_start.isoformat() if row.week_start else None,
-        "assignment_id": row.assignment_id,
         "edit_date": row.edit_date.isoformat() if row.edit_date else None,
         "action": row.action,
         "reason": row.reason,
         "before": row.before,
         "after": row.after,
-        "actor_user_id": row.actor_user_id,
         "actor_role": row.actor_role,
         "ip": str(row.ip) if row.ip is not None else None,
         "user_agent": row.user_agent,

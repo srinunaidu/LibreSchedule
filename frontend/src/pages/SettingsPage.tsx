@@ -24,7 +24,8 @@ type KeyName =
   | "reports.defaults"
   | "overtime.rules"
   | "update_check"
-  | "backup";
+  | "backup"
+  | "compliance";
 
 const GROUPS: { id: string; label: string; keys: KeyName[] }[] = [
   { id: "org", label: strings.settingsPage.groups.organization, keys: ["org", "workweek"] },
@@ -32,6 +33,7 @@ const GROUPS: { id: string; label: string; keys: KeyName[] }[] = [
   { id: "forecast", label: strings.settingsPage.groups.forecasting, keys: ["forecast.defaults", "forecast.model_selection"] },
   { id: "automation", label: strings.settingsPage.groups.automation, keys: ["automation.defaults", "reports.defaults"] },
   { id: "system", label: strings.settingsPage.groups.system, keys: ["overtime.rules", "update_check", "backup"] },
+  { id: "compliance", label: strings.settingsPage.groups.compliance, keys: ["compliance"] },
 ];
 
 function sectionLabel(key: KeyName): string {
@@ -59,6 +61,8 @@ function sectionLabel(key: KeyName): string {
       return s.updateCheck;
     case "backup":
       return s.backup;
+    case "compliance":
+      return s.compliance;
   }
 }
 
@@ -251,7 +255,7 @@ function SectionCard({
       if (typeof value.global_model_id === "string") value.global_model_id = value.global_model_id.trim();
     }
     // Coerce numeric fields
-    const intFields = ["horizon_weeks", "publish_lead_days", "solver_time_cap_seconds", "retention_days", "interval_minutes"];
+    const intFields = ["horizon_weeks", "publish_lead_days", "solver_time_cap_seconds", "retention_days", "interval_minutes", "audit_retention_days"];
     for (const f of intFields) {
       if (f in value && value[f] !== "" && value[f] !== null && value[f] !== undefined) {
         const n = Number(value[f]);
@@ -270,7 +274,7 @@ function SectionCard({
       }
     }
     // booleans
-    for (const f of ["seventh_day", "enabled", "enabled_by_default", "include_headers"]) {
+    for (const f of ["seventh_day", "enabled", "enabled_by_default", "include_headers", "legal_hold", "export_include_metadata"]) {
       if (f in value && typeof value[f] !== "boolean") {
         value[f] = value[f] === "true" || value[f] === true;
       }
@@ -445,6 +449,7 @@ function SectionCard({
             {f.default_format}
             <select value={draft.default_format ?? "csv"} onChange={(e) => setField("default_format", e.target.value)} disabled={disabled}>
               <option value="csv">{v.csv}</option>
+              <option value="xlsx">{v.xlsx}</option>
             </select>
           </label>
           <label className="ls-checkbox">
@@ -525,6 +530,32 @@ function SectionCard({
           <label>
             {f.path}
             <input value={draft.path ?? ""} onChange={(e) => setField("path", e.target.value)} disabled={disabled} />
+          </label>
+        </div>
+      )}
+      {key === "compliance" && (
+        <div className="form-grid">
+          <label>
+            {f.audit_retention_days}
+            <input type="number" min={30} max={3650} value={draft.audit_retention_days ?? ""} onChange={(e) => setField("audit_retention_days", e.target.value)} disabled={disabled} />
+          </label>
+          <label className="ls-checkbox">
+            <input
+              type="checkbox"
+              checked={Boolean(draft.legal_hold)}
+              onChange={(e) => setField("legal_hold", e.target.checked)}
+              disabled={disabled}
+            />
+            <span>{f.legal_hold}</span>
+          </label>
+          <label className="ls-checkbox">
+            <input
+              type="checkbox"
+              checked={Boolean(draft.export_include_metadata ?? true)}
+              onChange={(e) => setField("export_include_metadata", e.target.checked)}
+              disabled={disabled}
+            />
+            <span>{f.export_include_metadata}</span>
           </label>
         </div>
       )}

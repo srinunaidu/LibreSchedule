@@ -12,6 +12,7 @@ from libreschedule.api.v1 import (
     auth,
     availability,
     backups,
+    compliance,
     demand,
     forecasts,
     holidays,
@@ -65,4 +66,5 @@ api_router.include_router(backups.router)
 api_router.include_router(system.router)
 api_router.include_router(imports.router)
 api_router.include_router(admin.router)
+api_router.include_router(compliance.router)
 api_router.include_router(admin.me_router)
