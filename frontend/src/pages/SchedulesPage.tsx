@@ -69,7 +69,18 @@ export function SchedulesPage() {
 
   return (
     <div className="ls-page-stack">
-      <PageHeader title={strings.schedules.title} description={strings.schedules.subtitle} />
+      <PageHeader
+        title={strings.schedules.title}
+        description={strings.schedules.subtitle}
+        actions={
+          <Link
+            className="ls-button ls-button--secondary"
+            to={`/schedules/view${siteId || weekStart ? `?${new URLSearchParams({ ...(siteId ? { site_id: siteId } : {}), ...(weekStart ? { week_start: weekStart } : {}) }).toString()}` : ""}`}
+          >
+            {strings.scheduleView.viewWeek}
+          </Link>
+        }
+      />
 
       {error ? <Alert kind="error">{error}</Alert> : null}
 

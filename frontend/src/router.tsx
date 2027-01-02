@@ -125,6 +125,9 @@ const HolidaysPage = lazy(() =>
 const SchedulesPage = lazy(() =>
   import("./pages/SchedulesPage").then((m) => ({ default: m.SchedulesPage })),
 );
+const ScheduleWeekViewPage = lazy(() =>
+  import("./pages/ScheduleWeekViewPage").then((m) => ({ default: m.ScheduleWeekViewPage })),
+);
 
 const ReportsPage = lazy(() =>
   import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })),
@@ -220,6 +223,7 @@ export const router = createBrowserRouter([
           { path: "/demand", element: deferred(DemandGridPage) },
           { path: "/forecast", element: deferred(ForecastPage) },
           { path: "/schedules", element: deferred(SchedulesPage) },
+          { path: "/schedules/view", element: deferred(ScheduleWeekViewPage) },
           { path: "/schedules/:scheduleId", element: deferred(ScheduleDetailPage) },
           { path: "/reports", element: deferred(ReportsPage) },
           { path: "/settings", element: deferred(SettingsPage) },

@@ -84,6 +84,7 @@ const ADMIN_GROUPS: NavGroup[] = [
       { to: "/demand", label: N.demand, icon: IconChart },
       { to: "/forecast", label: N.forecast, icon: IconActivity },
       { to: "/schedules", label: N.schedules, icon: IconCalendar },
+      { to: "/schedules/view", label: N.scheduleView, icon: IconCalendar },
       { to: "/reports", label: N.reports, icon: IconChart },
     ],
   },

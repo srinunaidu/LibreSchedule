@@ -1,0 +1,526 @@
+// SPDX-License-Identifier: Apache-2.0
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+
+import { orgApi } from "../api/org";
+import { schedulesApi, type Schedule, type ScheduleAssignment } from "../api/schedules";
+import { workforceApi } from "../api/workforce";
+import { Alert } from "../components/Alert";
+import { EmptyState } from "../components/EmptyState";
+import { LoadingState } from "../components/LoadingState";
+import { PageHeader } from "../components/PageHeader";
+import { Badge, Button } from "../components/ui";
+import { strings } from "../i18n/strings";
+import {
+  dayLabel,
+  employeeName,
+  templateLabel,
+  weekDays,
+  type EmployeeRef,
+  type ShiftTemplateRef,
+} from "./scheduleEditorUtils";
+
+type Opt = { id: number; name: string; code?: string; site_id?: number; color?: string | null };
+
+function isoMonday(d: Date): string {
+  const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = x.getUTCDay() || 7; // Mon=1..Sun=7
+  if (day !== 1) x.setUTCDate(x.getUTCDate() - (day - 1));
+  return x.toISOString().slice(0, 10);
+}
+
+function addDays(iso: string, days: number): string {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function fmtTime(v: unknown): string {
+  if (typeof v !== "string" || !v) return "";
+  // HH:MM:SS or HH:MM
+  const m = v.match(/^(\d{2}:\d{2})/);
+  return m ? m[1] : v;
+}
+
+function timeRange(t: ShiftTemplateRef | undefined): string {
+  if (!t) return "";
+  const s = fmtTime(t.start_time);
+  const e = fmtTime(t.end_time);
+  if (s && e) return `${s}–${e}`;
+  return s || e || "";
+}
+
+const PALETTE = [
+  "#1f77b4",
+  "#2ca02c",
+  "#d97706",
+  "#7c3aed",
+  "#0f766e",
+  "#c2410c",
+  "#2563eb",
+  "#be185d",
+  "#4d7c0f",
+  "#0891b2",
+  "#9333ea",
+  "#b45309",
+];
+
+function colorForTemplate(id: number): string {
+  const n = Math.abs(Number(id) || 0);
+  return PALETTE[n % PALETTE.length];
+}
+
+function contrastText(hex: string): string {
+  const h = hex.replace("#", "");
+  if (h.length !== 6) return "#1b2a3a";
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  return yiq >= 140 ? "#1b2a3a" : "#ffffff";
+}
+
+export function ScheduleWeekViewPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const todayMonday = useMemo(() => isoMonday(new Date()), []);
+
+  const siteId = searchParams.get("site_id") ?? "";
+  const weekStart = searchParams.get("week_start") || todayMonday;
+  const teamId = searchParams.get("team_id") ?? "";
+  const status = searchParams.get("status") || "published";
+
+  const [sites, setSites] = useState<Opt[]>([]);
+  const [teams, setTeams] = useState<Opt[]>([]);
+  const [employees, setEmployees] = useState<EmployeeRef[]>([]);
+  const [templates, setTemplates] = useState<ShiftTemplateRef[]>([]);
+  const [roles, setRoles] = useState<Opt[]>([]);
+  const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const [assignments, setAssignments] = useState<ScheduleAssignment[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [bootstrapped, setBootstrapped] = useState(false);
+
+  const days = useMemo(() => weekDays(weekStart), [weekStart]);
+
+  function updateParams(patch: Record<string, string>) {
+    const next = new URLSearchParams(searchParams);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    // always keep explicit defaults stable
+    if (!next.get("week_start")) next.set("week_start", todayMonday);
+    if (!next.get("status")) next.set("status", "published");
+    setSearchParams(next, { replace: true });
+  }
+
+  // Bootstrap reference data (sites/teams/roles/templates). Employees loaded per site.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [sitesRes, teamsRes, rolesRes, tmplRes] = await Promise.all([
+        orgApi.list("sites", { page: 1, page_size: 200, include_archived: false }),
+        orgApi.list("teams", { page: 1, page_size: 500, include_archived: false }),
+        orgApi.list("job-roles", { page: 1, page_size: 500, include_archived: false }),
+        orgApi.list("shift-templates", { page: 1, page_size: 500, include_archived: false }),
+      ]);
+      if (cancelled) return;
+      const siteItems = sitesRes.ok ? (sitesRes.data.items as Opt[]) : [];
+      setSites(siteItems);
+      setTeams(teamsRes.ok ? (teamsRes.data.items as Opt[]) : []);
+      setRoles(rolesRes.ok ? (rolesRes.data.items as Opt[]) : []);
+      setTemplates(tmplRes.ok ? (tmplRes.data.items as unknown as ShiftTemplateRef[]) : []);
+
+      // Default site if missing
+      if (!searchParams.get("site_id") && siteItems.length > 0) {
+        const next = new URLSearchParams(searchParams);
+        next.set("site_id", String(siteItems[0].id));
+        if (!next.get("week_start")) next.set("week_start", todayMonday);
+        if (!next.get("status")) next.set("status", "published");
+        setSearchParams(next, { replace: true });
+      } else {
+        // ensure defaults are present in URL for shareability
+        const next = new URLSearchParams(searchParams);
+        let changed = false;
+        if (!next.get("week_start")) { next.set("week_start", todayMonday); changed = true; }
+        if (!next.get("status")) { next.set("status", "published"); changed = true; }
+        if (changed) setSearchParams(next, { replace: true });
+      }
+      setBootstrapped(true);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Load employees for selected site (or all). Re-load when site changes.
+  useEffect(() => {
+    if (!bootstrapped) return;
+    let cancelled = false;
+    (async () => {
+      const params: Record<string, unknown> = { page: 1, page_size: 500, include_archived: false };
+      if (siteId) params.site_id = Number(siteId);
+      const res = await workforceApi.listEmployees(params);
+      if (cancelled) return;
+      if (res.ok) setEmployees(res.data.items as unknown as EmployeeRef[]);
+      else setEmployees([]);
+    })();
+    return () => { cancelled = true; };
+  }, [bootstrapped, siteId]);
+
+  // Load schedule + assignments for site/week/status.
+  useEffect(() => {
+    if (!bootstrapped) return;
+    if (!siteId) {
+      setSchedule(null);
+      setAssignments([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      const listRes = await schedulesApi.list({ site_id: siteId, week_start: weekStart, status });
+      if (cancelled) return;
+      if (!listRes.ok) {
+        setError(listRes.error.detail ?? strings.scheduleView.loadError);
+        setSchedule(null);
+        setAssignments([]);
+        setLoading(false);
+        return;
+      }
+      // pick latest version for the week/status
+      const items = [...listRes.data.items].sort((a, b) => b.version - a.version || b.id - a.id);
+      const match = items[0] ?? null;
+      setSchedule(match);
+      if (!match) {
+        setAssignments([]);
+        setLoading(false);
+        return;
+      }
+      const aRes = await schedulesApi.listAssignments(match.id);
+      if (cancelled) return;
+      if (!aRes.ok) {
+        setError(aRes.error.detail ?? strings.scheduleView.loadError);
+        setAssignments([]);
+      } else {
+        setAssignments(aRes.data.items);
+      }
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [bootstrapped, siteId, weekStart, status]);
+
+  const templatesById = useMemo(() => {
+    const m = new Map<number, ShiftTemplateRef>();
+    for (const t of templates) m.set(Number(t.id), t);
+    return m;
+  }, [templates]);
+
+  const rolesById = useMemo(() => {
+    const m = new Map<number, Opt>();
+    for (const r of roles) m.set(Number(r.id), r);
+    return m;
+  }, [roles]);
+
+  const filteredTeams = useMemo(() => {
+    if (!siteId) return teams;
+    return teams.filter((t) => String(t.site_id ?? "") === String(siteId));
+  }, [teams, siteId]);
+
+  // Employees scoped to team/site. Keep stable ordering by name.
+  const visibleEmployees = useMemo(() => {
+    let rows = employees;
+    if (teamId) rows = rows.filter((e) => String(e.team_id ?? "") === String(teamId));
+    return [...rows].sort((a, b) => employeeName(a).localeCompare(employeeName(b)) || a.id - b.id);
+  }, [employees, teamId]);
+
+  // Build assignment index by employee/date and collect open-shift assignments.
+  const assignmentsByEmpDay = useMemo(() => {
+    const m = new Map<string, ScheduleAssignment[]>();
+    for (const a of assignments) {
+      const key = `${a.employee_id === null ? "open" : a.employee_id}|${a.date}`;
+      const arr = m.get(key) ?? [];
+      arr.push(a);
+      m.set(key, arr);
+    }
+    // stable by template then id
+    for (const arr of m.values()) arr.sort((a, b) => a.shift_template_id - b.shift_template_id || a.id - b.id);
+    return m;
+  }, [assignments]);
+
+  const openAssignmentsByDay = useMemo(() => {
+    const m = new Map<string, ScheduleAssignment[]>();
+    for (const d of days) m.set(d, assignmentsByEmpDay.get(`open|${d}`) ?? []);
+    return m;
+  }, [assignmentsByEmpDay, days]);
+
+  const hasAnyOpen = useMemo(() => days.some((d) => (openAssignmentsByDay.get(d) ?? []).length > 0), [days, openAssignmentsByDay]);
+
+  // Legend: templates that actually appear in the schedule (deterministic order).
+  const legendTemplates = useMemo(() => {
+    const seen = new Set<number>();
+    const out: ShiftTemplateRef[] = [];
+    for (const a of assignments) {
+      if (seen.has(a.shift_template_id)) continue;
+      seen.add(a.shift_template_id);
+      const t = templatesById.get(a.shift_template_id);
+      if (t) out.push(t);
+      else out.push({ id: a.shift_template_id, name: `Template #${a.shift_template_id}` });
+    }
+    out.sort((a, b) => templateLabel(a).localeCompare(templateLabel(b)) || a.id - b.id);
+    return out;
+  }, [assignments, templatesById]);
+
+  const statusOptions = [
+    { value: "published", label: strings.scheduleView.statusPublished },
+    { value: "draft", label: strings.scheduleView.statusDraft },
+    { value: "archived", label: strings.scheduleView.statusArchived },
+  ];
+
+  const siteName = sites.find((s) => String(s.id) === String(siteId))?.name;
+
+  function renderCell(as: ScheduleAssignment[]) {
+    if (as.length === 0) return <span className="ls-sv-empty">—</span>;
+    return (
+      <div className="ls-sv-cellstack">
+        {as.map((a) => {
+          const t = templatesById.get(a.shift_template_id);
+          const color = colorForTemplate(a.shift_template_id);
+          const fg = contrastText(color);
+          const label = t ? templateLabel(t) : `#${a.shift_template_id}`;
+          const range = timeRange(t);
+          const roleId = t?.required_skill_id ? null : null; // no direct role on template; role shown via employee/legend
+          void roleId;
+          return (
+            <div
+              key={a.id}
+              className="ls-sv-shift"
+              style={{ borderLeftColor: color, backgroundColor: `${color}1A` }}
+              title={`${label}${range ? ` ${range}` : ""}`}
+            >
+              <span className="ls-sv-shift__dot" style={{ backgroundColor: color, color: fg }} aria-hidden="true" />
+              <span className="ls-sv-shift__name">{label}</span>
+              {range ? <span className="ls-sv-shift__time">{range}</span> : null}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  // Determine if a role badge is available for an employee row.
+  function roleBadgeForEmployee(e: EmployeeRef): string | null {
+    const rid = e.role_id ?? e.job_role_id ?? null;
+    if (rid == null) return null;
+    const r = rolesById.get(Number(rid));
+    return r ? (r.name || r.code || `Role #${rid}`) : `Role #${rid}`;
+  }
+
+  return (
+    <div className="ls-page-stack">
+      <PageHeader
+        title={strings.scheduleView.title}
+        description={strings.scheduleView.subtitle}
+        actions={
+          schedule ? (
+            <Link className="ls-button ls-button--secondary" to={`/schedules/${schedule.id}`}>
+              {strings.scheduleView.openSchedule}
+            </Link>
+          ) : undefined
+        }
+      />
+
+      {error ? <Alert kind="error">{error}</Alert> : null}
+
+      <section className="ls-panel">
+        <div className="ls-sv-controls" aria-label={strings.scheduleView.title}>
+          <div className="ls-field">
+            <label className="ls-label" htmlFor="sv-site">{strings.scheduleView.site}</label>
+            <select
+              id="sv-site"
+              className="ls-select"
+              value={siteId}
+              onChange={(e) => {
+                updateParams({ site_id: e.target.value, team_id: "" });
+              }}
+            >
+              <option value="">{strings.scheduleView.noSites}</option>
+              {sites.map((s) => (
+                <option key={s.id} value={String(s.id)}>{s.name || `Site #${s.id}`}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="ls-field">
+            <label className="ls-label" htmlFor="sv-team">{strings.scheduleView.team}</label>
+            <select
+              id="sv-team"
+              className="ls-select"
+              value={teamId}
+              onChange={(e) => updateParams({ team_id: e.target.value })}
+            >
+              <option value="">{strings.scheduleView.allTeams}</option>
+              {filteredTeams.map((t) => (
+                <option key={t.id} value={String(t.id)}>{t.name || `Team #${t.id}`}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="ls-field">
+            <label className="ls-label" htmlFor="sv-status">{strings.scheduleView.status}</label>
+            <select
+              id="sv-status"
+              className="ls-select"
+              value={status}
+              onChange={(e) => updateParams({ status: e.target.value })}
+            >
+              {statusOptions.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="ls-field">
+            <label className="ls-label" htmlFor="sv-week">{strings.scheduleView.weekStart}</label>
+            <input
+              id="sv-week"
+              className="ls-input"
+              type="date"
+              value={weekStart}
+              onChange={(e) => updateParams({ week_start: e.target.value || todayMonday })}
+            />
+          </div>
+
+          <div className="ls-sv-weeknav" aria-label={strings.scheduleView.weekLabel.replace("{week}", weekStart)}>
+            <Button variant="secondary" size="sm" onClick={() => updateParams({ week_start: addDays(weekStart, -7) })}>
+              {strings.scheduleView.prevWeek}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => updateParams({ week_start: todayMonday })}>
+              {strings.scheduleView.thisWeek}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => updateParams({ week_start: addDays(weekStart, 7) })}>
+              {strings.scheduleView.nextWeek}
+            </Button>
+          </div>
+        </div>
+
+        <div className="ls-sv-meta" aria-live="polite">
+          <span className="ls-sv-meta__item">
+            <strong>{strings.scheduleView.weekLabel.replace("{week}", weekStart)}</strong>
+          </span>
+          {siteName ? <span className="ls-sv-meta__item">{siteName}</span> : null}
+          {schedule ? (
+            <span className="ls-sv-meta__item">
+              <Badge tone={schedule.status === "published" ? "success" : schedule.status === "archived" ? "neutral" : "warning"}>
+                {schedule.status}
+              </Badge>{" "}
+              <span>{strings.scheduleView.scheduleLabel
+                .replace("{id}", String(schedule.id))
+                .replace("{version}", String(schedule.version))
+                .replace("{status}", schedule.status)}</span>
+            </span>
+          ) : null}
+        </div>
+      </section>
+
+      {loading ? (
+        <LoadingState label={strings.scheduleView.loading} />
+      ) : !siteId ? (
+        <EmptyState message={strings.scheduleView.noSites} />
+      ) : !schedule ? (
+        <div className="ls-empty" role="status">
+          <p className="ls-empty__title">{strings.scheduleView.emptyTitle}</p>
+          <p className="ls-empty__message">{strings.scheduleView.empty}</p>
+        </div>
+      ) : (
+        <section className="ls-panel">
+          <div className="ls-sv-legend" aria-label={strings.scheduleView.legend} tabIndex={0}>
+            <span className="ls-sv-legend__title">{strings.scheduleView.legend}:</span>
+            <span className="ls-sv-legend__item">
+              <span className="ls-sv-shift__dot ls-sv-shift__dot--open" aria-hidden="true" />
+              {strings.scheduleView.legendOpen}
+            </span>
+            {legendTemplates.map((t) => {
+              const color = colorForTemplate(t.id);
+              return (
+                <span key={t.id} className="ls-sv-legend__item">
+                  <span className="ls-sv-shift__dot" style={{ backgroundColor: color }} aria-hidden="true" />
+                  <span>{templateLabel(t)}</span>
+                  {timeRange(t) ? <span className="ls-sv-legend__time">({timeRange(t)})</span> : null}
+                </span>
+              );
+            })}
+          </div>
+
+          <div className="ls-table-wrap" tabIndex={0} aria-label={strings.scheduleView.title}>
+            <table className="ls-table ls-sv-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="ls-sv-stickycol">{strings.scheduleView.colEmployee}</th>
+                  {days.map((d) => (
+                    <th scope="col" key={d}>
+                      <div className="ls-sv-dayhead">
+                        <span>{dayLabel(d)}</span>
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visibleEmployees.map((emp) => {
+                  const roleLabel = roleBadgeForEmployee(emp);
+                  return (
+                    <tr key={emp.id}>
+                      <th scope="row" className="ls-sv-stickycol ls-sv-emp">
+                        <div className="ls-sv-emp__name">{employeeName(emp)}</div>
+                        <div className="ls-sv-emp__meta">
+                          <span className="ls-sv-emp__id">#{emp.id}</span>
+                          {roleLabel ? <span className="ls-sv-role">{roleLabel}</span> : null}
+                        </div>
+                      </th>
+                      {days.map((d) => {
+                        const as = assignmentsByEmpDay.get(`${emp.id}|${d}`) ?? [];
+                        return (
+                          <td key={d} className="ls-sv-cell">
+                            {renderCell(as)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+
+                {hasAnyOpen ? (
+                  <tr className="ls-sv-openrow">
+                    <th scope="row" className="ls-sv-stickycol ls-sv-emp ls-sv-emp--open">
+                      <div className="ls-sv-emp__name">{strings.scheduleView.openShifts}</div>
+                      <div className="ls-sv-emp__meta">
+                        <span className="ls-sv-role ls-sv-role--open">{strings.scheduleView.legendOpen}</span>
+                      </div>
+                    </th>
+                    {days.map((d) => {
+                      const as = openAssignmentsByDay.get(d) ?? [];
+                      return (
+                        <td key={d} className="ls-sv-cell ls-sv-cell--open">
+                          {renderCell(as)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ) : null}
+
+                {visibleEmployees.length === 0 && !hasAnyOpen ? (
+                  <tr>
+                    <td colSpan={8} className="ls-sv-emptyrow">
+                      {strings.scheduleView.noAssignments}
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
