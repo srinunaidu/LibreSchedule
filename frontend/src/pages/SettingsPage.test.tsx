@@ -88,4 +88,31 @@ describe("SettingsPage (B07)", () => {
     fireEvent.click(screen.getByRole("button", { name: strings.settingsPage.smtp.sendTest }));
     expect(await screen.findByText("SMTP test failed: SMTPConnectionError")).toBeInTheDocument();
   });
+
+  it("renders new v0.6 sections and enforces admin/analyst edit states", async () => {
+    mocks.list.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        items: [
+          ...rows,
+          { key: "demand.defaults", value: { interval_minutes: 60, auto_generate_mode: "even_split" }, is_default: true, updated_by: null, updated_at: null },
+          { key: "forecast.model_selection", value: { global_model_id: "dow_median_trend", sites: {}, teams: {} }, is_default: true, updated_by: null, updated_at: null },
+          { key: "automation.defaults", value: { enabled_by_default: false, misfire_policy: "skip", default_timezone: null }, is_default: true, updated_by: null, updated_at: null },
+          { key: "reports.defaults", value: { default_format: "csv", include_headers: true, default_timezone: null }, is_default: true, updated_by: null, updated_at: null },
+        ],
+      },
+    });
+    const { view } = renderWithRouter(<SettingsPage />, { user: makeUser({ role_code: "admin" }) });
+    expect(await screen.findByText(strings.settingsPage.sections.demandDefaults)).toBeInTheDocument();
+    expect(screen.getByText(strings.settingsPage.sections.automationDefaults)).toBeInTheDocument();
+    expect(screen.getByText(strings.settingsPage.sections.reportsDefaults)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: strings.settingsPage.reset }).length).toBeGreaterThan(0);
+    view.unmount();
+
+    renderWithRouter(<SettingsPage />, { user: makeUser({ role_code: "analyst", email: "a@example.com" }) });
+    expect(await screen.findByText(strings.settingsPage.sections.demandDefaults)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.settingsPage.save })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.settingsPage.reset })).not.toBeInTheDocument();
+  });
 });

@@ -13,6 +13,7 @@ import {
 import { orgApi } from "../api/org";
 import { Alert } from "../components/Alert";
 import { PageHeader } from "../components/PageHeader";
+import { Link } from "react-router";
 import { Badge } from "../components/ui";
 import { strings } from "../i18n/strings";
 
@@ -253,7 +254,11 @@ export function ForecastPage() {
 
   return (
     <div className="ls-page-stack">
-      <PageHeader title={strings.forecast.title} description={strings.forecast.subtitle} />
+      <PageHeader
+        title={strings.forecast.title}
+        description={strings.forecast.subtitle}
+        actions={<Link className="ls-button ls-button--secondary" to="/settings#settings-forecast-model-selection">{strings.settingsPage.configure}</Link>}
+      />
 
       {notice ? (
         <div className="ls-alert ls-alert--success" role="status">

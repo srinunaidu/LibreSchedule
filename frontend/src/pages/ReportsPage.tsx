@@ -7,6 +7,7 @@ import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
+import { Link } from "react-router";
 import { strings } from "../i18n/strings";
 
 function problemText(p: { detail?: string | null; title?: string; message?: string } | null | undefined): string {
@@ -445,7 +446,7 @@ export function ReportsPage() {
 
   return (
     <div className="ls-page-stack">
-      <PageHeader title={strings.reports.title} description={strings.reports.subtitle} />
+      <PageHeader title={strings.reports.title} description={strings.reports.subtitle} actions={<Link className="ls-button ls-button--secondary" to="/settings#settings-reports-defaults">{strings.settingsPage.configure}</Link>} />
 
       <div className="ls-panel">
         <div className="ls-row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 12 }}>

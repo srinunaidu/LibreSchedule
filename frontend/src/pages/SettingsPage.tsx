@@ -17,21 +17,21 @@ type KeyName =
   | "org"
   | "workweek"
   | "schedule.defaults"
+  | "demand.defaults"
   | "forecast.defaults"
   | "forecast.model_selection"
+  | "automation.defaults"
+  | "reports.defaults"
   | "overtime.rules"
   | "update_check"
   | "backup";
 
-const KEYS: KeyName[] = [
-  "org",
-  "workweek",
-  "schedule.defaults",
-  "forecast.defaults",
-  "forecast.model_selection",
-  "overtime.rules",
-  "update_check",
-  "backup",
+const GROUPS: { id: string; label: string; keys: KeyName[] }[] = [
+  { id: "org", label: strings.settingsPage.groups.organization, keys: ["org", "workweek"] },
+  { id: "planning", label: strings.settingsPage.groups.planning, keys: ["schedule.defaults", "demand.defaults"] },
+  { id: "forecast", label: strings.settingsPage.groups.forecasting, keys: ["forecast.defaults", "forecast.model_selection"] },
+  { id: "automation", label: strings.settingsPage.groups.automation, keys: ["automation.defaults", "reports.defaults"] },
+  { id: "system", label: strings.settingsPage.groups.system, keys: ["overtime.rules", "update_check", "backup"] },
 ];
 
 function sectionLabel(key: KeyName): string {
@@ -43,10 +43,16 @@ function sectionLabel(key: KeyName): string {
       return s.workweek;
     case "schedule.defaults":
       return s.scheduleDefaults;
+    case "demand.defaults":
+      return s.demandDefaults;
     case "forecast.defaults":
       return s.forecastDefaults;
     case "forecast.model_selection":
       return s.forecastModelSelection;
+    case "automation.defaults":
+      return s.automationDefaults;
+    case "reports.defaults":
+      return s.reportsDefaults;
     case "overtime.rules":
       return s.overtimeRules;
     case "update_check":
@@ -79,6 +85,95 @@ function fieldError(problem: any): string {
   return t.unknownFieldError;
 }
 
+type MapEntry = { id: string; model: string };
+
+function toMapEntries(v: unknown): MapEntry[] {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return [];
+  return Object.entries(v as Record<string, unknown>).map(([id, model]) => ({
+    id,
+    model: typeof model === "string" ? model : "",
+  }));
+}
+
+function fromMapEntries(entries: MapEntry[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const e of entries) {
+    const id = e.id.trim();
+    const model = e.model.trim();
+    if (!id || !model) continue;
+    out[id] = model;
+  }
+  return out;
+}
+
+function MapEditor({
+  label,
+  entries,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  entries: MapEntry[];
+  onChange: (next: MapEntry[]) => void;
+  disabled: boolean;
+}) {
+  const f = strings.settingsPage.fields;
+  return (
+    <fieldset className="ls-fieldset">
+      <legend>{label}</legend>
+      {entries.length === 0 && <p className="ls-muted">"—"</p>}
+      {entries.map((entry, idx) => (
+        <div key={idx} className="form-grid ls-mb-2">
+          <label>
+            {f.scopeId}
+            <input
+              value={entry.id}
+              onChange={(e) => {
+                const next = entries.slice();
+                next[idx] = { ...entry, id: e.target.value };
+                onChange(next);
+              }}
+              disabled={disabled}
+            />
+          </label>
+          <label>
+            {f.modelId}
+            <input
+              value={entry.model}
+              onChange={(e) => {
+                const next = entries.slice();
+                next[idx] = { ...entry, model: e.target.value };
+                onChange(next);
+              }}
+              disabled={disabled}
+            />
+          </label>
+          {!disabled && (
+            <div className="ls-form-actions">
+              <button
+                type="button"
+                className="ls-button ls-button--secondary"
+                onClick={() => onChange(entries.filter((_, i) => i !== idx))}
+              >
+                {f.removeOverride}
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+      {!disabled && (
+        <button
+          type="button"
+          className="ls-button ls-button--secondary"
+          onClick={() => onChange([...entries, { id: "", model: "" }])}
+        >
+          {f.addOverride}
+        </button>
+      )}
+    </fieldset>
+  );
+}
+
 function SectionCard({
   row,
   isAdmin,
@@ -89,7 +184,6 @@ function SectionCard({
   onSaved: (next: SettingRow) => void;
 }) {
   const copy = strings.settingsPage;
-  const t = copy;
   const key = row.key as KeyName;
   const [draft, setDraft] = useState<Record<string, any>>(row.value || {});
   const [saving, setSaving] = useState(false);
@@ -100,10 +194,17 @@ function SectionCard({
     setDraft(row.value || {});
     setError(null);
     setNotice(null);
-  }, [row.key, row.value]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [row.key]);
 
   function setField(name: string, value: any) {
     setDraft((d) => ({ ...d, [name]: value }));
+  }
+
+  function reset() {
+    setDraft(row.value || {});
+    setError(null);
+    setNotice(null);
   }
 
   async function save(e: React.FormEvent) {
@@ -116,7 +217,7 @@ function SectionCard({
     if (key === "workweek" && typeof value.workdays === "string") {
       const parsed = parseWorkdays(value.workdays);
       if (!parsed) {
-        setError(t.unknownFieldError);
+        setError(copy.unknownFieldError);
         setSaving(false);
         return;
       }
@@ -124,7 +225,9 @@ function SectionCard({
     }
     if (key === "forecast.model_selection") {
       for (const mapField of ["sites", "teams"] as const) {
-        if (typeof value[mapField] === "string") {
+        if (Array.isArray(value[mapField])) {
+          value[mapField] = fromMapEntries(value[mapField] as MapEntry[]);
+        } else if (typeof value[mapField] === "string") {
           const raw = String(value[mapField]).trim();
           if (!raw) {
             value[mapField] = {};
@@ -148,7 +251,7 @@ function SectionCard({
       if (typeof value.global_model_id === "string") value.global_model_id = value.global_model_id.trim();
     }
     // Coerce numeric fields
-    const intFields = ["horizon_weeks", "publish_lead_days", "solver_time_cap_seconds", "retention_days"];
+    const intFields = ["horizon_weeks", "publish_lead_days", "solver_time_cap_seconds", "retention_days", "interval_minutes"];
     for (const f of intFields) {
       if (f in value && value[f] !== "" && value[f] !== null && value[f] !== undefined) {
         const n = Number(value[f]);
@@ -167,7 +270,7 @@ function SectionCard({
       }
     }
     // booleans
-    for (const f of ["seventh_day", "enabled"]) {
+    for (const f of ["seventh_day", "enabled", "enabled_by_default", "include_headers"]) {
       if (f in value && typeof value[f] !== "boolean") {
         value[f] = value[f] === "true" || value[f] === true;
       }
@@ -189,6 +292,7 @@ function SectionCard({
 
   const disabled = !isAdmin;
   const f = strings.settingsPage.fields;
+  const v = strings.settingsPage.values;
 
   return (
     <form className="ls-panel ls-form" onSubmit={save}>
@@ -249,6 +353,24 @@ function SectionCard({
           </label>
         </div>
       )}
+      {key === "demand.defaults" && (
+        <div className="form-grid">
+          <label>
+            {f.interval_minutes}
+            <select value={Number(draft.interval_minutes ?? 60)} onChange={(e) => setField("interval_minutes", Number(e.target.value))} disabled={disabled}>
+              <option value={30}>{v.minutes30}</option>
+              <option value={60}>{v.minutes60}</option>
+            </select>
+          </label>
+          <label>
+            {f.auto_generate_mode}
+            <select value={draft.auto_generate_mode ?? "even_split"} onChange={(e) => setField("auto_generate_mode", e.target.value)} disabled={disabled}>
+              <option value="even_split">{v.even_split}</option>
+              <option value="profile">{v.profile}</option>
+            </select>
+          </label>
+        </div>
+      )}
       {key === "forecast.defaults" && (
         <div className="form-grid">
           <label>
@@ -258,8 +380,8 @@ function SectionCard({
           <label>
             {f.method}
             <select value={draft.method ?? "dow_trend"} onChange={(e) => setField("method", e.target.value)} disabled={disabled}>
-              <option value="dow_trend">{strings.settingsPage.values.dow_trend}</option>
-              <option value="dow_median">{strings.settingsPage.values.dow_median}</option>
+              <option value="dow_trend">{v.dow_trend}</option>
+              <option value="dow_median">{v.dow_median}</option>
             </select>
           </label>
         </div>
@@ -274,24 +396,73 @@ function SectionCard({
               disabled={disabled}
             />
           </label>
-          <label>
-            {f.site_model_overrides}
-            <textarea
-              value={typeof draft.sites === "string" ? draft.sites : JSON.stringify(draft.sites ?? {}, null, 2)}
-              onChange={(e) => setField("sites", e.target.value)}
+          <MapEditor
+            label={f.site_model_overrides}
+            entries={Array.isArray(draft.sites) ? (draft.sites as MapEntry[]) : toMapEntries(draft.sites)}
+            onChange={(next) => setField("sites", next)}
+            disabled={disabled}
+          />
+          <MapEditor
+            label={f.team_model_overrides}
+            entries={Array.isArray(draft.teams) ? (draft.teams as MapEntry[]) : toMapEntries(draft.teams)}
+            onChange={(next) => setField("teams", next)}
+            disabled={disabled}
+          />
+        </div>
+      )}
+      {key === "automation.defaults" && (
+        <div className="form-grid">
+          <label className="ls-checkbox">
+            <input
+              type="checkbox"
+              checked={Boolean(draft.enabled_by_default)}
+              onChange={(e) => setField("enabled_by_default", e.target.checked)}
               disabled={disabled}
-              rows={3}
-              placeholder='{"1":"dow_median_trend"}'
             />
+            <span>{f.enabled_by_default}</span>
           </label>
           <label>
-            {f.team_model_overrides}
-            <textarea
-              value={typeof draft.teams === "string" ? draft.teams : JSON.stringify(draft.teams ?? {}, null, 2)}
-              onChange={(e) => setField("teams", e.target.value)}
+            {f.misfire_policy}
+            <select value={draft.misfire_policy ?? "skip"} onChange={(e) => setField("misfire_policy", e.target.value)} disabled={disabled}>
+              <option value="skip">{v.skip}</option>
+              <option value="run_once">{v.run_once}</option>
+            </select>
+          </label>
+          <label>
+            {f.default_timezone}
+            <input
+              value={draft.default_timezone ?? ""}
+              onChange={(e) => setField("default_timezone", e.target.value)}
               disabled={disabled}
-              rows={3}
-              placeholder='{"1":"dow_median_trend"}'
+              placeholder="UTC"
+            />
+          </label>
+        </div>
+      )}
+      {key === "reports.defaults" && (
+        <div className="form-grid">
+          <label>
+            {f.default_format}
+            <select value={draft.default_format ?? "csv"} onChange={(e) => setField("default_format", e.target.value)} disabled={disabled}>
+              <option value="csv">{v.csv}</option>
+            </select>
+          </label>
+          <label className="ls-checkbox">
+            <input
+              type="checkbox"
+              checked={Boolean(draft.include_headers ?? true)}
+              onChange={(e) => setField("include_headers", e.target.checked)}
+              disabled={disabled}
+            />
+            <span>{f.include_headers}</span>
+          </label>
+          <label>
+            {f.default_timezone}
+            <input
+              value={draft.default_timezone ?? ""}
+              onChange={(e) => setField("default_timezone", e.target.value)}
+              disabled={disabled}
+              placeholder="UTC"
             />
           </label>
         </div>
@@ -305,8 +476,8 @@ function SectionCard({
               onChange={(e) => setField("weekly_hours_threshold", e.target.value)}
               disabled={disabled}
             >
-              <option value="contracted">{strings.settingsPage.values.contracted}</option>
-              <option value="fixed">{strings.settingsPage.values.fixed}</option>
+              <option value="contracted">{v.contracted}</option>
+              <option value="fixed">{v.fixed}</option>
             </select>
           </label>
           <label>
@@ -317,27 +488,27 @@ function SectionCard({
             {f.daily_hours}
             <input type="number" step="0.25" min={0} max={24} value={draft.daily_hours ?? ""} onChange={(e) => setField("daily_hours", e.target.value)} disabled={disabled} />
           </label>
-          <label>
-            {f.seventh_day}
+          <label className="ls-checkbox">
             <input
               type="checkbox"
               checked={Boolean(draft.seventh_day)}
               onChange={(e) => setField("seventh_day", e.target.checked)}
               disabled={disabled}
             />
+            <span>{f.seventh_day}</span>
           </label>
         </div>
       )}
       {key === "update_check" && (
         <div className="form-grid">
-          <label>
-            {f.enabled}
+          <label className="ls-checkbox">
             <input
               type="checkbox"
               checked={Boolean(draft.enabled)}
               onChange={(e) => setField("enabled", e.target.checked)}
               disabled={disabled}
             />
+            <span>{f.enabled}</span>
           </label>
           <label>
             {f.repo}
@@ -364,6 +535,9 @@ function SectionCard({
         <div className="ls-form-actions">
           <button className="ls-button ls-button--primary" type="submit" disabled={saving}>
             {saving ? copy.saving : copy.save}
+          </button>
+          <button className="ls-button ls-button--secondary" type="button" onClick={reset} disabled={saving}>
+            {copy.reset}
           </button>
         </div>
       )}
@@ -501,7 +675,6 @@ export function SettingsPage() {
 
   // Ensure all known keys render even if API returns partial (defensive).
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  const ordered = KEYS.map((k) => byKey.get(k)).filter((r): r is SettingRow => Boolean(r));
 
   return (
     <div className="ls-page-stack">
@@ -512,9 +685,20 @@ export function SettingsPage() {
       {error && <ErrorState message={error} />}
       {forbidden && <ErrorState message={strings.errors.forbiddenTitle} />}
 
-      {!loading && !forbidden && ordered.map((row) => (
-        <SectionCard key={row.key} row={row} isAdmin={isAdmin} onSaved={onSaved} />
-      ))}
+      {!loading && !forbidden && GROUPS.map((group) => {
+        const groupRows = group.keys.map((k) => byKey.get(k)).filter((r): r is SettingRow => Boolean(r));
+        if (groupRows.length === 0) return null;
+        return (
+          <section key={group.id} className="ls-page-stack" aria-label={group.label}>
+            <h2 className="ls-section-title">{group.label}</h2>
+            {groupRows.map((row) => (
+              <div key={row.key} id={`settings-${row.key.replace(/\./g, "-")}`}>
+                <SectionCard row={row} isAdmin={isAdmin} onSaved={onSaved} />
+              </div>
+            ))}
+          </section>
+        );
+      })}
 
       {isAdmin && !forbidden && <SmtpSection />}
       {isAdmin && !forbidden && <ConfigSection />}

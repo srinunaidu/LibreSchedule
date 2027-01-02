@@ -11,6 +11,7 @@ import { Alert } from "../components/Alert";
 import { ImportLink } from "../components/ImportLink";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
+import { Link } from "react-router";
 import { Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 import { DemandTemplatesPanel } from "./DemandTemplatesPanel";
@@ -438,7 +439,7 @@ export function DemandGridPage() {
   if (forbidden) {
     return (
       <div className="ls-page-stack">
-        <PageHeader title={t.title} description={t.intro} />
+        <PageHeader title={t.title} description={t.intro} actions={<Link className="ls-button ls-button--secondary" to="/settings#settings-demand-defaults">{strings.settingsPage.configure}</Link>} />
         <Alert kind="error">{t.forbidden}</Alert>
       </div>
     );
@@ -449,7 +450,7 @@ export function DemandGridPage() {
       <PageHeader
         title={t.title}
         description={t.intro}
-        actions={<ImportLink type="demand_history" />}
+        actions={<div className="ls-flex-row ls-gap-2"><Link className="ls-button ls-button--secondary" to="/settings#settings-demand-defaults">{strings.settingsPage.configure}</Link><ImportLink type="demand_history" /></div>}
       />
 
       {error ? <Alert kind="error">{error}</Alert> : null}

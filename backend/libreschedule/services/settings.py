@@ -15,10 +15,13 @@ KNOWN_KEYS: tuple[str, ...] = (
     "workweek",
     "runtime",
     "schedule.defaults",
+    "demand.defaults",
     "schedule.constraints",
     "solver.defaults",
     "forecast.defaults",
     "forecast.model_selection",
+    "automation.defaults",
+    "reports.defaults",
     "overtime.rules",
     "update_check",
     "backup",
@@ -83,6 +86,11 @@ class SolverDefaultsSettings(StrictModel):
     stability_weight: float = Field(default=1.0, ge=0, le=100)
 
 
+class DemandDefaultsSettings(StrictModel):
+    interval_minutes: Literal[30, 60] = 60
+    auto_generate_mode: Literal["even_split", "profile"] = "even_split"
+
+
 class ForecastDefaultsSettings(StrictModel):
     horizon_weeks: int = Field(default=4, ge=1, le=12)
     method: Literal["dow_trend", "dow_median"] = "dow_trend"
@@ -114,6 +122,18 @@ class ForecastModelSelectionSettings(StrictModel):
                 raise ValueError("scope keys must be positive integer IDs")
             out[str(int(raw_key))] = resolve_model_id(raw_model)
         return out
+
+
+class AutomationDefaultsSettings(StrictModel):
+    enabled_by_default: bool = False
+    misfire_policy: Literal["skip", "run_once"] = "skip"
+    default_timezone: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class ReportsDefaultsSettings(StrictModel):
+    default_format: Literal["csv"] = "csv"
+    include_headers: bool = True
+    default_timezone: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class OvertimeRulesSettings(StrictModel):
@@ -154,10 +174,13 @@ SCHEMAS: dict[str, type[StrictModel]] = {
     "workweek": WorkweekSettings,
     "runtime": RuntimeSettings,
     "schedule.defaults": ScheduleDefaultsSettings,
+    "demand.defaults": DemandDefaultsSettings,
     "schedule.constraints": ScheduleConstraintsSettings,
     "solver.defaults": SolverDefaultsSettings,
     "forecast.defaults": ForecastDefaultsSettings,
     "forecast.model_selection": ForecastModelSelectionSettings,
+    "automation.defaults": AutomationDefaultsSettings,
+    "reports.defaults": ReportsDefaultsSettings,
     "overtime.rules": OvertimeRulesSettings,
     "update_check": UpdateCheckSettings,
     "backup": BackupSettings,

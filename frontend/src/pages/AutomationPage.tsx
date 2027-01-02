@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
+import { Link } from "react-router";
 import { Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 
@@ -126,7 +127,7 @@ export function AutomationPage() {
 
   return (
     <div className="ls-page-stack">
-      <PageHeader title={S.title} description={S.subtitle} />
+      <PageHeader title={S.title} description={S.subtitle} actions={<Link className="ls-button ls-button--secondary" to="/settings#settings-automation-defaults">{strings.settingsPage.configure}</Link>} />
 
       {error ? <div className="ls-alert ls-alert--error" role="alert">{error}</div> : null}
       {notice ? <div className="ls-alert ls-alert--success" role="status">{notice}</div> : null}
