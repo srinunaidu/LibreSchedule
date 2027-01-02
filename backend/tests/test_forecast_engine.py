@@ -66,3 +66,100 @@ def test_engine_backtest_produces_evaluations() -> None:
     assert len(res.evaluations) <= 28
     for e in res.evaluations:
         assert e.abs_error >= 0
+
+
+def test_seasonal_weekly_mean_deterministic_and_shape() -> None:
+    key = SeriesKey(team_id=1, job_role_id=2, shift_block_id=3)
+    hist = _hist(date(2025, 12, 1), 60)
+    a = forecast_series(
+        key=key,
+        history=hist,
+        horizon_start=date(2026, 2, 1),
+        horizon_end=date(2026, 2, 14),
+        model_id="seasonal_weekly_mean",
+    )
+    b = forecast_series(
+        key=key,
+        history=hist,
+        horizon_start=date(2026, 2, 1),
+        horizon_end=date(2026, 2, 14),
+        model_id="seasonal_weekly_mean",
+    )
+    assert a == b
+    assert len(a.points) == 14
+    for p in a.points:
+        assert p.required_headcount >= 0
+        assert p.p10 >= 0
+        assert p.p90 >= p.p10
+        assert p.method in {"dow_trend", "dow_median"}
+    assert len(a.evaluations) > 0
+
+
+def test_ema_trend_deterministic_and_shape() -> None:
+    key = SeriesKey(team_id=1, job_role_id=2, shift_block_id=3)
+    hist = _hist(date(2025, 12, 1), 60)
+    a = forecast_series(
+        key=key,
+        history=hist,
+        horizon_start=date(2026, 2, 1),
+        horizon_end=date(2026, 2, 14),
+        model_id="ema_trend",
+    )
+    b = forecast_series(
+        key=key,
+        history=hist,
+        horizon_start=date(2026, 2, 1),
+        horizon_end=date(2026, 2, 14),
+        model_id="ema_trend",
+    )
+    assert a == b
+    assert len(a.points) == 14
+    for p in a.points:
+        assert p.required_headcount >= 0
+        assert p.p10 >= 0
+        assert p.p90 >= p.p10
+    assert len(a.evaluations) > 0
+
+
+def test_new_models_sparse_fallback() -> None:
+    key = SeriesKey(team_id=1, job_role_id=2, shift_block_id=3)
+    hist = _hist(date(2026, 1, 1), 3, base=4)
+    for model_id in ("seasonal_weekly_mean", "ema_trend"):
+        res = forecast_series(
+            key=key,
+            history=hist,
+            horizon_start=date(2026, 1, 10),
+            horizon_end=date(2026, 1, 12),
+            model_id=model_id,
+        )
+        assert res.method == "dow_median"
+        assert all(p.required_headcount == 4 for p in res.points)
+        assert all(p.p10 >= 0 and p.p90 >= p.p10 for p in res.points)
+
+
+def test_new_models_holiday_heavy_series_deterministic() -> None:
+    # holiday-heavy: many zeros interleaved
+    key = SeriesKey(team_id=1, job_role_id=2, shift_block_id=3)
+    hist = []
+    for i in range(90):
+        d = date(2025, 11, 1) + timedelta(days=i)
+        v = 0 if d.weekday() in (5, 6) else (3 if i % 10 == 0 else 6)
+        hist.append(HistoryPoint(day=d, value=v))
+    for model_id in ("seasonal_weekly_mean", "ema_trend", "dow_median_trend"):
+        a = forecast_series(
+            key=key,
+            history=hist,
+            horizon_start=date(2026, 2, 1),
+            horizon_end=date(2026, 2, 14),
+            model_id=model_id,
+        )
+        b = forecast_series(
+            key=key,
+            history=hist,
+            horizon_start=date(2026, 2, 1),
+            horizon_end=date(2026, 2, 14),
+            model_id=model_id,
+        )
+        assert a == b
+        assert all(p.required_headcount >= 0 for p in a.points)
+        assert all(p.p90 >= p.p10 >= 0 for p in a.points)

@@ -346,7 +346,12 @@ export function ForecastPage() {
         </div>
         <p className="ls-field-hint">
           {strings.forecast.methodNote}{" "}
-          {sparse ? <Badge tone="warning">{strings.forecast.fallback}</Badge> : null}
+          {sparse ? (
+            <Badge tone="warning">
+              {strings.forecast.fallback}
+              {selectedRun?.model_id ? ` (${selectedRun.model_id})` : ""}
+            </Badge>
+          ) : null}
         </p>
       </section>
 

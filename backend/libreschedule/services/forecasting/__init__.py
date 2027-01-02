@@ -322,11 +322,13 @@ def _handle_forecast_run(ctx: JobContext, job: Job) -> dict[str, Any]:
     for idx, key in enumerate(keys, start=1):
         ctx.check_cancel()
         history = _load_history(ctx.db, key=key, horizon_start=run.horizon_start)
+        run_model_id = str((run.params or {}).get("model_id") or default_model_id())
         series = forecast_series(
             key=key,
             history=history,
             horizon_start=run.horizon_start,
             horizon_end=run.horizon_end,
+            model_id=run_model_id,
         )
         methods_seen.add(series.method)
         for p in series.points:

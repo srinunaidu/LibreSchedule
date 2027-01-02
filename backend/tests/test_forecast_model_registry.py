@@ -20,12 +20,19 @@ def test_registry_lists_default_model() -> None:
     models = list_models()
     ids = [m.model_id for m in models]
     assert "dow_median_trend" in ids
+    assert "seasonal_weekly_mean" in ids
+    assert "ema_trend" in ids
     m = get_model("dow_median_trend")
     assert m is not None
     assert m.supports_p10_p90 is True
     assert m.supports_intervals is False
     assert m.min_history >= 0
     assert m.engine_version
+    for mid in ("seasonal_weekly_mean", "ema_trend"):
+        spec = get_model(mid)
+        assert spec is not None
+        assert spec.supports_p10_p90 is True
+        assert spec.min_history >= 0
 
 
 def test_unknown_model_rejected() -> None:
