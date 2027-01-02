@@ -146,8 +146,8 @@ def compute_next_run(schedule: JobSchedule, *, after: datetime) -> datetime | No
     if schedule.schedule_type == "interval":
         if not schedule.interval_minutes or schedule.interval_minutes <= 0:
             raise ProblemError(
-            status=422, code="validation_error", detail="interval_minutes required."
-        )
+                status=422, code="validation_error", detail="interval_minutes required."
+            )
         return next_interval_run(int(schedule.interval_minutes), after=after)
     if schedule.schedule_type == "cron":
         if not schedule.cron_expr:
@@ -467,6 +467,7 @@ def dispatch_due_schedules(
 # Event trigger hook points (V06-S5, feature-flagged/off by default)
 # ---------------------------------------------------------------------------
 
+
 def maybe_trigger_demand_import_forecast(db: OrmSession, *, batch: Any) -> None:
     """Optional hook: demand-import-complete -> forecast.run (feature-flagged)."""
     import os
@@ -499,7 +500,7 @@ def maybe_trigger_demand_import_forecast(db: OrmSession, *, batch: Any) -> None:
                 kind="forecast.run",
                 payload={"site_id": int(site_id), "_trigger": "demand_import_complete"},
                 scope_key=f"forecast.run:site:{int(site_id)}",
-                idempotency_key=f"trigger:demand_import:{getattr(batch,'id', 'unknown')}:forecast",
+                idempotency_key=f"trigger:demand_import:{getattr(batch, 'id', 'unknown')}:forecast",
                 created_by=getattr(batch, "created_by", None),
             )
             db.flush()
@@ -511,6 +512,7 @@ def maybe_trigger_demand_import_forecast(db: OrmSession, *, batch: Any) -> None:
 # Handlers for scheduleable kinds (hook points)
 # ---------------------------------------------------------------------------
 
+
 def _handle_demand_generate(ctx: JobContext, job: Job) -> dict[str, Any]:
     from libreschedule.services.demand import generate_intervals_from_daily
 
@@ -521,6 +523,7 @@ def _handle_demand_generate(ctx: JobContext, job: Job) -> dict[str, Any]:
         raise ValueError(f"missing required payload fields: {missing}")
     ctx.set_progress(5, "generating demand intervals")
     from datetime import date as _date
+
     df = payload["date_from"]
     dt = payload["date_to"]
     date_from = _date.fromisoformat(df) if isinstance(df, str) else df
@@ -541,56 +544,48 @@ def _handle_demand_generate(ctx: JobContext, job: Job) -> dict[str, Any]:
 
 
 def _handle_reports_export(ctx: JobContext, job: Job) -> dict[str, Any]:
-    from datetime import date as _date
-
-    from libreschedule.services.reports import (
-        report_absences,
-        report_coverage,
-        report_fill_rate,
-        report_hours,
-        report_scheduled_vs_actual,
-        validate_filters,
+    from libreschedule.models.report_run import ReportRun
+    from libreschedule.services.report_runs import (
+        create_report_run,
+        execute_report_run,
+        fail_report_run,
+        normalize_kind,
     )
 
     payload = job.payload or {}
-    kind = str(payload.get("kind") or payload.get("report_kind") or "").strip()
-    if not kind:
+    kind_raw = str(payload.get("kind") or payload.get("report_kind") or "").strip()
+    if not kind_raw:
         raise ValueError("missing required payload field: kind")
+    kind = normalize_kind(kind_raw)
     ctx.set_progress(5, "generating report export")
-    # minimal hook-point export: compute report and return metadata/counts.
-    # Full artifact storage is V06-S7; this provides the job kind and auditable run.
-    df = payload.get("date_from")
-    dt = payload.get("date_to")
-    date_from = _date.fromisoformat(df) if isinstance(df, str) else df
-    date_to = _date.fromisoformat(dt) if isinstance(dt, str) else dt
-    filters = validate_filters(
-        site_id=int(payload["site_id"]) if payload.get("site_id") is not None else None,
-        team_id=int(payload["team_id"]) if payload.get("team_id") is not None else None,
-        date_from=date_from,
-        date_to=date_to,
-        page=int(payload.get("page", 1)),
-        page_size=int(payload.get("page_size", 100)),
-    )
-    handlers = {
-        "coverage": report_coverage,
-        "fill_rate": report_fill_rate,
-        "absences": report_absences,
-        "hours": report_hours,
-        "scheduled_vs_actual": report_scheduled_vs_actual,
+    filters = {
+        "site_id": payload.get("site_id"),
+        "team_id": payload.get("team_id"),
+        "date_from": payload.get("date_from"),
+        "date_to": payload.get("date_to"),
     }
-    fn = handlers.get(kind)
-    if fn is None:
-        raise ValueError(f"unsupported report kind: {kind}")
-    report = fn(ctx.db, f=filters)
-    rows = report.get("rows") if isinstance(report, dict) else None
-    row_count = len(rows) if isinstance(rows, list) else None
+    existing = ctx.db.execute(
+        select(ReportRun).where(ReportRun.job_id == job.id)
+    ).scalar_one_or_none()
+    run = existing or create_report_run(
+        ctx.db, kind=kind, filters=filters, created_by=job.created_by, job_id=job.id
+    )
+    try:
+        run = execute_report_run(ctx.db, run=run)
+    except Exception as exc:
+        fail_report_run(ctx.db, run=run, error=str(exc))
+        ctx.db.flush()
+        raise
+    ctx.db.flush()
     ctx.set_progress(100, "report export complete")
     return {
         "ok": True,
-        "kind": kind,
-        "filters": report.get("filters") if isinstance(report, dict) else None,
-        "row_count": row_count,
-        "note": "artifact_download_v06_s7",
+        "kind": run.kind,
+        "filters": run.filters,
+        "row_count": run.row_count,
+        "sha256": run.sha256,
+        "report_run_id": run.id,
+        "file_name": run.file_name,
     }
 
 
@@ -599,4 +594,3 @@ def register_job_schedule_handlers() -> None:
         register_handler("demand.generate", _handle_demand_generate)
     if not is_registered_kind("reports.export"):
         register_handler("reports.export", _handle_reports_export)
-

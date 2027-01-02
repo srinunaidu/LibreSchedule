@@ -2855,6 +2855,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List report export runs (V06-S7) */
+        get: operations["report_runs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/runs/{run_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a report export artifact (V06-S7) */
+        get: operations["report_runs_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/scheduled-vs-actual": {
         parameters: {
             query?: never;
@@ -2883,6 +2917,23 @@ export interface paths {
         get: operations["reports_export_csv"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{kind}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enqueue a report export job (V06-S7) */
+        post: operations["reports_enqueue_export_run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6363,6 +6414,48 @@ export interface components {
             total: number;
         } & {
             [key: string]: unknown;
+        };
+        /** ReportRunListResponse */
+        ReportRunListResponse: {
+            /** Items */
+            items: components["schemas"]["ReportRunOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** ReportRunOut */
+        ReportRunOut: {
+            /** Completed At */
+            completed_at?: string | null;
+            /** Content Type */
+            content_type: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Created By */
+            created_by?: number | null;
+            /** Error */
+            error?: string | null;
+            /** File Name */
+            file_name?: string | null;
+            /** Filters */
+            filters: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /** Job Id */
+            job_id?: number | null;
+            /** Kind */
+            kind: string;
+            /** Row Count */
+            row_count?: number | null;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Status */
+            status: string;
         };
         /** RestoreCompatibilityOut */
         RestoreCompatibilityOut: {
@@ -14300,6 +14393,70 @@ export interface operations {
             };
         };
     };
+    report_runs_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                kind?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRunListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_runs_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reports_scheduled_vs_actual: {
         parameters: {
             query?: {
@@ -14369,6 +14526,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reports_enqueue_export_run: {
+        parameters: {
+            query?: {
+                /** @description Site ID (required). */
+                site_id?: number | null;
+                /** @description Team ID (optional). */
+                team_id?: number | null;
+                /** @description Start date YYYY-MM-DD (inclusive). */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD (inclusive). */
+                date_to?: string | null;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRunOut"];
                 };
             };
             /** @description Validation Error */

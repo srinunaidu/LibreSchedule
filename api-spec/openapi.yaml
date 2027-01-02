@@ -4741,6 +4741,99 @@ components:
       - summary
       title: ReportResponse
       type: object
+    ReportRunListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ReportRunOut'
+          title: Items
+          type: array
+        limit:
+          title: Limit
+          type: integer
+        offset:
+          title: Offset
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - limit
+      - offset
+      title: ReportRunListResponse
+      type: object
+    ReportRunOut:
+      properties:
+        completed_at:
+          anyOf:
+          - type: string
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Completed At
+        content_type:
+          title: Content Type
+          type: string
+        created_at:
+          anyOf:
+          - type: string
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Created At
+        created_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        file_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: File Name
+        filters:
+          additionalProperties: true
+          title: Filters
+          type: object
+        id:
+          title: Id
+          type: integer
+        job_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Id
+        kind:
+          title: Kind
+          type: string
+        row_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Row Count
+        sha256:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sha256
+        status:
+          title: Status
+          type: string
+      required:
+      - id
+      - kind
+      - filters
+      - status
+      - content_type
+      title: ReportRunOut
+      type: object
     RestoreCompatibilityOut:
       properties:
         app_version_matches:
@@ -14175,6 +14268,78 @@ paths:
       tags:
       - reports
       x-permission: reports.read
+  /api/v1/reports/runs:
+    get:
+      operationId: report_runs_list
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          title: Offset
+          type: integer
+      - in: query
+        name: kind
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Kind
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRunListResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List report export runs (V06-S7)
+      tags:
+      - reports
+      x-permission: reports.read
+  /api/v1/reports/runs/{run_id}/download:
+    get:
+      operationId: report_runs_download
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          title: Run Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download a report export artifact (V06-S7)
+      tags:
+      - reports
+      x-permission: reports.read
   /api/v1/reports/scheduled-vs-actual:
     get:
       operationId: reports_scheduled_vs_actual
@@ -14329,6 +14494,75 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Export report as CSV (published schedules only; audited)
+      tags:
+      - reports
+      x-permission: reports.export
+  /api/v1/reports/{kind}/runs:
+    post:
+      operationId: reports_enqueue_export_run
+      parameters:
+      - in: path
+        name: kind
+        required: true
+        schema:
+          title: Kind
+          type: string
+      - description: Site ID (required).
+        in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Site ID (required).
+          title: Site Id
+      - description: Team ID (optional).
+        in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          description: Team ID (optional).
+          title: Team Id
+      - description: Start date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD (inclusive).
+          title: Date From
+      - description: End date YYYY-MM-DD (inclusive).
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD (inclusive).
+          title: Date To
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRunOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Enqueue a report export job (V06-S7)
       tags:
       - reports
       x-permission: reports.export

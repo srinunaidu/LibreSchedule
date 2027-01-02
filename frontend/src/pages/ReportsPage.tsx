@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useMemo, useState } from "react";
 
-import { reportsApi, type ReportKind, type ReportResponse } from "../api/reports";
+import { reportsApi, type ReportKind, type ReportResponse, type ReportRun } from "../api/reports";
+import { jobSchedulesApi, type JobSchedule } from "../api/jobSchedules";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingState } from "../components/LoadingState";
@@ -100,6 +101,18 @@ export function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [report, setReport] = useState<ReportResponse | null>(null);
+  const [runs, setRuns] = useState<ReportRun[]>([]);
+  const [runsError, setRunsError] = useState<string | null>(null);
+  const [schedules, setSchedules] = useState<JobSchedule[]>([]);
+  const [schedError, setSchedError] = useState<string | null>(null);
+  const [runNowBusy, setRunNowBusy] = useState<number | null>(null);
+  const [creatingSchedule, setCreatingSchedule] = useState(false);
+  const [schedName, setSchedName] = useState("");
+  const [schedCron, setSchedCron] = useState("0 6 * * 1");
+  const [schedTz, setSchedTz] = useState("UTC");
+  const [schedType, setSchedType] = useState<"cron" | "interval">("cron");
+  const [schedInterval, setSchedInterval] = useState(60);
+  const [schedEnabled, setSchedEnabled] = useState(true);
 
   useEffect(() => {
     void (async () => {
@@ -121,6 +134,90 @@ export function ReportsPage() {
   }, []);
 
   const filteredTeams = useMemo(() => teams.filter((t) => (siteId ? t.site_id === siteId : true)), [teams, siteId]);
+
+  async function loadRuns() {
+    const res = await reportsApi.listRuns(20, 0);
+    if (res.ok) { setRuns(res.data.items ?? []); setRunsError(null); }
+    else setRunsError(problemText(res.error) || strings.reports.error);
+  }
+  async function loadSchedules() {
+    const res = await jobSchedulesApi.list(100, 0);
+    if (res.ok) {
+      const items = (res.data.items ?? []).filter((s) => s.kind === "reports.export");
+      setSchedules(items);
+      setSchedError(null);
+    } else {
+      // Analyst may be read-only; 403 is possible if no permission - show soft error
+      setSchedError(problemText(res.error) || "");
+    }
+  }
+  useEffect(() => { void loadRuns(); void loadSchedules(); }, []);
+
+  async function onRunExportJob() {
+    if (!siteId) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await reportsApi.enqueueRun(tab, {
+        site_id: Number(siteId),
+        team_id: teamId === "" ? undefined : Number(teamId),
+        date_from: dateFrom,
+        date_to: dateTo,
+      });
+      if (!res.ok) setError(problemText(res.error) || strings.reports.error);
+      else await loadRuns();
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function onCreateSchedule(e: React.FormEvent) {
+    e.preventDefault();
+    if (!siteId || !schedName.trim()) return;
+    setCreatingSchedule(true);
+    setSchedError(null);
+    const payload: Record<string, unknown> = {
+      kind: tab,
+      site_id: Number(siteId),
+      team_id: teamId === "" ? undefined : Number(teamId),
+      date_from: dateFrom,
+      date_to: dateTo,
+    };
+    const res = await jobSchedulesApi.create({
+      name: schedName.trim(),
+      kind: "reports.export",
+      schedule_type: schedType,
+      cron_expr: schedType === "cron" ? schedCron : null,
+      interval_minutes: schedType === "interval" ? Number(schedInterval) : null,
+      timezone: schedTz || "UTC",
+      payload,
+      enabled: schedEnabled,
+      misfire_policy: "skip",
+    });
+    setCreatingSchedule(false);
+    if (res.ok) { setSchedName(""); await loadSchedules(); }
+    else setSchedError(problemText(res.error) || strings.reports.error);
+  }
+
+  async function onRunScheduleNow(id: number) {
+    setRunNowBusy(id);
+    const res = await jobSchedulesApi.runNow(id);
+    setRunNowBusy(null);
+    if (!res.ok) setSchedError(problemText(res.error) || strings.reports.error);
+    else { await loadSchedules(); await loadRuns(); }
+  }
+
+  async function onToggleSchedule(s: JobSchedule) {
+    const res = await jobSchedulesApi.update(s.id, { enabled: !s.enabled });
+    if (!res.ok) setSchedError(problemText(res.error) || strings.reports.error);
+    else await loadSchedules();
+  }
+
+  async function onDeleteSchedule(id: number) {
+    const res = await jobSchedulesApi.remove(id);
+    if (!res.ok) setSchedError(problemText(res.error) || strings.reports.error);
+    else await loadSchedules();
+  }
 
   async function load(nextPage = page, nextTab = tab) {
     if (!siteId || !dateFrom || !dateTo) return;
@@ -391,6 +488,9 @@ export function ReportsPage() {
           <button type="button" className="ls-btn ls-btn--secondary" onClick={() => void onExport()} disabled={!siteId || exporting}>
             {exporting ? strings.reports.exporting : strings.reports.exportCsv}
           </button>
+          <button type="button" className="ls-btn ls-btn--secondary" onClick={() => void onRunExportJob()} disabled={!siteId || exporting}>
+            {exporting ? strings.reports.runningExport : strings.reports.runExport}
+          </button>
         </form>
       </div>
 
@@ -427,6 +527,126 @@ export function ReportsPage() {
             </div>
           </div>
         ) : null}
+      </div>
+
+      <div className="ls-panel">
+        <div className="ls-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <div>
+            <h3 className="ls-section-title">{strings.reports.exportsTitle}</h3>
+            <p className="ls-muted" style={{ margin: 0 }}>{strings.reports.exportsSubtitle}</p>
+          </div>
+          <button type="button" className="ls-btn ls-btn--secondary" onClick={() => void loadRuns()}>{strings.reports.refresh}</button>
+        </div>
+        {runsError ? <Alert kind="error">{runsError}</Alert> : null}
+        {runs.length === 0 ? <EmptyState message={strings.reports.noExports} /> : (
+          <div className="ls-table-wrap">
+            <table className="ls-table">
+              <thead><tr>
+                <th>{strings.reports.colRunId}</th><th>{strings.reports.colKind}</th><th>{strings.reports.colStatus}</th>
+                <th>{strings.reports.colRows}</th><th>{strings.reports.colFile}</th><th>{strings.reports.colCreated}</th><th>{strings.reports.colActions}</th>
+              </tr></thead>
+              <tbody>
+                {runs.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.id}</td>
+                    <td>{r.kind}</td>
+                    <td>{r.status}{r.error ? ` — ${r.error}` : ""}</td>
+                    <td>{r.row_count ?? "—"}</td>
+                    <td>{r.file_name ?? "—"}</td>
+                    <td>{r.created_at ? String(r.created_at).replace("T", " ").slice(0, 19) : "—"}</td>
+                    <td>
+                      <button type="button" className="ls-btn ls-btn--secondary" disabled={r.status !== "succeeded"} onClick={() => void reportsApi.downloadRun(r.id)}>
+                        {strings.reports.download}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="ls-panel">
+        <div style={{ marginBottom: 8 }}>
+          <h3 className="ls-section-title">{strings.reports.scheduleTitle}</h3>
+          <p className="ls-muted" style={{ margin: 0 }}>{strings.reports.scheduleSubtitle}</p>
+          <p className="ls-muted" style={{ margin: "4px 0 0" }}>{strings.reports.presetHint}</p>
+        </div>
+        {schedError ? <Alert kind="error">{schedError}</Alert> : null}
+        <form className="ls-row" style={{ gap: 8, flexWrap: "wrap", alignItems: "end", marginBottom: 12 }} onSubmit={onCreateSchedule}>
+          <label className="ls-field">
+            <span className="ls-label">{strings.reports.scheduleName}</span>
+            <input className="ls-input" value={schedName} onChange={(e) => setSchedName(e.target.value)} placeholder={strings.reports.scheduleNamePlaceholder} />
+          </label>
+          <label className="ls-field">
+            <span className="ls-label">{strings.reports.scheduleType}</span>
+            <select className="ls-select" value={schedType} onChange={(e) => setSchedType(e.target.value as "cron" | "interval")}>
+              <option value="cron">{strings.reports.scheduleTypeCron}</option>
+              <option value="interval">{strings.reports.scheduleTypeInterval}</option>
+            </select>
+          </label>
+          {schedType === "cron" ? (
+            <label className="ls-field">
+              <span className="ls-label">{strings.reports.cronExpr}</span>
+              <input className="ls-input" value={schedCron} onChange={(e) => setSchedCron(e.target.value)} />
+            </label>
+          ) : (
+            <label className="ls-field">
+              <span className="ls-label">{strings.reports.intervalMinutes}</span>
+              <input className="ls-input" type="number" min={1} value={schedInterval} onChange={(e) => setSchedInterval(Number(e.target.value))} />
+            </label>
+          )}
+          <label className="ls-field">
+            <span className="ls-label">{strings.reports.timezone}</span>
+            <input className="ls-input" value={schedTz} onChange={(e) => setSchedTz(e.target.value)} />
+          </label>
+          <label className="ls-field" style={{ minWidth: 90 }}>
+            <span className="ls-label">{strings.reports.enabled}</span>
+            <input type="checkbox" checked={schedEnabled} onChange={(e) => setSchedEnabled(e.target.checked)} />
+          </label>
+          <button type="submit" className="ls-btn ls-btn--primary" disabled={creatingSchedule || !siteId || !schedName.trim()}>
+            {strings.reports.createSchedule}
+          </button>
+        </form>
+
+        {schedules.length === 0 ? <EmptyState message={strings.reports.noSchedules} /> : (
+          <div className="ls-table-wrap">
+            <table className="ls-table">
+              <thead><tr>
+                <th>{strings.reports.colRunId}</th><th>{strings.reports.scheduleName}</th><th>{strings.reports.colKind}</th>
+                <th>{strings.reports.colSchedule}</th><th>{strings.reports.colNextRun}</th><th>{strings.reports.colLastStatus}</th>
+                <th>{strings.reports.colLastJob}</th><th>{strings.reports.colActions}</th>
+              </tr></thead>
+              <tbody>
+                {schedules.map((s) => (
+                  <tr key={s.id}>
+                    <td>{s.id}</td>
+                    <td>{s.name}</td>
+                    <td>{String(((s.payload as Record<string, unknown>)?.kind) ?? s.kind)}</td>
+                    <td>{s.schedule_type === "cron" ? s.cron_expr : `every ${s.interval_minutes}m`} ({s.timezone})</td>
+                    <td>{s.next_run_at ? String(s.next_run_at).replace("T", " ").slice(0, 19) : "—"}</td>
+                    <td>{s.last_status ?? "—"}</td>
+                    <td>{s.last_job_id ?? "—"}</td>
+                    <td>
+                      <div className="ls-row" style={{ gap: 6, flexWrap: "wrap" }}>
+                        <button type="button" className="ls-btn ls-btn--secondary" disabled={runNowBusy === s.id} onClick={() => void onRunScheduleNow(s.id)}>
+                          {runNowBusy === s.id ? "…" : strings.reports.runNow}
+                        </button>
+                        <button type="button" className="ls-btn ls-btn--secondary" onClick={() => void onToggleSchedule(s)}>
+                          {s.enabled ? strings.reports.disable : strings.reports.enable}
+                        </button>
+                        <button type="button" className="ls-btn ls-btn--secondary" onClick={() => void onDeleteSchedule(s.id)}>
+                          {strings.reports.delete}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {tab === "scheduled-vs-actual" && report?.definition ? (

@@ -53,6 +53,51 @@ def _snapshot(s: JobSchedule) -> dict[str, object]:
     }
 
 
+def _report_schedule_audit_action(s: JobSchedule, action: str) -> str | None:
+    if s.kind == "reports.export":
+        return action
+    return None
+
+
+def _write_report_schedule_audit(
+    db: OrmSession,
+    *,
+    sched: JobSchedule,
+    action: str,
+    before: dict[str, object] | None,
+    after: dict[str, object] | None,
+    ctx: AuthContext,
+    request: Request,
+) -> None:
+    mapped = _report_schedule_audit_action(sched, action)
+    if not mapped:
+        return
+    # filter summary only (no secrets/PII beyond IDs)
+    payload = sched.payload or {}
+    summary = {
+        "kind": payload.get("kind") or payload.get("report_kind"),
+        "filters": {
+            k: payload.get(k)
+            for k in ("site_id", "team_id", "date_from", "date_to")
+            if k in payload
+        },
+        "schedule_kind": sched.kind,
+    }
+    write_audit(
+        db,
+        action=mapped,
+        resource_type="report_schedule",
+        resource_id=sched.id,
+        before=before,
+        after=after if after is not None else summary,
+        actor_user_id=ctx.user.id,
+        actor_role=ctx.user.role_code,
+        ip=client_ip(request),
+        user_agent=client_user_agent(request),
+        request_id=request_id(request),
+    )
+
+
 @router.get(
     "",
     operation_id="job_schedules_list",
@@ -109,6 +154,15 @@ def create_job_schedule(
         user_agent=client_user_agent(request),
         request_id=request_id(request),
     )
+    _write_report_schedule_audit(
+        db,
+        sched=sched,
+        action="report.schedule.create",
+        before=None,
+        after=_snapshot(sched),
+        ctx=ctx,
+        request=request,
+    )
     db.commit()
     db.refresh(sched)
     return JobScheduleOut.model_validate(sched)
@@ -161,6 +215,15 @@ def update_job_schedule(
         user_agent=client_user_agent(request),
         request_id=request_id(request),
     )
+    _write_report_schedule_audit(
+        db,
+        sched=sched,
+        action="report.schedule.update",
+        before=before,
+        after=_snapshot(sched),
+        ctx=ctx,
+        request=request,
+    )
     db.commit()
     db.refresh(sched)
     return JobScheduleOut.model_validate(sched)
@@ -195,6 +258,15 @@ def delete_job_schedule(
         ip=client_ip(request),
         user_agent=client_user_agent(request),
         request_id=request_id(request),
+    )
+    _write_report_schedule_audit(
+        db,
+        sched=sched,
+        action="report.schedule.delete",
+        before=before,
+        after=None,
+        ctx=ctx,
+        request=request,
     )
     db.commit()
 
@@ -231,6 +303,15 @@ def run_job_schedule_now(
         ip=client_ip(request),
         user_agent=client_user_agent(request),
         request_id=request_id(request),
+    )
+    _write_report_schedule_audit(
+        db,
+        sched=sched,
+        action="report.schedule.run",
+        before=before,
+        after={"job_id": job.id, "job_status": job.status, **_snapshot(sched)},
+        ctx=ctx,
+        request=request,
     )
     db.commit()
     db.refresh(job)

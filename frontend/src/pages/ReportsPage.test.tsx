@@ -9,12 +9,33 @@ import { makeUser, renderWithRouter } from "../test/testUtils";
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   exportCsv: vi.fn(),
+  listRuns: vi.fn(),
+  enqueueRun: vi.fn(),
+  downloadRun: vi.fn(),
+  listSchedules: vi.fn(),
+  createSchedule: vi.fn(),
+  runNow: vi.fn(),
+  updateSchedule: vi.fn(),
+  removeSchedule: vi.fn(),
 }));
 
 vi.mock("../api/reports", () => ({
   reportsApi: {
     get: mocks.get,
     exportCsv: mocks.exportCsv,
+    listRuns: mocks.listRuns,
+    enqueueRun: mocks.enqueueRun,
+    downloadRun: mocks.downloadRun,
+  },
+}));
+
+vi.mock("../api/jobSchedules", () => ({
+  jobSchedulesApi: {
+    list: mocks.listSchedules,
+    create: mocks.createSchedule,
+    runNow: mocks.runNow,
+    update: mocks.updateSchedule,
+    remove: mocks.removeSchedule,
   },
 }));
 
@@ -44,6 +65,8 @@ describe("ReportsPage (B20)", () => {
         summary: { required_headcount: 3, assigned_headcount: 2, open_shift_count: 1, coverage_pct: 66.67 },
       },
     });
+    mocks.listRuns.mockResolvedValue({ ok: true, status: 200, data: { items: [], total: 0, limit: 20, offset: 0 } });
+    mocks.listSchedules.mockResolvedValue({ ok: true, status: 200, data: { items: [], total: 0, limit: 100, offset: 0 } });
   });
 
   it("renders report tabs, summary and table rows", async () => {

@@ -6,11 +6,11 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session as OrmSession
 
@@ -21,10 +21,18 @@ from libreschedule.api.v1.deps_auth import (
     get_db,
     request_id,
 )
-from libreschedule.api.v1.deps_rbac import require_permission
+from libreschedule.api.v1.deps_rbac import require_csrf, require_permission
 from libreschedule.core.audit import write_audit
+from libreschedule.core.jobs import enqueue_job
 from libreschedule.errors import ProblemError
 from libreschedule.services import admin_ops
+from libreschedule.services.report_runs import (
+    create_report_run,
+    get_report_run_or_404,
+    list_report_runs,
+    normalize_kind,
+    resolve_download_path,
+)
 from libreschedule.services.reports import (
     ReportFilters,
     report_absences,
@@ -453,3 +461,150 @@ def export_report_csv(
 
     filename = f"report-{kind}-{date_from}-{date_to}.csv"
     return _csv_response(filename=filename, columns=REPORT_COLUMNS[kind], rows=all_items)
+
+
+class ReportRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    job_id: int | None = None
+    kind: str
+    filters: dict[str, Any]
+    status: str
+    row_count: int | None = None
+    sha256: str | None = None
+    file_name: str | None = None
+    content_type: str
+    error: str | None = None
+    created_by: int | None = None
+    created_at: str | datetime | None = None
+    completed_at: str | datetime | None = None
+
+
+class ReportRunListResponse(BaseModel):
+    items: list[ReportRunOut]
+    total: int
+    limit: int
+    offset: int
+
+
+@router.post(
+    "/{kind}/runs",
+    operation_id="reports_enqueue_export_run",
+    response_model=ReportRunOut,
+    status_code=201,
+    summary="Enqueue a report export job (V06-S7)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "reports.export"},
+)
+def enqueue_report_export_run(
+    kind: str,
+    request: Request,
+    site_id: int | None = Query(default=None, description="Site ID (required)."),
+    team_id: int | None = Query(default=None, description="Team ID (optional)."),
+    date_from: date | None = Query(default=None, description="Start date YYYY-MM-DD (inclusive)."),
+    date_to: date | None = Query(default=None, description="End date YYYY-MM-DD (inclusive)."),
+    ctx: AuthContext = Depends(require_permission("reports.export")),
+    db: OrmSession = Depends(get_db),
+) -> ReportRunOut:
+    admin_ops.ensure_runtime_flag(
+        db, "reports_export_enabled", "Report exports are disabled by an administrator."
+    )
+    kind = normalize_kind(kind)
+    # validate filters (same as B20)
+    validate_filters(
+        site_id=site_id,
+        team_id=team_id,
+        date_from=date_from,
+        date_to=date_to,
+        page=1,
+        page_size=100,
+    )
+    filters = {
+        "site_id": site_id,
+        "team_id": team_id,
+        "date_from": date_from.isoformat() if date_from else None,
+        "date_to": date_to.isoformat() if date_to else None,
+    }
+    job = enqueue_job(
+        db,
+        kind="reports.export",
+        payload={"kind": kind, **filters},
+        created_by=ctx.user.id,
+    )
+    run = create_report_run(db, kind=kind, filters=filters, created_by=ctx.user.id, job_id=job.id)
+    write_audit(
+        db,
+        action="report.export",
+        resource_type="report_run",
+        resource_id=run.id,
+        before=None,
+        after={"kind": kind, "filters": filters, "job_id": job.id, "mode": "job"},
+        actor_user_id=ctx.user.id,
+        actor_role=ctx.user.role_code,
+        ip=client_ip(request),
+        user_agent=client_user_agent(request),
+        request_id=request_id(request),
+    )
+    db.commit()
+    db.refresh(run)
+    return ReportRunOut.model_validate(run)
+
+
+@router.get(
+    "/runs",
+    operation_id="report_runs_list",
+    response_model=ReportRunListResponse,
+    summary="List report export runs (V06-S7)",
+    openapi_extra={"x-permission": "reports.read"},
+)
+def list_report_export_runs(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    kind: str | None = Query(default=None),
+    _ctx: AuthContext = Depends(require_permission("reports.read")),
+    db: OrmSession = Depends(get_db),
+) -> ReportRunListResponse:
+    kind_norm = normalize_kind(kind) if kind else None
+    items, total = list_report_runs(db, limit=limit, offset=offset, kind=kind_norm)
+    return ReportRunListResponse(
+        items=[ReportRunOut.model_validate(i) for i in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/runs/{run_id}/download",
+    operation_id="report_runs_download",
+    summary="Download a report export artifact (V06-S7)",
+    openapi_extra={"x-permission": "reports.read"},
+)
+def download_report_run(
+    run_id: int,
+    request: Request,
+    ctx: AuthContext = Depends(require_permission("reports.read")),
+    db: OrmSession = Depends(get_db),
+) -> FileResponse:
+    run = get_report_run_or_404(db, run_id)
+    path = resolve_download_path(run)
+    write_audit(
+        db,
+        action="report.export.download",
+        resource_type="report_run",
+        resource_id=run.id,
+        before=None,
+        after={"kind": run.kind, "filters": run.filters, "file_name": run.file_name},
+        actor_user_id=ctx.user.id,
+        actor_role=ctx.user.role_code,
+        ip=client_ip(request),
+        user_agent=client_user_agent(request),
+        request_id=request_id(request),
+    )
+    db.commit()
+    return FileResponse(
+        path=str(path),
+        media_type=run.content_type or "text/csv; charset=utf-8",
+        filename=run.file_name or f"report-run-{run.id}.csv",
+    )

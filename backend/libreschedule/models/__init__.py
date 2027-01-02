@@ -38,6 +38,7 @@ from libreschedule.models.org import (
     Skill,
     Team,
 )
+from libreschedule.models.report_run import ReportRun
 from libreschedule.models.schedule import (
     ChangeRequestKind,
     ChangeRequestStatus,
@@ -94,6 +95,7 @@ __all__ = [
     "JobSchedule",
     "JobStatus",
     "Notification",
+    "ReportRun",
     "SwapKind",
     "SwapRequest",
     "SwapStatus",
