@@ -2970,6 +2970,46 @@ components:
       - page_size
       title: ForecastRunPage
       type: object
+    GenerateScheduleIn:
+      properties:
+        demand_source:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Demand Source
+        forecast_run_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Forecast Run Id
+        hours_deviation_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Hours Deviation Enabled
+        max_consecutive_days:
+          anyOf:
+          - maximum: 7.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Max Consecutive Days
+        site_week_time_limit_s:
+          anyOf:
+          - maximum: 3600.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Site Week Time Limit S
+        time_limit_s:
+          anyOf:
+          - maximum: 60.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Time Limit S
+      title: GenerateScheduleIn
+      type: object
     HTTPValidationError:
       properties:
         detail:
@@ -4558,6 +4598,51 @@ components:
           title: Succeeded
           type: integer
       title: QueueCountsOut
+      type: object
+    ReSolveScheduleIn:
+      properties:
+        demand_source:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Demand Source
+        forecast_run_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Forecast Run Id
+        hours_deviation_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Hours Deviation Enabled
+        max_consecutive_days:
+          anyOf:
+          - maximum: 7.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Max Consecutive Days
+        site_week_time_limit_s:
+          anyOf:
+          - maximum: 3600.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Site Week Time Limit S
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+        time_limit_s:
+          anyOf:
+          - maximum: 60.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Time Limit S
+      title: ReSolveScheduleIn
       type: object
     ReadAllOut:
       properties:
@@ -6564,6 +6649,82 @@ components:
       - msg
       - type
       title: ValidationError
+      type: object
+    WhatIfRunOut:
+      properties:
+        baseline:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Baseline
+        job_id:
+          title: Job Id
+          type: integer
+        solver_run:
+          $ref: '#/components/schemas/SolverRunOut'
+        source_schedule:
+          $ref: '#/components/schemas/ScheduleOut'
+        what_if:
+          default: true
+          title: What If
+          type: boolean
+      required:
+      - source_schedule
+      - solver_run
+      - job_id
+      title: WhatIfRunOut
+      type: object
+    WhatIfScheduleIn:
+      properties:
+        demand_source:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Demand Source
+        forecast_run_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Forecast Run Id
+        hours_deviation_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Hours Deviation Enabled
+        label:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Label
+        max_consecutive_days:
+          anyOf:
+          - maximum: 7.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Max Consecutive Days
+        site_week_time_limit_s:
+          anyOf:
+          - maximum: 3600.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Site Week Time Limit S
+        team_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+        time_limit_s:
+          anyOf:
+          - maximum: 60.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Time Limit S
+      title: WhatIfScheduleIn
       type: object
     WizardIn:
       additionalProperties: true
@@ -14840,6 +15001,47 @@ paths:
       tags:
       - schedules
       x-permission: schedules.update
+  /api/v1/schedules/{schedule_id}/generate:
+    post:
+      operationId: schedules_generate
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateScheduleIn'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolverRunCreateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Generate schedule (enqueue site-week solver run for draft)
+      tags:
+      - schedules
+      x-permission: solver_runs.start
   /api/v1/schedules/{schedule_id}/new-version:
     post:
       operationId: schedules_new_version
@@ -14902,6 +15104,47 @@ paths:
       tags:
       - schedules
       x-permission: schedules.publish
+  /api/v1/schedules/{schedule_id}/re-solve:
+    post:
+      operationId: schedules_re_solve
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReSolveScheduleIn'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolverRunCreateOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Re-solve a draft schedule (site-week or selected team-week)
+      tags:
+      - schedules
+      x-permission: solver_runs.start
   /api/v1/schedules/{schedule_id}/solve:
     post:
       operationId: schedules_solve_site_week
@@ -14940,6 +15183,47 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Start a site-week solver orchestration run
+      tags:
+      - schedules
+      x-permission: solver_runs.start
+  /api/v1/schedules/{schedule_id}/what-if:
+    post:
+      operationId: schedules_what_if
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WhatIfScheduleIn'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatIfRunOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Run a what-if solver scenario without mutating schedule assignments
       tags:
       - schedules
       x-permission: solver_runs.start

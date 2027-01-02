@@ -3132,6 +3132,23 @@ export interface paths {
         patch: operations["schedule_assignments_update"];
         trace?: never;
     };
+    "/api/v1/schedules/{schedule_id}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate schedule (enqueue site-week solver run for draft) */
+        post: operations["schedules_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules/{schedule_id}/new-version": {
         parameters: {
             query?: never;
@@ -3166,6 +3183,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schedules/{schedule_id}/re-solve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-solve a draft schedule (site-week or selected team-week) */
+        post: operations["schedules_re_solve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules/{schedule_id}/solve": {
         parameters: {
             query?: never;
@@ -3177,6 +3211,23 @@ export interface paths {
         put?: never;
         /** Start a site-week solver orchestration run */
         post: operations["schedules_solve_site_week"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/{schedule_id}/what-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a what-if solver scenario without mutating schedule assignments */
+        post: operations["schedules_what_if"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5336,6 +5387,21 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** GenerateScheduleIn */
+        GenerateScheduleIn: {
+            /** Demand Source */
+            demand_source?: string | null;
+            /** Forecast Run Id */
+            forecast_run_id?: number | null;
+            /** Hours Deviation Enabled */
+            hours_deviation_enabled?: boolean | null;
+            /** Max Consecutive Days */
+            max_consecutive_days?: number | null;
+            /** Site Week Time Limit S */
+            site_week_time_limit_s?: number | null;
+            /** Time Limit S */
+            time_limit_s?: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -6220,6 +6286,23 @@ export interface components {
              * @default 0
              */
             succeeded: number;
+        };
+        /** ReSolveScheduleIn */
+        ReSolveScheduleIn: {
+            /** Demand Source */
+            demand_source?: string | null;
+            /** Forecast Run Id */
+            forecast_run_id?: number | null;
+            /** Hours Deviation Enabled */
+            hours_deviation_enabled?: boolean | null;
+            /** Max Consecutive Days */
+            max_consecutive_days?: number | null;
+            /** Site Week Time Limit S */
+            site_week_time_limit_s?: number | null;
+            /** Team Id */
+            team_id?: number | null;
+            /** Time Limit S */
+            time_limit_s?: number | null;
         };
         /** ReadAllOut */
         ReadAllOut: {
@@ -7285,6 +7368,41 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WhatIfRunOut */
+        WhatIfRunOut: {
+            /** Baseline */
+            baseline?: {
+                [key: string]: unknown;
+            } | null;
+            /** Job Id */
+            job_id: number;
+            solver_run: components["schemas"]["SolverRunOut"];
+            source_schedule: components["schemas"]["ScheduleOut"];
+            /**
+             * What If
+             * @default true
+             */
+            what_if: boolean;
+        };
+        /** WhatIfScheduleIn */
+        WhatIfScheduleIn: {
+            /** Demand Source */
+            demand_source?: string | null;
+            /** Forecast Run Id */
+            forecast_run_id?: number | null;
+            /** Hours Deviation Enabled */
+            hours_deviation_enabled?: boolean | null;
+            /** Label */
+            label?: string | null;
+            /** Max Consecutive Days */
+            max_consecutive_days?: number | null;
+            /** Site Week Time Limit S */
+            site_week_time_limit_s?: number | null;
+            /** Team Id */
+            team_id?: number | null;
+            /** Time Limit S */
+            time_limit_s?: number | null;
         };
         /** WizardIn */
         WizardIn: {
@@ -14909,6 +15027,43 @@ export interface operations {
             };
         };
     };
+    schedules_generate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolverRunCreateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     schedules_new_version: {
         parameters: {
             query?: never;
@@ -14973,6 +15128,43 @@ export interface operations {
             };
         };
     };
+    schedules_re_solve: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReSolveScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolverRunCreateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     schedules_solve_site_week: {
         parameters: {
             query?: never;
@@ -14997,6 +15189,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SolverRunCreateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedules_what_if: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfRunOut"];
                 };
             };
             /** @description Validation Error */

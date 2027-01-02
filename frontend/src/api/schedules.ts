@@ -52,15 +52,36 @@ export type MeScheduleOut = { items: MeScheduleItem[]; next_cursor: string | nul
 export type SolverRun = {
   id: number;
   schedule_id: number | null;
-  site_id: number;
-  week_start: string;
+  site_id: number | null;
+  week_start: string | null;
   status: string;
+  params?: Record<string, unknown> | null;
   result?: Record<string, unknown> | null;
   stats?: Record<string, unknown> | null;
   error_summary?: string | null;
 };
 
 export type SolverRunList = { items: SolverRun[]; total?: number };
+
+export type SolverRunCreateOut = { solver_run: SolverRun; job_id: number };
+export type WhatIfRunOut = {
+  source_schedule: Schedule;
+  solver_run: SolverRun;
+  job_id: number;
+  baseline?: Record<string, unknown> | null;
+  what_if: boolean;
+};
+
+export type SolverActionIn = {
+  demand_source?: string | null;
+  forecast_run_id?: number | null;
+  time_limit_s?: number | null;
+  max_consecutive_days?: number | null;
+  hours_deviation_enabled?: boolean | null;
+  site_week_time_limit_s?: number | null;
+  team_id?: number | null;
+  label?: string | null;
+};
 
 export type TimeOffRequest = {
   id: number;
@@ -143,6 +164,51 @@ export const schedulesApi = {
   },
   async listSolverRuns(params: Record<string, any> = {}): Promise<ApiResult<SolverRunList>> {
     return toResult((await raw("GET", `/api/v1/solver-runs${qs(params)}`)) as any) as any;
+  },
+  generate(scheduleId: number, body: SolverActionIn = {}): Promise<ApiResult<SolverRunCreateOut>> {
+    return withCsrf(async (token) => {
+      const response = await fetch(`/api/v1/schedules/${scheduleId}/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": token, "Idempotency-Key": `generate-${scheduleId}-${Date.now()}` },
+        body: JSON.stringify(body),
+        credentials: "same-origin",
+      });
+      const text = await response.text();
+      let data: unknown = undefined;
+      if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+      if (response.ok) return toResult({ data, response } as any) as any;
+      return toResult({ error: data, response } as any) as any;
+    });
+  },
+  reSolve(scheduleId: number, body: SolverActionIn = {}): Promise<ApiResult<SolverRunCreateOut>> {
+    return withCsrf(async (token) => {
+      const response = await fetch(`/api/v1/schedules/${scheduleId}/re-solve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": token, "Idempotency-Key": `resolve-${scheduleId}-${Date.now()}` },
+        body: JSON.stringify(body),
+        credentials: "same-origin",
+      });
+      const text = await response.text();
+      let data: unknown = undefined;
+      if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+      if (response.ok) return toResult({ data, response } as any) as any;
+      return toResult({ error: data, response } as any) as any;
+    });
+  },
+  whatIf(scheduleId: number, body: SolverActionIn = {}): Promise<ApiResult<WhatIfRunOut>> {
+    return withCsrf(async (token) => {
+      const response = await fetch(`/api/v1/schedules/${scheduleId}/what-if`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": token, "Idempotency-Key": `whatif-${scheduleId}-${Date.now()}` },
+        body: JSON.stringify(body),
+        credentials: "same-origin",
+      });
+      const text = await response.text();
+      let data: unknown = undefined;
+      if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+      if (response.ok) return toResult({ data, response } as any) as any;
+      return toResult({ error: data, response } as any) as any;
+    });
   },
   async listTimeOffRequests(params: Record<string, any> = {}): Promise<ApiResult<{ items: TimeOffRequest[] }>> {
     return toResult((await raw("GET", `/api/v1/time-off-requests${qs(params)}`)) as any) as any;

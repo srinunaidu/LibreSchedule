@@ -1662,20 +1662,36 @@ def solve_team_week(
         if job_context is not None:
             job_context.set_progress(85, "persisting")
 
+        is_what_if = bool(params.get("what_if"))
         demand_block_ids = {d.shift_block_id for d in demand}
         team_employee_ids = {e.id for e in employees}
-        _replace_solver_assignments(
-            db,
-            schedule=schedule,
-            team_id=team_id,
-            team_employee_ids=team_employee_ids,
-            demand_block_ids=demand_block_ids,
-            week_start=schedule.week_start,
-            new_assignments=result.assignments,
-        )
 
-        if set_schedule_solver_run_id:
-            schedule.solver_run_id = run.id
+        # Baseline for comparison (used by what-if and useful for re-solve provenance).
+        baseline_rows = list(
+            db.scalars(
+                select(ScheduleAssignment).where(
+                    ScheduleAssignment.schedule_id == schedule.id,
+                    ScheduleAssignment.date >= schedule.week_start,
+                    ScheduleAssignment.date <= week_end(schedule.week_start),
+                )
+            ).all()
+        )
+        baseline_assigned = sum(1 for a in baseline_rows if a.employee_id is not None)
+        baseline_open = sum(1 for a in baseline_rows if a.employee_id is None)
+
+        if not is_what_if:
+            _replace_solver_assignments(
+                db,
+                schedule=schedule,
+                team_id=team_id,
+                team_employee_ids=team_employee_ids,
+                demand_block_ids=demand_block_ids,
+                week_start=schedule.week_start,
+                new_assignments=result.assignments,
+            )
+            if set_schedule_solver_run_id:
+                schedule.solver_run_id = run.id
+
         run.status = "succeeded"
         run.objective_value = result.objective_value
         stats = dict(result.stats)
@@ -1683,7 +1699,24 @@ def solve_team_week(
         stats["schedule_id"] = schedule.id
         stats["seed"] = seed
         stats["time_limit_s"] = ctx["time_limit_s"]
+        stats["what_if"] = is_what_if
+        stats["baseline"] = {
+            "assigned_count": baseline_assigned,
+            "open_shift_count": baseline_open,
+        }
+        stats["delta"] = {
+            "assigned_count": int(stats.get("assigned_count") or 0) - baseline_assigned,
+            "open_shift_count": int(stats.get("open_shift_count") or 0) - baseline_open,
+        }
         run.stats = stats
+        # Preserve what-if label/source in params for UI/audit.
+        if is_what_if:
+            run.params = {
+                **(run.params or {}),
+                "what_if": True,
+                "what_if_label": params.get("what_if_label"),
+                "what_if_source_schedule_id": params.get("what_if_source_schedule_id"),
+            }
         run.finished_at = utcnow()
         db.flush()
 
@@ -1808,7 +1841,16 @@ def enqueue_solver_run(
                     k: v
                     for k, v in params.items()
                     if k
-                    in ("demand_source", "forecast_run_id", "time_limit_s", "max_consecutive_days")
+                    in (
+                        "demand_source",
+                        "forecast_run_id",
+                        "time_limit_s",
+                        "max_consecutive_days",
+                        "action",
+                        "what_if",
+                        "what_if_label",
+                        "what_if_source_schedule_id",
+                    )
                 },
             },
             solver_version=SOLVER_VERSION,
@@ -2044,6 +2086,7 @@ def enqueue_site_week_solver_run(
                 **{k: v for k, v in params.items() if k in (
                     "demand_source", "forecast_run_id", "time_limit_s",
                     "max_consecutive_days", "site_week_time_limit_s",
+                    "action", "what_if", "what_if_label", "what_if_source_schedule_id",
                 )},
             },
             solver_version=SOLVER_VERSION,
@@ -2219,6 +2262,9 @@ def solve_site_week(
         "solver_version": SOLVER_VERSION,
         "requested_by": actor_user_id,
         "idempotency_key": params.get("idempotency_key"),
+        "what_if": bool(params.get("what_if")),
+        "what_if_label": params.get("what_if_label"),
+        "what_if_source_schedule_id": params.get("what_if_source_schedule_id"),
     }
     if job is not None:
         run_params["job_id"] = job.id
@@ -2243,8 +2289,10 @@ def solve_site_week(
         run.started_at = run.started_at or utcnow()
         db.flush()
 
-    # reflect aggregate run on schedule
-    schedule.solver_run_id = run.id
+    is_what_if = bool(params.get("what_if"))
+    # reflect aggregate run on schedule (skip mutation for what-if)
+    if not is_what_if:
+        schedule.solver_run_id = run.id
     db.flush()
 
     shared_cancel = _threading.Event()
@@ -2454,7 +2502,15 @@ def solve_site_week(
         run.status = "succeeded"
         run.stats = agg
 
-    schedule.solver_run_id = run.id
+    if not is_what_if:
+        schedule.solver_run_id = run.id
+    # what-if provenance on aggregate run
+    if is_what_if:
+        agg["what_if"] = True
+        agg["what_if_label"] = params.get("what_if_label")
+        agg["what_if_source_schedule_id"] = params.get("what_if_source_schedule_id")
+        run.params = {**(run.params or {}), "what_if": True, "what_if_label": params.get("what_if_label"), "what_if_source_schedule_id": params.get("what_if_source_schedule_id")}
+        run.stats = agg
     db.flush()
     if job_context is not None:
         job_context.set_progress(100, f"{completed}/{total} team-weeks")
@@ -2470,6 +2526,7 @@ def solve_site_week(
         "teams_cancelled": agg["teams_cancelled"],
         "shortfall_total": agg["shortfall_total"],
         "fallback": agg["fallback"],
+        "what_if": is_what_if,
     }
     if run.status == "cancelled":
         raise JobCancelled("cancelled")

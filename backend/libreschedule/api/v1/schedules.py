@@ -302,6 +302,44 @@ class SiteWeekSolverRunCreateIn(BaseModel):
     site_week_time_limit_s: int | None = Field(default=None, ge=1, le=3600)
 
 
+class GenerateScheduleIn(BaseModel):
+    demand_source: str | None = None
+    forecast_run_id: int | None = None
+    time_limit_s: int | None = Field(default=None, ge=1, le=60)
+    max_consecutive_days: int | None = Field(default=None, ge=1, le=7)
+    hours_deviation_enabled: bool | None = None
+    site_week_time_limit_s: int | None = Field(default=None, ge=1, le=3600)
+
+
+class ReSolveScheduleIn(BaseModel):
+    team_id: int | None = None
+    demand_source: str | None = None
+    forecast_run_id: int | None = None
+    time_limit_s: int | None = Field(default=None, ge=1, le=60)
+    max_consecutive_days: int | None = Field(default=None, ge=1, le=7)
+    hours_deviation_enabled: bool | None = None
+    site_week_time_limit_s: int | None = Field(default=None, ge=1, le=3600)
+
+
+class WhatIfScheduleIn(BaseModel):
+    label: str | None = Field(default=None, max_length=200)
+    team_id: int | None = None
+    demand_source: str | None = None
+    forecast_run_id: int | None = None
+    time_limit_s: int | None = Field(default=None, ge=1, le=60)
+    max_consecutive_days: int | None = Field(default=None, ge=1, le=7)
+    hours_deviation_enabled: bool | None = None
+    site_week_time_limit_s: int | None = Field(default=None, ge=1, le=3600)
+
+
+class WhatIfRunOut(BaseModel):
+    source_schedule: ScheduleOut
+    solver_run: SolverRunOut
+    job_id: int
+    baseline: dict[str, Any] | None = None
+    what_if: bool = True
+
+
 class SolverRunListOut(BaseModel):
     items: list[SolverRunOut]
     total: int
@@ -1469,6 +1507,264 @@ def schedules_solve_site_week(
     db.flush()
     db.refresh(run)
     return SolverRunCreateOut(solver_run=SolverRunOut.model_validate(run), job_id=job.id)
+
+
+# ---- V06-S6: Generate / Re-solve / What-if ----
+
+
+def _solver_params_from_body(payload: Any, *, idempotency_key: str) -> dict[str, Any]:
+    params: dict[str, Any] = {
+        "demand_source": getattr(payload, "demand_source", None),
+        "forecast_run_id": getattr(payload, "forecast_run_id", None),
+        "time_limit_s": getattr(payload, "time_limit_s", None),
+        "max_consecutive_days": getattr(payload, "max_consecutive_days", None),
+        "site_week_time_limit_s": getattr(payload, "site_week_time_limit_s", None),
+    }
+    hours_deviation_enabled = getattr(payload, "hours_deviation_enabled", None)
+    if hours_deviation_enabled is not None:
+        params["hours_deviation_enabled"] = hours_deviation_enabled
+    params = {k: v for k, v in params.items() if v is not None}
+    params["idempotency_key"] = idempotency_key
+    return params
+
+
+@router.post(
+    "/schedules/{schedule_id}/generate",
+    operation_id="schedules_generate",
+    summary="Generate schedule (enqueue site-week solver run for draft)",
+    status_code=202,
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "solver_runs.start"},
+)
+def schedules_generate(
+    schedule_id: int,
+    payload: GenerateScheduleIn,
+    req: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ctx: AuthContext = Depends(require_permission("solver_runs.start")),
+    db: OrmSession = Depends(get_db),
+) -> SolverRunCreateOut:
+    if not idempotency_key:
+        raise ProblemError(
+            status=400,
+            code="validation_error",
+            detail="Idempotency-Key header is required.",
+            errors=[{"field": "Idempotency-Key", "code": "required"}],
+        )
+    schedule = get_schedule_or_404(db, schedule_id)
+    if schedule.status != ScheduleStatus.DRAFT:
+        raise ProblemError(
+            status=409,
+            code="invalid_transition",
+            detail="Generate is allowed only for draft schedules.",
+        )
+    params = _solver_params_from_body(payload, idempotency_key=idempotency_key)
+    params["action"] = "generate"
+    run, job = enqueue_site_week_solver_run(
+        db,
+        schedule_id=schedule.id,
+        created_by=ctx.user.id,
+        params=params,
+        idempotency_key=idempotency_key,
+    )
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="schedule.generate",
+        resource_type="solver_run",
+        resource_id=run.id,
+        before=None,
+        after={
+            "id": run.id,
+            "schedule_id": schedule.id,
+            "kind": "site_week",
+            "status": run.status,
+            "job_id": job.id,
+            "action": "generate",
+            "demand_source": params.get("demand_source"),
+            "forecast_run_id": params.get("forecast_run_id"),
+        },
+    )
+    db.flush()
+    db.refresh(run)
+    return SolverRunCreateOut(solver_run=SolverRunOut.model_validate(run), job_id=job.id)
+
+
+@router.post(
+    "/schedules/{schedule_id}/re-solve",
+    operation_id="schedules_re_solve",
+    summary="Re-solve a draft schedule (site-week or selected team-week)",
+    status_code=202,
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "solver_runs.start"},
+)
+def schedules_re_solve(
+    schedule_id: int,
+    payload: ReSolveScheduleIn,
+    req: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ctx: AuthContext = Depends(require_permission("solver_runs.start")),
+    db: OrmSession = Depends(get_db),
+) -> SolverRunCreateOut:
+    if not idempotency_key:
+        raise ProblemError(
+            status=400,
+            code="validation_error",
+            detail="Idempotency-Key header is required.",
+            errors=[{"field": "Idempotency-Key", "code": "required"}],
+        )
+    schedule = get_schedule_or_404(db, schedule_id)
+    if schedule.status != ScheduleStatus.DRAFT:
+        raise ProblemError(
+            status=409,
+            code="invalid_transition",
+            detail="Re-solve is allowed only for draft schedules.",
+        )
+    params = _solver_params_from_body(payload, idempotency_key=idempotency_key)
+    params["action"] = "re_solve"
+
+    if payload.team_id is not None:
+        run, job = enqueue_solver_run(
+            db,
+            schedule_id=schedule.id,
+            team_id=payload.team_id,
+            created_by=ctx.user.id,
+            params=params,
+            idempotency_key=idempotency_key,
+        )
+        kind = "team_week"
+    else:
+        run, job = enqueue_site_week_solver_run(
+            db,
+            schedule_id=schedule.id,
+            created_by=ctx.user.id,
+            params=params,
+            idempotency_key=idempotency_key,
+        )
+        kind = "site_week"
+
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="schedule.re_solve",
+        resource_type="solver_run",
+        resource_id=run.id,
+        before=None,
+        after={
+            "id": run.id,
+            "schedule_id": schedule.id,
+            "team_id": payload.team_id,
+            "kind": kind,
+            "status": run.status,
+            "job_id": job.id,
+            "action": "re_solve",
+            "demand_source": params.get("demand_source"),
+            "forecast_run_id": params.get("forecast_run_id"),
+        },
+    )
+    db.flush()
+    db.refresh(run)
+    return SolverRunCreateOut(solver_run=SolverRunOut.model_validate(run), job_id=job.id)
+
+
+@router.post(
+    "/schedules/{schedule_id}/what-if",
+    operation_id="schedules_what_if",
+    summary="Run a what-if solver scenario without mutating schedule assignments",
+    status_code=202,
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "solver_runs.start"},
+)
+def schedules_what_if(
+    schedule_id: int,
+    payload: WhatIfScheduleIn,
+    req: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ctx: AuthContext = Depends(require_permission("solver_runs.start")),
+    db: OrmSession = Depends(get_db),
+) -> WhatIfRunOut:
+    if not idempotency_key:
+        raise ProblemError(
+            status=400,
+            code="validation_error",
+            detail="Idempotency-Key header is required.",
+            errors=[{"field": "Idempotency-Key", "code": "required"}],
+        )
+    schedule = get_schedule_or_404(db, schedule_id)
+    if schedule.status != ScheduleStatus.DRAFT:
+        raise ProblemError(
+            status=409,
+            code="invalid_transition",
+            detail="What-if is allowed only for draft schedules.",
+        )
+
+    # Baseline snapshot for comparison (no mutation).
+    assignments = list_assignments(db, schedule_id=schedule.id)
+    baseline = {
+        "assigned_count": sum(1 for a in assignments if a.employee_id is not None),
+        "open_shift_count": sum(1 for a in assignments if a.employee_id is None),
+        "locked_count": sum(1 for a in assignments if a.locked),
+        "total_count": len(assignments),
+    }
+
+    params = _solver_params_from_body(payload, idempotency_key=idempotency_key)
+    params["action"] = "what_if"
+    params["what_if"] = True
+    params["what_if_label"] = (payload.label or "What-if scenario").strip()[:200]
+    params["what_if_source_schedule_id"] = schedule.id
+
+    if payload.team_id is not None:
+        run, job = enqueue_solver_run(
+            db,
+            schedule_id=schedule.id,
+            team_id=payload.team_id,
+            created_by=ctx.user.id,
+            params=params,
+            idempotency_key=idempotency_key,
+        )
+        kind = "team_week"
+    else:
+        run, job = enqueue_site_week_solver_run(
+            db,
+            schedule_id=schedule.id,
+            created_by=ctx.user.id,
+            params=params,
+            idempotency_key=idempotency_key,
+        )
+        kind = "site_week"
+
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="schedule.what_if",
+        resource_type="solver_run",
+        resource_id=run.id,
+        before={"schedule_id": schedule.id, "baseline": baseline},
+        after={
+            "id": run.id,
+            "schedule_id": schedule.id,
+            "team_id": payload.team_id,
+            "kind": kind,
+            "status": run.status,
+            "job_id": job.id,
+            "action": "what_if",
+            "what_if_label": params["what_if_label"],
+            "demand_source": params.get("demand_source"),
+            "forecast_run_id": params.get("forecast_run_id"),
+        },
+    )
+    db.flush()
+    db.refresh(run)
+    return WhatIfRunOut(
+        source_schedule=ScheduleOut.model_validate(schedule),
+        solver_run=SolverRunOut.model_validate(run),
+        job_id=job.id,
+        baseline=baseline,
+        what_if=True,
+    )
 
 
 # ---- Presets ----

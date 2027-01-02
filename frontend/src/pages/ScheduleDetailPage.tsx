@@ -80,6 +80,39 @@ export function ScheduleDetailPage() {
   const [shiftBlocks, setShiftBlocks] = useState<Array<{ id: number; name: string }>>([]);
   const [demand, setDemand] = useState<DemandRef[]>([]);
   const [solverRuns, setSolverRuns] = useState<SolverRun[]>([]);
+
+  const [solverActionBusy, setSolverActionBusy] = useState<string | null>(null);
+  const [solverActionMsg, setSolverActionMsg] = useState<string | null>(null);
+  const [solverActionErr, setSolverActionErr] = useState<string | null>(null);
+  const [whatIfLabel, setWhatIfLabel] = useState("What-if scenario");
+
+  async function runSolverAction(action: "generate" | "re-solve" | "what-if") {
+    if (!schedule) return;
+    setSolverActionErr(null);
+    setSolverActionMsg(null);
+    setSolverActionBusy(action);
+    try {
+      const body = { demand_source: "forecast" as const };
+      const res = action === "generate"
+        ? await schedulesApi.generate(schedule.id, body)
+        : action === "re-solve"
+          ? await schedulesApi.reSolve(schedule.id, body)
+          : await schedulesApi.whatIf(schedule.id, { ...body, label: whatIfLabel || "What-if scenario" });
+      if (!res.ok) {
+        const err = res.error as { detail?: string; title?: string } | undefined;
+        setSolverActionErr(err?.detail ?? err?.title ?? `Failed to ${action}`);
+        return;
+      }
+      const data = res.data as { solver_run?: { id?: number }; job_id?: number };
+      const run = data.solver_run;
+      const jobId = data.job_id;
+      const suffix = action === "what-if" ? " (what-if, no assignments mutated)" : "";
+      setSolverActionMsg(`${action} queued (run #${run?.id ?? "?"}, job #${jobId ?? "?"})${suffix}`);
+      await load();
+    } finally {
+      setSolverActionBusy(null);
+    }
+  }
   const [timeOff, setTimeOff] = useState<TimeOffRequest[]>([]);
   const [constraints, setConstraints] = useState<Record<string, unknown> | null>(null);
   const [solverDefaults, setSolverDefaults] = useState<Record<string, unknown> | null>(null);
@@ -793,6 +826,32 @@ export function ScheduleDetailPage() {
           </section>
 
           <section className="ls-panel">
+            <h3 className="ls-panel__title">{strings.schedules.actionsTitle}</h3>
+            <p className="ls-muted">{strings.schedules.actionsHint}</p>
+            {!isDraft ? <Alert kind="info">{strings.schedules.actionsDraftOnly}</Alert> : null}
+            {solverActionMsg ? <Alert kind="success">{solverActionMsg}</Alert> : null}
+            {solverActionErr ? <Alert kind="error">{solverActionErr}</Alert> : null}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 8 }}>
+              <Button onClick={() => void runSolverAction("generate")} disabled={!isDraft || solverActionBusy !== null}>
+                {solverActionBusy === "generate" ? strings.schedules.generating : strings.schedules.generateAction}
+              </Button>
+              <Button variant="secondary" onClick={() => void runSolverAction("re-solve")} disabled={!isDraft || solverActionBusy !== null}>
+                {solverActionBusy === "re-solve" ? strings.schedules.reSolving : strings.schedules.reSolveAction}
+              </Button>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span className="ls-label">{strings.schedules.whatIfLabel}</span>
+                <input className="ls-input" value={whatIfLabel} onChange={(e) => setWhatIfLabel(e.target.value)} placeholder={strings.schedules.whatIfPlaceholder} disabled={!isDraft || solverActionBusy !== null} />
+              </label>
+              <Button variant="secondary" onClick={() => void runSolverAction("what-if")} disabled={!isDraft || solverActionBusy !== null}>
+                {solverActionBusy === "what-if" ? strings.schedules.runningWhatIf : strings.schedules.runWhatIf}
+              </Button>
+            </div>
+            <div style={{ marginTop: 8, fontSize: 13 }} className="ls-muted">
+              <div><strong>{strings.schedules.actionsSource}</strong> {strings.schedules.actionsSourceValue} <strong>{strings.schedules.actionsLockBehavior}</strong> {strings.schedules.actionsLockBehaviorValue} <strong>{strings.schedules.actionsWhatIf}</strong> {strings.schedules.actionsWhatIfValue}</div>
+            </div>
+          </section>
+
+          <section className="ls-panel">
             <h3 className="ls-panel__title">{strings.schedules.explainTitle}</h3>
             {solverRuns.filter((r) => r.schedule_id === id).length === 0 ? (
               <p className="ls-muted">{strings.schedules.solverNoData}</p>
@@ -802,10 +861,24 @@ export function ScheduleDetailPage() {
               const meta = (run?.stats ?? run?.result ?? {}) as Record<string, unknown>;
               const infeasible = run?.status === "infeasible" || run?.status === "failed" || Boolean(meta.infeasible);
               const fallback = Boolean(meta.fallback_used ?? meta.pattern_fallback ?? meta.use_pattern_fallback);
+              const params = (run?.params ?? {}) as Record<string, unknown>;
+              const whatIf = Boolean(params.what_if ?? meta.what_if);
+              const whatIfLabel = String(params.what_if_label ?? meta.what_if_label ?? "");
+              const baseline = (meta.baseline ?? null) as Record<string, unknown> | null;
+              const delta = (meta.delta ?? null) as Record<string, unknown> | null;
               return (
                 <>
+                  {run ? <p className="ls-muted">{`Latest run #${run.id} · status `}<strong>{run.status}</strong>{whatIf ? <>{` · `}<strong>{"WHAT-IF"}</strong>{whatIfLabel ? ` (${whatIfLabel})` : ""}</> : ""}</p> : null}
                   {infeasible ? <p style={{ color: "#b45309" }}>{strings.schedules.solverInfeasible} {run?.error_summary ? `(${run.error_summary})` : ""}</p> : null}
                   {fallback ? <p>{strings.schedules.useFallback}</p> : null}
+                  {whatIf && baseline ? (
+                    <div className="ls-muted" style={{ fontSize: 13 }}>
+                      <div><strong>{strings.schedules.whatIfBaseline}</strong> {`assigned ${String(baseline.assigned_count ?? "?")}, open ${String(baseline.open_shift_count ?? "?")}`}</div>
+                      <div><strong>{strings.schedules.whatIfResult}</strong> {`assigned ${String(meta.assigned_count ?? "?")}, open ${String(meta.open_shift_count ?? "?")}, shortfall ${String(meta.shortfall_total ?? "?")}`}</div>
+                      {delta ? <div><strong>{strings.schedules.whatIfDelta}</strong> {`assigned ${String(delta.assigned_count ?? "?")}, open ${String(delta.open_shift_count ?? "?")}`}</div> : null}
+                      <div>{strings.schedules.whatIfNoMutation}</div>
+                    </div>
+                  ) : null}
                 </>
               );
             })()}
