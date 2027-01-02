@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 from datetime import UTC, datetime
@@ -16,11 +17,13 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session as OrmSession
 
 from libreschedule.config import get_settings
-from libreschedule.core.jobs import JobContext
+from libreschedule.core.jobs import JobCancelled, JobContext, sanitize_error
 from libreschedule.db import get_alembic_head
 from libreschedule.models import Job, Setting
 from libreschedule.services.backups import BACKUP_KIND, describe_backup, list_backups
 from libreschedule.services.settings import default_for, validate_value
+
+logger = logging.getLogger("libreschedule.system_ops")
 
 UPDATE_CHECK_KIND = "update_check"
 UPDATE_CHECK_SCOPE = "system:update_check"
@@ -288,6 +291,287 @@ def run_update_check_job(ctx: JobContext, job: Job) -> dict[str, Any]:
     return {"ok": True, "status": value.get("status"), "latest": value.get("latest")}
 
 
+# ---------------------------------------------------------------------------
+# OPS-1: portal-triggered host update (Tier 1)
+# ---------------------------------------------------------------------------
+
+SYSTEM_UPDATE_KIND = "system_update"
+SYSTEM_UPDATE_SCOPE = "system:update_apply"
+_SAFE_UPDATE_ERROR = "Update failed. Check host updater logs on the VPS."
+
+
+def is_update_apply_enabled() -> bool:
+    return bool(get_settings().update_apply_enabled)
+
+
+def _updater_headers() -> dict[str, str]:
+    token = get_settings().updater_token
+    return {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+
+
+def _updater_url(path: str) -> str:
+    base = (get_settings().updater_url or "http://127.0.0.1:9123").rstrip("/")
+    # Safety: only allow localhost/loopback targets.
+    from urllib.parse import urlparse
+
+    parsed = urlparse(base)
+    host = (parsed.hostname or "").lower()
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        raise RuntimeError("updater_url must be localhost")
+    if parsed.scheme not in {"http", "https"}:
+        raise RuntimeError("updater_url scheme not allowed")
+    return f"{base}{path}"
+
+
+def _call_updater(method: str, path: str, *, timeout: float | None = None) -> dict[str, Any]:
+    settings = get_settings()
+    url = _updater_url(path)
+    body = b"{}" if method == "POST" else None
+    headers = _updater_headers()
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = Request(url, data=body, headers=headers, method=method)
+    t = float(timeout if timeout is not None else settings.update_apply_timeout_seconds)
+    try:
+        with urlopen(req, timeout=t) as resp:  # noqa: S310 - localhost-only validated above
+            raw = resp.read(1024 * 256)
+    except HTTPError as exc:
+        # Read body for structured error but never leak secrets.
+        try:
+            raw = exc.read(1024 * 256)
+            data = json.loads(raw.decode("utf-8"))
+            if isinstance(data, dict):
+                code = str(data.get("code") or data.get("error") or "updater_error")
+                status = str(data.get("status") or "")
+                if exc.code == 409:
+                    return {"status": status or "running", "conflict": True, "code": code}
+                return {"status": "failed", "error": code[:200], "http_status": exc.code}
+        except Exception:
+            pass
+        if exc.code == 409:
+            return {"status": "running", "conflict": True}
+        return {"status": "failed", "error": f"updater_http_{exc.code}"}
+    except (URLError, TimeoutError, OSError) as exc:
+        return {"status": "failed", "error": f"updater_unreachable:{type(exc).__name__}"}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return {"status": "failed", "error": "updater_invalid_response"}
+    if not isinstance(data, dict):
+        return {"status": "failed", "error": "updater_invalid_response"}
+    # Allowlist keys (no secrets)
+    out: dict[str, Any] = {}
+    for k in (
+        "status",
+        "run_id",
+        "started_at",
+        "finished_at",
+        "error",
+        "code",
+        "message",
+        "steps",
+        "current",
+        "latest",
+    ):
+        if k in data:
+            out[k] = data[k]
+    # Normalize status
+    st = str(out.get("status") or "").lower()
+    if st not in {"idle", "running", "succeeded", "failed"}:
+        out["status"] = "failed" if out.get("error") else "running"
+    # Scrub error message
+    if "error" in out and out["error"] is not None:
+        out["error"] = str(out["error"])[:300]
+    if "message" in out and out["message"] is not None:
+        out["message"] = str(out["message"])[:300]
+    return out
+
+
+def get_release_notes(*, repo: str | None = None) -> dict[str, Any]:
+    """Fetch latest GitHub release notes (server-side, no exec, no secrets)."""
+    settings = get_settings()
+    repo_name = (repo or settings.update_check_repo or "srinunaidu/LibreSchedule").strip()
+    timeout = float(settings.update_check_timeout_seconds)
+    repo_url = f"https://github.com/{repo_name}"
+    out: dict[str, Any] = {
+        "repo": repo_name,
+        "tag": None,
+        "name": None,
+        "body": None,
+        "html_url": f"{repo_url}/releases",
+        "published_at": None,
+        "status": "error",
+        "error": None,
+    }
+    try:
+        data = _fetch_github_json(
+            f"https://api.github.com/repos/{repo_name}/releases/latest", timeout
+        )
+        if not isinstance(data, dict):
+            raise ValueError("invalid response")
+        out["tag"] = str(data.get("tag_name") or "").strip() or None
+        out["name"] = str(data.get("name") or "").strip() or None
+        body = data.get("body")
+        if isinstance(body, str):
+            # Cap size; plain text/markdown as-is (frontend renders as text).
+            out["body"] = body[:8000]
+        out["html_url"] = str(data.get("html_url") or out["html_url"]).strip() or out["html_url"]
+        out["published_at"] = str(data.get("published_at") or "").strip() or None
+        out["status"] = "ok"
+    except HTTPError as exc:
+        if exc.code == 404:
+            out["status"] = "none"
+            out["error"] = None
+        else:
+            out["error"] = f"could not fetch release notes: HTTP {exc.code}"
+    except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+        out["error"] = f"could not fetch release notes: {type(exc).__name__}"
+    return out
+
+
+def get_latest_system_update_job(db: OrmSession) -> Job | None:
+    return db.scalar(
+        select(Job).where(Job.kind == SYSTEM_UPDATE_KIND).order_by(Job.id.desc()).limit(1)
+    )
+
+
+def enqueue_system_update(
+    db: OrmSession,
+    *,
+    created_by: int | None,
+    request_meta: dict[str, Any] | None = None,
+) -> Job:
+    """Enqueue a system_update job (single active via scope_key)."""
+    from libreschedule.core.jobs import enqueue_job, register_builtin_handlers
+
+    register_builtin_handlers()
+    payload: dict[str, Any] = {"trigger": "portal"}
+    if request_meta:
+        # Only safe metadata (no secrets).
+        for k in ("request_id", "ip", "user_agent", "actor_role"):
+            if k in request_meta and request_meta[k] is not None:
+                payload[k] = str(request_meta[k])[:500]
+    return enqueue_job(
+        db,
+        kind=SYSTEM_UPDATE_KIND,
+        payload=payload,
+        scope_key=SYSTEM_UPDATE_SCOPE,
+        idempotency_key=None,
+        created_by=created_by,
+    )
+
+
+def _write_system_update_audit(
+    db: OrmSession,
+    *,
+    action: str,
+    job: Job,
+    actor_user_id: int | None,
+    actor_role: str | None,
+    request_id_val: str | None,
+    ip: str | None,
+    user_agent: str | None,
+    result: dict[str, Any] | None = None,
+) -> None:
+    from libreschedule.core.audit import write_audit
+
+    safe_result: dict[str, Any] = {}
+    for k in ("status", "error", "code", "run_id", "started_at", "finished_at"):
+        if result and k in result and result[k] is not None:
+            safe_result[k] = str(result[k])[:300]
+    write_audit(
+        db,
+        action=action,
+        resource_type="job",
+        resource_id=job.id,
+        before=None,
+        after={"job_id": job.id, "kind": job.kind, "status": job.status, **safe_result},
+        actor_user_id=actor_user_id,
+        actor_role=actor_role,
+        ip=ip,
+        user_agent=user_agent,
+        request_id=request_id_val,
+    )
+
+
+def run_system_update_job(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """Job handler: trigger host updater and poll until terminal/timeout."""
+    import time
+
+    settings = get_settings()
+    timeout_s = float(settings.update_apply_timeout_seconds)
+    poll_s = 2.0
+    deadline = time.monotonic() + max(30.0, timeout_s)
+    ctx.set_progress(1, "triggering host updater")
+    payload = job.payload or {}
+    actor_role = str(payload.get("actor_role") or "admin")
+    request_id_val = str(payload["request_id"]) if payload.get("request_id") is not None else None
+    ip_val = str(payload["ip"]) if payload.get("ip") is not None else None
+    ua_val = str(payload["user_agent"]) if payload.get("user_agent") is not None else None
+
+    def _audit(action: str, result: dict[str, Any]) -> None:
+        _write_system_update_audit(
+            ctx.db,
+            action=action,
+            job=job,
+            actor_user_id=job.created_by,
+            actor_role=actor_role,
+            request_id_val=request_id_val,
+            ip=ip_val,
+            user_agent=ua_val,
+            result=result,
+        )
+
+    def _audit_fail(err: str) -> None:
+        try:
+            _audit(
+                "system_update.failed",
+                {"status": "failed", "error": err[:200], "code": err[:200]},
+            )
+            ctx.db.flush()
+        except Exception:
+            logger.warning("system_update.audit_failed_write_error", exc_info=True)
+
+    try:
+        trigger = _call_updater("POST", "/update", timeout=min(10.0, timeout_s))
+        if trigger.get("conflict"):
+            raise RuntimeError("update_already_running")
+        if str(trigger.get("status")) == "failed":
+            err = str(trigger.get("error") or trigger.get("code") or "updater_rejected")
+            raise RuntimeError(err[:200])
+
+        ctx.set_progress(10, "update running on host")
+        while True:
+            ctx.check_cancel()
+            if time.monotonic() > deadline:
+                raise RuntimeError("update_timeout")
+            time.sleep(poll_s)
+            st = _call_updater("GET", "/status", timeout=10.0)
+            status = str(st.get("status") or "")
+            if status == "succeeded":
+                ctx.set_progress(100, "update succeeded")
+                result = {
+                    "ok": True,
+                    "status": "succeeded",
+                    "run_id": st.get("run_id"),
+                    "started_at": st.get("started_at"),
+                    "finished_at": st.get("finished_at"),
+                }
+                _audit("system_update.succeeded", result)
+                return result
+            if status == "failed":
+                err = str(st.get("error") or st.get("code") or "update_failed")[:200]
+                raise RuntimeError(err)
+            # running/idle -> keep polling
+            ctx.set_progress(50, "update running on host")
+    except JobCancelled:
+        _audit_fail("cancelled")
+        raise
+    except Exception as exc:
+        _audit_fail(sanitize_error(exc))
+        raise
+
+
 def register_b11_handlers() -> None:
     from libreschedule.core.jobs import is_registered_kind, register_handler
 
@@ -295,6 +579,8 @@ def register_b11_handlers() -> None:
         register_handler(BACKUP_KIND, run_backup_job)
     if not is_registered_kind(UPDATE_CHECK_KIND):
         register_handler(UPDATE_CHECK_KIND, run_update_check_job)
+    if not is_registered_kind(SYSTEM_UPDATE_KIND):
+        register_handler(SYSTEM_UPDATE_KIND, run_system_update_job)
 
 
 def get_queue_counts(db: OrmSession) -> dict[str, int]:

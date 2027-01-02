@@ -2906,6 +2906,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/update/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger portal update on host (Admin only) */
+        post: operations["update_apply_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/update/apply/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest portal update apply job (Admin only) */
+        get: operations["update_apply_latest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/update/release-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get latest release notes for portal update (Admin only) */
+        get: operations["update_release_notes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/time-off-requests": {
         parameters: {
             query?: never;
@@ -4808,6 +4859,31 @@ export interface components {
              * @constant
              */
             status: "ready";
+        };
+        /**
+         * ReleaseNotesOut
+         * @description Release notes for portal update confirmation (OPS-1).
+         */
+        ReleaseNotesOut: {
+            /** Body */
+            body?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Html Url */
+            html_url?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Repo */
+            repo?: string | null;
+            /**
+             * Status
+             * @default error
+             */
+            status: string;
+            /** Tag */
+            tag?: string | null;
         };
         /** ReportResponse */
         ReportResponse: {
@@ -12663,6 +12739,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+        };
+    };
+    update_apply_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+        };
+    };
+    update_apply_latest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"] | null;
+                };
+            };
+        };
+    };
+    update_release_notes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseNotesOut"];
                 };
             };
         };

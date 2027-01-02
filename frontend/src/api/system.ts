@@ -14,6 +14,33 @@ export type UpdateCheck = {
   last_error: string | null;
 };
 
+export type ReleaseNotes = {
+  repo: string | null;
+  tag: string | null;
+  name: string | null;
+  body: string | null;
+  html_url: string | null;
+  published_at: string | null;
+  status: string;
+  error: string | null;
+};
+
+export type UpdateApplyJob = {
+  id: number;
+  kind: string;
+  status: string;
+  progress_pct: number;
+  progress_message: string | null;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  attempts: number;
+  max_attempts: number;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
 export type SystemStatus = {
   version: string;
   git_sha: string | null;
@@ -45,5 +72,16 @@ export const systemApi = {
   },
   runUpdateCheck(): Promise<ApiResult<{ id: number; status: string; kind: string }>> {
     return withCsrf(async (token) => toResult((await raw("POST", "/api/v1/system/update-check", undefined, token)) as any) as any);
+  },
+  async releaseNotes(): Promise<ApiResult<ReleaseNotes>> {
+    return toResult((await raw("GET", "/api/v1/system/update/release-notes")) as any) as any;
+  },
+  async updateApplyLatest(): Promise<ApiResult<UpdateApplyJob | null>> {
+    return toResult((await raw("GET", "/api/v1/system/update/apply/latest")) as any) as any;
+  },
+  runUpdateApply(): Promise<ApiResult<UpdateApplyJob>> {
+    return withCsrf(async (token) =>
+      toResult((await raw("POST", "/api/v1/system/update/apply", undefined, token)) as any) as any
+    );
   },
 };

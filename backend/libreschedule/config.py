@@ -87,6 +87,13 @@ class Settings(BaseSettings):
     update_check_timeout_seconds: float = 5.0
     git_sha: str = ""
 
+    # --- Portal-triggered update (OPS-1, Tier 1) ---
+    # Disabled by default; requires host updater configured on VPS.
+    update_apply_enabled: bool = False
+    updater_url: str = "http://127.0.0.1:9123"
+    updater_token: str = ""
+    update_apply_timeout_seconds: float = 300.0
+
     # --- Imports (B12) ---
     data_dir: str = "data"
     upload_max_mb: int = 50

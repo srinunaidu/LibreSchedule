@@ -23,6 +23,17 @@ vi.mock("../api/system", () => ({
     })),
     runUpdateCheck: vi.fn(),
     updateCheck: vi.fn(),
+    updateApplyLatest: vi.fn(async () => ({ ok: true, status: 200, data: null })),
+    releaseNotes: vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      data: { repo: "srinunaidu/LibreSchedule", tag: "v1.0.0", name: "v1.0.0", body: "Notes", html_url: "https://example.com/r", published_at: "2026-12-30T00:00:00Z", status: "ok", error: null },
+    })),
+    runUpdateApply: vi.fn(async () => ({
+      ok: true,
+      status: 202,
+      data: { id: 99, kind: "system_update", status: "queued", progress_pct: 0, progress_message: null, result: null, error: null, attempts: 0, max_attempts: 3, created_at: "2026-12-30T12:00:00Z", updated_at: "2026-12-30T12:00:00Z", started_at: null, finished_at: null },
+    })),
   },
 }));
 
@@ -60,5 +71,22 @@ describe("SystemStatusPage", () => {
     renderWithRouter(<SystemStatusPage />, { initialPath: "/system-status", user: makeUser({ role_code: "admin" }) });
     expect(await screen.findByText("No releases published yet")).toBeInTheDocument();
     expect(screen.getByText("View releases")).toBeInTheDocument();
+  });
+
+  it("admin sees update-now confirmation and can trigger update", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    renderWithRouter(<SystemStatusPage />, { initialPath: "/system-status", user: makeUser({ role_code: "admin" }) });
+    expect(await screen.findByRole("button", { name: "Update now" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+    expect(await screen.findByText("Confirm portal update")).toBeInTheDocument();
+    expect(await screen.findByText("Notes")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm update" }));
+    await waitFor(() => expect(systemApi.runUpdateApply).toHaveBeenCalled());
+  });
+
+  it("non-admin has no update-now trigger control", async () => {
+    renderWithRouter(<SystemStatusPage />, { initialPath: "/system-status", user: makeUser({ role_code: "analyst" }) });
+    await waitFor(() => expect(screen.getByText("System status")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
   });
 });

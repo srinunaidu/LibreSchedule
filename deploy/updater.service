@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# LibreSchedule host updater (OPS-1). Localhost-only, token-authenticated.
+# Install: see docs/ops-portal-update.md
+
+[Unit]
+Description=LibreSchedule host updater (localhost only)
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/libreschedule/updater.env
+WorkingDirectory=/opt/libreschedule
+ExecStart=/opt/libreschedule/deploy/updater.sh
+Restart=on-failure
+RestartSec=5
+# Hardening (keep minimal; updater needs git/docker on host)
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

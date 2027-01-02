@@ -132,6 +132,9 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     # update check (B11) - read Admin+Analyst (summary), run Admin only
     "update_check.read": frozenset({ADMIN, ANALYST}),
     "update_check.run": frozenset({ADMIN}),
+    # Portal-triggered update (OPS-1, Tier 1) - Admin only
+    "update_apply.read": frozenset({ADMIN}),
+    "update_apply.run": frozenset({ADMIN}),
     # system status (B11) - Admin+Analyst read-only
     "system.read": frozenset({ADMIN, ANALYST}),
     # imports (B12) - Admin full; Analyst workforce types only (users type denied in service)
