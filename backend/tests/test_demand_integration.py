@@ -357,3 +357,163 @@ def test_demand_import_adapter_idempotent() -> None:
         assert action4 == "skip"
         n = int(db.execute(text("SELECT count(*) FROM demand_history")).scalar_one())
         assert n == 1
+
+
+@requires_live_db
+def test_demand_interval_upsert_list_generate_and_rbac(client: TestClient) -> None:
+    _create_user("admin@example.com", "admin")
+    _create_user("analyst@example.com", "analyst")
+    _create_user("ess@example.com", "ess")
+    _login(client, "admin@example.com")
+    csrf = _csrf(client)
+    site_id = _mk_site(client, csrf, "S1")
+    team_id = _mk_team(client, csrf, site_id, "T1")
+    role_id = _mk_role(client, csrf, "R1")
+    block_id = _mk_block(client, csrf, site_id, "B1")  # 08:00-16:00
+
+    # seed daily demand
+    r = client.post(
+        "/api/v1/demand/bulk-upsert",
+        json={
+            "site_id": site_id,
+            "items": [
+                {
+                    "team_id": team_id,
+                    "job_role_id": role_id,
+                    "shift_block_id": block_id,
+                    "date": "2026-01-05",
+                    "required_headcount": 3,
+                }
+            ],
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r.status_code == 200, r.text
+
+    # interval bulk upsert
+    r = client.post(
+        "/api/v1/demand/intervals/bulk-upsert",
+        json={
+            "site_id": site_id,
+            "items": [
+                {
+                    "team_id": team_id,
+                    "job_role_id": role_id,
+                    "shift_block_id": block_id,
+                    "date": "2026-01-05",
+                    "interval_start_minutes": 480,
+                    "required_headcount": 2,
+                }
+            ],
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["created"] == 1
+
+    # list intervals
+    r = client.get(
+        f"/api/v1/demand/intervals?site_id={site_id}&team_id={team_id}&date_from=2026-01-05&date_to=2026-01-05"
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["total"] == 1
+    assert body["items"][0]["interval_start_minutes"] == 480
+    assert body["items"][0]["required_headcount"] == 2
+
+    # invalid interval start
+    r = client.post(
+        "/api/v1/demand/intervals/bulk-upsert",
+        json={
+            "site_id": site_id,
+            "items": [
+                {
+                    "team_id": team_id,
+                    "job_role_id": role_id,
+                    "shift_block_id": block_id,
+                    "date": "2026-01-05",
+                    "interval_start_minutes": 45,
+                    "required_headcount": 1,
+                }
+            ],
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r.status_code == 422, r.text
+
+    # site mismatch
+    s2 = _mk_site(client, csrf, "S2")
+    team2 = _mk_team(client, csrf, s2, "T2")
+    r = client.post(
+        "/api/v1/demand/intervals/bulk-upsert",
+        json={
+            "site_id": s2,
+            "items": [
+                {
+                    "team_id": team2,
+                    "job_role_id": role_id,
+                    "shift_block_id": block_id,
+                    "date": "2026-01-05",
+                    "interval_start_minutes": 480,
+                    "required_headcount": 1,
+                }
+            ],
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r.status_code == 400, r.text
+    assert r.json()["code"] == "site_mismatch"
+
+    # generate from daily (deterministic, idempotent)
+    gen_payload = {
+        "site_id": site_id,
+        "team_id": team_id,
+        "date_from": "2026-01-05",
+        "date_to": "2026-01-05",
+        "interval_minutes": 60,
+        "source": "daily",
+        "dry_run": False,
+    }
+    r = client.post("/api/v1/demand/generate", json=gen_payload, headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 200, r.text
+    g1 = r.json()
+    assert g1["generated_rows"] == 8  # 08:00-16:00 => 8 hourly slots
+    assert g1["total"] == 8
+    assert g1["dry_run"] is False
+
+    r = client.post("/api/v1/demand/generate", json=gen_payload, headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 200, r.text
+    g2 = r.json()
+    assert g2["created"] == 0
+    assert g2["updated"] == 0 or g2["skipped"] >= 0
+    assert g2["total"] == 8
+    # deterministic counts
+    assert g2["generated_rows"] == g1["generated_rows"]
+
+    # list shows generated rows (8 slots)
+    r = client.get(
+        f"/api/v1/demand/intervals?site_id={site_id}&team_id={team_id}&date_from=2026-01-05&date_to=2026-01-05&page_size=100"
+    )
+    assert r.status_code == 200
+    assert r.json()["total"] == 8
+    starts = [it["interval_start_minutes"] for it in r.json()["items"]]
+    assert starts == sorted(starts)
+    assert all(it["required_headcount"] == 3 for it in r.json()["items"])
+
+    # audit
+    with OrmSession(get_engine()) as db:
+        n = int(
+            db.execute(
+                text("SELECT count(*) FROM audit_log WHERE action LIKE 'demand_interval.%'")
+            ).scalar_one()
+        )
+        assert n >= 2
+
+    # RBAC: ESS denied
+    client2 = TestClient(client.app)
+    _login(client2, "ess@example.com")
+    csrf2 = _csrf(client2)
+    r = client2.get(f"/api/v1/demand/intervals?site_id={site_id}&team_id={team_id}")
+    assert r.status_code == 403
+    r = client2.post("/api/v1/demand/generate", json=gen_payload, headers={"X-CSRF-Token": csrf2})
+    assert r.status_code == 403

@@ -948,6 +948,246 @@ components:
       - target_week_start
       title: DemandCopyWeekResult
       type: object
+    DemandGenerateIn:
+      properties:
+        date_from:
+          format: date
+          title: Date From
+          type: string
+        date_to:
+          format: date
+          title: Date To
+          type: string
+        dry_run:
+          default: false
+          title: Dry Run
+          type: boolean
+        interval_minutes:
+          default: 60
+          title: Interval Minutes
+          type: integer
+        site_id:
+          title: Site Id
+          type: integer
+        source:
+          default: daily
+          title: Source
+          type: string
+        team_id:
+          title: Team Id
+          type: integer
+      required:
+      - site_id
+      - team_id
+      - date_from
+      - date_to
+      title: DemandGenerateIn
+      type: object
+    DemandGenerateResult:
+      properties:
+        created:
+          title: Created
+          type: integer
+        date_from:
+          title: Date From
+          type: string
+        date_to:
+          title: Date To
+          type: string
+        dry_run:
+          title: Dry Run
+          type: boolean
+        generated_rows:
+          title: Generated Rows
+          type: integer
+        interval_minutes:
+          title: Interval Minutes
+          type: integer
+        site_id:
+          title: Site Id
+          type: integer
+        skipped:
+          title: Skipped
+          type: integer
+        skipped_no_window:
+          items:
+            additionalProperties: true
+            type: object
+          title: Skipped No Window
+          type: array
+        source_rows:
+          title: Source Rows
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+        total:
+          title: Total
+          type: integer
+        updated:
+          title: Updated
+          type: integer
+      required:
+      - created
+      - updated
+      - skipped
+      - total
+      - site_id
+      - team_id
+      - date_from
+      - date_to
+      - interval_minutes
+      - source_rows
+      - generated_rows
+      - skipped_no_window
+      - dry_run
+      title: DemandGenerateResult
+      type: object
+    DemandIntervalBulkResult:
+      properties:
+        created:
+          title: Created
+          type: integer
+        skipped:
+          title: Skipped
+          type: integer
+        total:
+          title: Total
+          type: integer
+        updated:
+          title: Updated
+          type: integer
+      required:
+      - created
+      - updated
+      - skipped
+      - total
+      title: DemandIntervalBulkResult
+      type: object
+    DemandIntervalBulkUpsertIn:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DemandIntervalUpsertIn'
+          maxItems: 5000
+          minItems: 1
+          title: Items
+          type: array
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      required:
+      - items
+      title: DemandIntervalBulkUpsertIn
+      type: object
+    DemandIntervalOut:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        id:
+          title: Id
+          type: integer
+        interval_start_minutes:
+          title: Interval Start Minutes
+          type: integer
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        required_headcount:
+          title: Required Headcount
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        source:
+          title: Source
+          type: string
+        team_id:
+          title: Team Id
+          type: integer
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+        updated_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Updated By
+      required:
+      - id
+      - team_id
+      - job_role_id
+      - shift_block_id
+      - date
+      - interval_start_minutes
+      - required_headcount
+      - source
+      - updated_by
+      - updated_at
+      title: DemandIntervalOut
+      type: object
+    DemandIntervalPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/DemandIntervalOut'
+          title: Items
+          type: array
+        page:
+          title: Page
+          type: integer
+        page_size:
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: DemandIntervalPage
+      type: object
+    DemandIntervalUpsertIn:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        interval_start_minutes:
+          exclusiveMaximum: 1440.0
+          minimum: 0.0
+          title: Interval Start Minutes
+          type: integer
+        job_role_id:
+          title: Job Role Id
+          type: integer
+        required_headcount:
+          maximum: 1000.0
+          minimum: 0.0
+          title: Required Headcount
+          type: integer
+        shift_block_id:
+          title: Shift Block Id
+          type: integer
+        team_id:
+          title: Team Id
+          type: integer
+      required:
+      - team_id
+      - job_role_id
+      - shift_block_id
+      - date
+      - interval_start_minutes
+      - required_headcount
+      title: DemandIntervalUpsertIn
+      type: object
     DemandOut:
       properties:
         date:
@@ -6075,6 +6315,146 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Copy demand week to a target ISO week (same site/team)
+      tags:
+      - demand
+      x-permission: demand_history.create
+  /api/v1/demand/generate:
+    post:
+      operationId: demand_generate_intervals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandGenerateIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandGenerateResult'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Generate interval demand from daily demand (deterministic, idempotent)
+      tags:
+      - demand
+      x-permission: demand_history.create
+  /api/v1/demand/intervals:
+    get:
+      operationId: demand_intervals_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 100
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Team Id
+      - in: query
+        name: job_role_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Job Role Id
+      - in: query
+        name: shift_block_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Block Id
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandIntervalPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List interval demand history
+      tags:
+      - demand
+      x-permission: demand_history.read
+  /api/v1/demand/intervals/bulk-upsert:
+    post:
+      operationId: demand_intervals_bulk_upsert
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemandIntervalBulkUpsertIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandIntervalBulkResult'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Bulk upsert interval demand rows (atomic)
       tags:
       - demand
       x-permission: demand_history.create

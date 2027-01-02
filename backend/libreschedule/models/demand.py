@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Demand history ORM model (B14)."""
+"""Demand history ORM model (B14) and interval demand (V06-S1)."""
 
 from __future__ import annotations
 
@@ -70,6 +70,77 @@ class DemandHistory(Base):
     updated_by: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("users.id", name="fk_demand_history_updated_by", ondelete="SET NULL"),
+        nullable=True,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )
+
+    team = relationship("Team")
+    job_role = relationship("JobRole")
+    shift_block = relationship("ShiftBlock")
+    updated_by_user = relationship("User", foreign_keys=[updated_by])
+
+
+class DemandHistoryInterval(Base):
+    __tablename__ = "demand_history_intervals"
+    __table_args__ = (
+        UniqueConstraint(
+            "team_id",
+            "job_role_id",
+            "shift_block_id",
+            "date",
+            "interval_start_minutes",
+            name="uq_demand_history_intervals_grain",
+        ),
+        CheckConstraint(
+            "required_headcount >= 0 AND required_headcount <= 1000",
+            name="ck_demand_history_intervals_headcount_bounds",
+        ),
+        CheckConstraint(
+            "interval_start_minutes >= 0 AND interval_start_minutes < 1440 "
+            "AND interval_start_minutes % 30 = 0",
+            name="ck_demand_history_intervals_start_bounds",
+        ),
+        CheckConstraint(
+            "source IN ('manual', 'import', 'generated')",
+            name="ck_demand_history_intervals_source",
+        ),
+        Index("ix_demand_history_intervals_date", "date"),
+        Index("ix_demand_history_intervals_team_date", "team_id", "date"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    team_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("teams.id", name="fk_demand_history_intervals_team_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    job_role_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey(
+            "job_roles.id",
+            name="fk_demand_history_intervals_job_role_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+    shift_block_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey(
+            "shift_blocks.id",
+            name="fk_demand_history_intervals_shift_block_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+    date: Mapped[date] = mapped_column(Date(), nullable=False)
+    interval_start_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    required_headcount: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id", name="fk_demand_history_intervals_updated_by", ondelete="SET NULL"),
         nullable=True,
     )
     updated_at: Mapped[datetime] = mapped_column(

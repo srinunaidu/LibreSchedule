@@ -549,6 +549,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demand/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate interval demand from daily demand (deterministic, idempotent) */
+        post: operations["demand_generate_intervals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/intervals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List interval demand history */
+        get: operations["demand_intervals_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demand/intervals/bulk-upsert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk upsert interval demand rows (atomic) */
+        post: operations["demand_intervals_bulk_upsert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demand/retention/purge": {
         parameters: {
             query?: never;
@@ -3681,6 +3732,145 @@ export interface components {
             total: number;
             /** Updated */
             updated: number;
+        };
+        /** DemandGenerateIn */
+        DemandGenerateIn: {
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /**
+             * Interval Minutes
+             * @default 60
+             */
+            interval_minutes: number;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Source
+             * @default daily
+             */
+            source: string;
+            /** Team Id */
+            team_id: number;
+        };
+        /** DemandGenerateResult */
+        DemandGenerateResult: {
+            /** Created */
+            created: number;
+            /** Date From */
+            date_from: string;
+            /** Date To */
+            date_to: string;
+            /** Dry Run */
+            dry_run: boolean;
+            /** Generated Rows */
+            generated_rows: number;
+            /** Interval Minutes */
+            interval_minutes: number;
+            /** Site Id */
+            site_id: number;
+            /** Skipped */
+            skipped: number;
+            /** Skipped No Window */
+            skipped_no_window: {
+                [key: string]: unknown;
+            }[];
+            /** Source Rows */
+            source_rows: number;
+            /** Team Id */
+            team_id: number;
+            /** Total */
+            total: number;
+            /** Updated */
+            updated: number;
+        };
+        /** DemandIntervalBulkResult */
+        DemandIntervalBulkResult: {
+            /** Created */
+            created: number;
+            /** Skipped */
+            skipped: number;
+            /** Total */
+            total: number;
+            /** Updated */
+            updated: number;
+        };
+        /** DemandIntervalBulkUpsertIn */
+        DemandIntervalBulkUpsertIn: {
+            /** Items */
+            items: components["schemas"]["DemandIntervalUpsertIn"][];
+            /** Site Id */
+            site_id?: number | null;
+        };
+        /** DemandIntervalOut */
+        DemandIntervalOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Id */
+            id: number;
+            /** Interval Start Minutes */
+            interval_start_minutes: number;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+            /** Source */
+            source: string;
+            /** Team Id */
+            team_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: number | null;
+        };
+        /** DemandIntervalPage */
+        DemandIntervalPage: {
+            /** Items */
+            items: components["schemas"]["DemandIntervalOut"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** DemandIntervalUpsertIn */
+        DemandIntervalUpsertIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Interval Start Minutes */
+            interval_start_minutes: number;
+            /** Job Role Id */
+            job_role_id: number;
+            /** Required Headcount */
+            required_headcount: number;
+            /** Shift Block Id */
+            shift_block_id: number;
+            /** Team Id */
+            team_id: number;
         };
         /** DemandOut */
         DemandOut: {
@@ -6863,6 +7053,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemandCopyWeekResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_generate_intervals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandGenerateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandGenerateResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_intervals_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                site_id?: number | null;
+                team_id?: number | null;
+                job_role_id?: number | null;
+                shift_block_id?: number | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandIntervalPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demand_intervals_bulk_upsert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandIntervalBulkUpsertIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandIntervalBulkResult"];
                 };
             };
             /** @description Validation Error */

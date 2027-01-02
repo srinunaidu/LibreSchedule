@@ -9,9 +9,13 @@ import pytest
 from libreschedule.errors import ProblemError
 from libreschedule.services.demand import (
     DemandGrain,
+    DemandIntervalGrain,
     retention_cutoff,
     validate_headcount,
+    validate_interval_minutes,
+    validate_interval_start,
     validate_no_duplicate_grains,
+    validate_no_duplicate_interval_grains,
 )
 
 
@@ -51,3 +55,33 @@ def test_validate_no_duplicate_grains() -> None:
 
 def test_retention_cutoff_three_years() -> None:
     assert retention_cutoff(today=date(2026, 12, 31)) == date(2023, 12, 31)
+
+
+def test_validate_interval_start_bounds_and_alignment() -> None:
+    validate_interval_start(0)
+    validate_interval_start(30)
+    validate_interval_start(1410)
+    for bad in (-1, 1440, 15, 45, 7):
+        with pytest.raises(ProblemError) as exc:
+            validate_interval_start(bad)
+        assert exc.value.status == 422
+
+
+def test_validate_interval_minutes_allowed() -> None:
+    validate_interval_minutes(30)
+    validate_interval_minutes(60)
+    for bad in (0, 15, 45, 90):
+        with pytest.raises(ProblemError) as exc:
+            validate_interval_minutes(bad)
+        assert exc.value.status == 422
+
+
+def test_validate_no_duplicate_interval_grains() -> None:
+    grains = [
+        DemandIntervalGrain(1, 2, 3, date(2026, 1, 5), 60, 1),
+        DemandIntervalGrain(1, 2, 3, date(2026, 1, 5), 60, 2),
+    ]
+    with pytest.raises(ProblemError) as exc:
+        validate_no_duplicate_interval_grains(grains)
+    assert exc.value.status == 422
+    assert exc.value.code == "validation_error"

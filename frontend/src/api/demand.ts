@@ -36,6 +36,33 @@ export type DemandCopyWeekResult = DemandBulkResult & {
   target_week_start: string;
 };
 
+export type DemandIntervalRow = {
+  id: number;
+  team_id: number;
+  job_role_id: number;
+  shift_block_id: number;
+  date: string;
+  interval_start_minutes: number;
+  required_headcount: number;
+  source: string;
+  updated_by: number | null;
+  updated_at: string;
+};
+
+export type DemandIntervalPage = { items: DemandIntervalRow[]; total: number; page: number; page_size: number };
+
+export type DemandGenerateResult = DemandBulkResult & {
+  site_id: number;
+  team_id: number;
+  date_from: string;
+  date_to: string;
+  interval_minutes: number;
+  source_rows: number;
+  generated_rows: number;
+  skipped_no_window: Array<Record<string, unknown>>;
+  dry_run: boolean;
+};
+
 async function raw(
   method: string,
   path: string,
@@ -117,5 +144,32 @@ export const demandApi = {
   },
   remove(id: number): Promise<ApiResult<{ ok: boolean }>> {
     return mutate((token) => raw("DELETE", `/api/v1/demand/${id}`, undefined, token));
+  },
+  async listIntervals(params: Record<string, any>): Promise<ApiResult<DemandIntervalPage>> {
+    return toResult((await raw("GET", `/api/v1/demand/intervals${qs(params)}`)) as any) as any;
+  },
+  bulkUpsertIntervals(body: {
+    site_id?: number;
+    items: Array<{
+      team_id: number;
+      job_role_id: number;
+      shift_block_id: number;
+      date: string;
+      interval_start_minutes: number;
+      required_headcount: number;
+    }>;
+  }): Promise<ApiResult<DemandBulkResult>> {
+    return mutate((token) => raw("POST", "/api/v1/demand/intervals/bulk-upsert", body, token));
+  },
+  generateIntervals(body: {
+    site_id: number;
+    team_id: number;
+    date_from: string;
+    date_to: string;
+    interval_minutes: number;
+    source: "daily";
+    dry_run: boolean;
+  }): Promise<ApiResult<DemandGenerateResult>> {
+    return mutate((token) => raw("POST", "/api/v1/demand/generate", body, token));
   },
 };

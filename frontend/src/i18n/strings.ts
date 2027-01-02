@@ -693,6 +693,16 @@ export const strings = {
     readOnly: "Read-only view. Admin or Analyst access required to edit.",
     forbidden: "You do not have access to demand history.",
     clear: "Clear",
+    view: "View",
+    daily: "Daily",
+    hourly: "Hourly",
+    interval: "Interval",
+    interval60: "60 min",
+    interval30: "30 min",
+    previewGenerate: "Preview generate",
+    generateHourly: "Generate hourly",
+    saveIntervals: "Save intervals",
+    working: "Working...",
   },
 
   settingsPage: {

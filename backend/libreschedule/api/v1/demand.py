@@ -23,13 +23,17 @@ from libreschedule.api.v1.deps_rbac import require_csrf, require_permission
 from libreschedule.core.audit import write_audit
 from libreschedule.core.pagination import page_response, parse_pagination
 from libreschedule.errors import ProblemError
-from libreschedule.models import DemandHistory, Team
+from libreschedule.models import DemandHistory, DemandHistoryInterval, Team
 from libreschedule.services.demand import (
     DemandGrain,
+    DemandIntervalGrain,
+    generate_intervals_from_daily,
     purge_demand_history,
     resolve_and_validate_grain,
+    upsert_interval_rows,
     upsert_rows,
     validate_headcount,
+    validate_interval_minutes,
 )
 from libreschedule.services.demand import copy_week as copy_week_service
 
@@ -473,3 +477,272 @@ def purge_demand_retention(
         after=result,
     )
     return DemandPurgeResult(**result)
+
+
+class DemandIntervalUpsertIn(BaseModel):
+    team_id: int
+    job_role_id: int
+    shift_block_id: int
+    date: date_type
+    interval_start_minutes: int = Field(ge=0, lt=1440)
+    required_headcount: int = Field(ge=0, le=1000)
+
+
+class DemandIntervalBulkUpsertIn(BaseModel):
+    items: list[DemandIntervalUpsertIn] = Field(min_length=1, max_length=5000)
+    site_id: int | None = None
+
+
+class DemandIntervalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    team_id: int
+    job_role_id: int
+    shift_block_id: int
+    date: date_type
+    interval_start_minutes: int
+    required_headcount: int
+    source: str
+    updated_by: int | None
+    updated_at: datetime
+
+
+class DemandIntervalPage(BaseModel):
+    items: list[DemandIntervalOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class DemandIntervalBulkResult(BaseModel):
+    created: int
+    updated: int
+    skipped: int
+    total: int
+
+
+class DemandGenerateIn(BaseModel):
+    site_id: int
+    team_id: int
+    date_from: date_type
+    date_to: date_type
+    interval_minutes: int = Field(default=60)
+    source: str = "daily"
+    dry_run: bool = False
+
+
+class DemandGenerateResult(BaseModel):
+    created: int
+    updated: int
+    skipped: int
+    total: int
+    site_id: int
+    team_id: int
+    date_from: str
+    date_to: str
+    interval_minutes: int
+    source_rows: int
+    generated_rows: int
+    skipped_no_window: list[dict[str, Any]]
+    dry_run: bool
+
+
+def _snapshot_interval(row: DemandHistoryInterval) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "team_id": row.team_id,
+        "job_role_id": row.job_role_id,
+        "shift_block_id": row.shift_block_id,
+        "date": row.date.isoformat(),
+        "interval_start_minutes": row.interval_start_minutes,
+        "required_headcount": row.required_headcount,
+        "source": row.source,
+        "updated_by": row.updated_by,
+    }
+
+
+def _audit_interval(
+    db: OrmSession,
+    *,
+    ctx: AuthContext,
+    req: Request,
+    action: str,
+    resource_id: int | None,
+    before: dict[str, Any] | None,
+    after: dict[str, Any] | None,
+) -> None:
+    write_audit(
+        db,
+        action=action,
+        resource_type="demand_history_interval",
+        resource_id=resource_id,
+        before=before,
+        after=after,
+        actor_user_id=ctx.user.id,
+        actor_role=ctx.user.role_code,
+        ip=client_ip(req),
+        user_agent=client_user_agent(req),
+        request_id=request_id(req),
+    )
+
+
+@router.get(
+    "/intervals",
+    operation_id="demand_intervals_list",
+    summary="List interval demand history",
+    openapi_extra={"x-permission": "demand_history.read"},
+)
+def list_demand_intervals(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=100, ge=1, le=100),
+    site_id: int | None = Query(default=None),
+    team_id: int | None = Query(default=None),
+    job_role_id: int | None = Query(default=None),
+    shift_block_id: int | None = Query(default=None),
+    date_from: date_type | None = Query(default=None),
+    date_to: date_type | None = Query(default=None),
+    _ctx: AuthContext = Depends(require_permission("demand_history.read")),
+    db: OrmSession = Depends(get_db),
+) -> DemandIntervalPage:
+    stmt = select(DemandHistoryInterval)
+    if site_id is not None:
+        stmt = stmt.join(Team, Team.id == DemandHistoryInterval.team_id).where(
+            Team.site_id == site_id
+        )
+    if team_id is not None:
+        stmt = stmt.where(DemandHistoryInterval.team_id == team_id)
+    if job_role_id is not None:
+        stmt = stmt.where(DemandHistoryInterval.job_role_id == job_role_id)
+    if shift_block_id is not None:
+        stmt = stmt.where(DemandHistoryInterval.shift_block_id == shift_block_id)
+    if date_from is not None:
+        stmt = stmt.where(DemandHistoryInterval.date >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(DemandHistoryInterval.date <= date_to)
+    paging = parse_pagination(page=page, page_size=page_size)
+    total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+    items = list(
+        db.scalars(
+            stmt.order_by(
+                DemandHistoryInterval.date,
+                DemandHistoryInterval.interval_start_minutes,
+                DemandHistoryInterval.team_id,
+                DemandHistoryInterval.job_role_id,
+                DemandHistoryInterval.shift_block_id,
+                DemandHistoryInterval.id,
+            )
+            .offset(paging.offset)
+            .limit(paging.page_size)
+        ).all()
+    )
+    return DemandIntervalPage(
+        **page_response([DemandIntervalOut.model_validate(x) for x in items], total, paging)
+    )
+
+
+@router.post(
+    "/intervals/bulk-upsert",
+    operation_id="demand_intervals_bulk_upsert",
+    summary="Bulk upsert interval demand rows (atomic)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.create"},
+)
+def bulk_upsert_demand_intervals(
+    payload: DemandIntervalBulkUpsertIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.create")),
+    db: OrmSession = Depends(get_db),
+) -> DemandIntervalBulkResult:
+    grains = [
+        DemandIntervalGrain(
+            team_id=i.team_id,
+            job_role_id=i.job_role_id,
+            shift_block_id=i.shift_block_id,
+            date=i.date,
+            interval_start_minutes=i.interval_start_minutes,
+            required_headcount=i.required_headcount,
+        )
+        for i in payload.items
+    ]
+    result = upsert_interval_rows(
+        db,
+        grains=grains,
+        source="manual",
+        updated_by=ctx.user.id,
+        expected_site_id=payload.site_id,
+    )
+    _audit_interval(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_interval.bulk_upsert",
+        resource_id=None,
+        before=None,
+        after={"site_id": payload.site_id, "count": len(grains), **result},
+    )
+    return DemandIntervalBulkResult(**result)
+
+
+@router.post(
+    "/generate",
+    operation_id="demand_generate_intervals",
+    summary="Generate interval demand from daily demand (deterministic, idempotent)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "demand_history.create"},
+)
+def generate_demand_intervals(
+    payload: DemandGenerateIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("demand_history.create")),
+    db: OrmSession = Depends(get_db),
+) -> DemandGenerateResult:
+    if payload.source != "daily":
+        raise ProblemError(
+            status=422,
+            code="validation_error",
+            detail="Unsupported generate source.",
+            errors=[
+                {
+                    "field": "source",
+                    "code": "unsupported_source",
+                    "message": "supported sources: daily",
+                }
+            ],
+        )
+    validate_interval_minutes(payload.interval_minutes, field="interval_minutes")
+    result = generate_intervals_from_daily(
+        db,
+        site_id=payload.site_id,
+        team_id=payload.team_id,
+        date_from=payload.date_from,
+        date_to=payload.date_to,
+        interval_minutes=payload.interval_minutes,
+        actor_user_id=ctx.user.id,
+        source="generated",
+        dry_run=payload.dry_run,
+    )
+    _audit_interval(
+        db,
+        ctx=ctx,
+        req=req,
+        action="demand_interval.generate",
+        resource_id=None,
+        before=None,
+        after={
+            "site_id": payload.site_id,
+            "team_id": payload.team_id,
+            "date_from": payload.date_from.isoformat(),
+            "date_to": payload.date_to.isoformat(),
+            "interval_minutes": payload.interval_minutes,
+            "source": payload.source,
+            "dry_run": payload.dry_run,
+            "created": result["created"],
+            "updated": result["updated"],
+            "skipped": result["skipped"],
+            "total": result["total"],
+            "source_rows": result["source_rows"],
+            "generated_rows": result["generated_rows"],
+        },
+    )
+    return DemandGenerateResult(**result)

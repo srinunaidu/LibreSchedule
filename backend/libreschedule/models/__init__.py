@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from libreschedule.models.auth import AuditLog, Role, Session, TokenKind, User, UserToken
 from libreschedule.models.availability import AvailabilityOverride, AvailabilityRule, RuleKind
-from libreschedule.models.demand import DemandHistory
+from libreschedule.models.demand import DemandHistory, DemandHistoryInterval
 from libreschedule.models.forecast import (
     Forecast,
     ForecastEvaluation,
@@ -64,6 +64,7 @@ __all__ = [
     "ChangeRequestKind",
     "ChangeRequestStatus",
     "DemandHistory",
+    "DemandHistoryInterval",
     "Employee",
     "Forecast",
     "ForecastEvaluation",

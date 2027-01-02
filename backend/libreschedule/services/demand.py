@@ -13,13 +13,15 @@ from sqlalchemy.orm import Session as OrmSession
 
 from libreschedule.core.jobs import JobContext, enqueue_job, is_registered_kind, register_handler
 from libreschedule.errors import ProblemError
-from libreschedule.models import DemandHistory, JobRole, ShiftBlock, Team
+from libreschedule.models import DemandHistory, DemandHistoryInterval, JobRole, ShiftBlock, Team
 
 DEMAND_PURGE_KIND = "demand.purge_history"
 DEMAND_PURGE_SCOPE_PREFIX = "demand.purge_history"
 RETENTION_YEARS = 3
 HEADCOUNT_MIN = 0
 HEADCOUNT_MAX = 1000
+INTERVAL_MINUTES_ALLOWED = {30, 60}
+INTERVAL_SOURCE_ALLOWED = {"manual", "import", "generated"}
 
 
 def utcnow() -> datetime:
@@ -343,6 +345,424 @@ def copy_week(
     result["source_week_start"] = src_start.isoformat()
     result["target_week_start"] = tgt_start.isoformat()
     return result
+
+
+@dataclass(frozen=True)
+class DemandIntervalGrain:
+    team_id: int
+    job_role_id: int
+    shift_block_id: int
+    date: date
+    interval_start_minutes: int
+    required_headcount: int
+
+
+def validate_interval_start(value: int, *, field: str = "interval_start_minutes") -> None:
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or value < 0
+        or value >= 1440
+        or value % 30 != 0
+    ):
+        raise ProblemError(
+            status=422,
+            code="validation_error",
+            detail="Invalid interval start.",
+            errors=[
+                {
+                    "field": field,
+                    "code": "invalid_interval_start",
+                    "message": (
+                        "must be an integer minute offset in [0, 1440) aligned to 30 minutes"
+                    ),
+                }
+            ],
+        )
+
+
+def validate_interval_minutes(value: int, *, field: str = "interval_minutes") -> None:
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or value not in INTERVAL_MINUTES_ALLOWED
+    ):
+        raise ProblemError(
+            status=422,
+            code="validation_error",
+            detail="Invalid interval size.",
+            errors=[
+                {
+                    "field": field,
+                    "code": "invalid_interval_minutes",
+                    "message": "interval_minutes must be one of: 30, 60",
+                }
+            ],
+        )
+
+
+def _interval_grain_key(g: DemandIntervalGrain) -> tuple[int, int, int, date, int]:
+    return (g.team_id, g.job_role_id, g.shift_block_id, g.date, g.interval_start_minutes)
+
+
+def validate_no_duplicate_interval_grains(grains: list[DemandIntervalGrain]) -> None:
+    seen: set[tuple[int, int, int, date, int]] = set()
+    dupes: list[dict[str, Any]] = []
+    for i, g in enumerate(grains):
+        k = _interval_grain_key(g)
+        if k in seen:
+            dupes.append(
+                {
+                    "index": i,
+                    "code": "duplicate_grain",
+                    "message": "duplicate demand interval grain in payload",
+                    "grain": {
+                        "team_id": g.team_id,
+                        "job_role_id": g.job_role_id,
+                        "shift_block_id": g.shift_block_id,
+                        "date": g.date.isoformat(),
+                        "interval_start_minutes": g.interval_start_minutes,
+                    },
+                }
+            )
+        seen.add(k)
+    if dupes:
+        raise ProblemError(
+            status=422,
+            code="validation_error",
+            detail="Duplicate demand interval grains in payload.",
+            errors=dupes,
+        )
+
+
+def resolve_and_validate_interval_grain(
+    db: OrmSession,
+    *,
+    team_id: int,
+    job_role_id: int,
+    shift_block_id: int,
+    demand_date: date,
+    interval_start_minutes: int,
+    required_headcount: int,
+    expected_site_id: int | None = None,
+) -> tuple[Team, JobRole, ShiftBlock]:
+    validate_headcount(required_headcount)
+    validate_interval_start(interval_start_minutes)
+    team = _get_team(db, team_id)
+    role = _get_role(db, job_role_id)
+    block = _get_block(db, shift_block_id)
+    if team.site_id != block.site_id:
+        raise ProblemError(
+            status=400,
+            code="site_mismatch",
+            detail="Team and shift block must belong to the same site.",
+            errors=[
+                {
+                    "field": "shift_block_id",
+                    "code": "site_mismatch",
+                    "message": "shift block site does not match team site",
+                }
+            ],
+        )
+    if expected_site_id is not None and team.site_id != expected_site_id:
+        raise ProblemError(
+            status=400,
+            code="site_mismatch",
+            detail="Demand row does not belong to the requested site.",
+            errors=[
+                {
+                    "field": "team_id",
+                    "code": "site_mismatch",
+                    "message": "team site does not match requested site",
+                }
+            ],
+        )
+    return team, role, block
+
+
+def upsert_interval_rows(
+    db: OrmSession,
+    *,
+    grains: list[DemandIntervalGrain],
+    source: str,
+    updated_by: int | None,
+    expected_site_id: int | None = None,
+) -> dict[str, Any]:
+    if source not in INTERVAL_SOURCE_ALLOWED:
+        raise ValueError("invalid source")
+    if not grains:
+        return {"created": 0, "updated": 0, "skipped": 0, "total": 0}
+    validate_no_duplicate_interval_grains(grains)
+
+    for g in grains:
+        resolve_and_validate_interval_grain(
+            db,
+            team_id=g.team_id,
+            job_role_id=g.job_role_id,
+            shift_block_id=g.shift_block_id,
+            demand_date=g.date,
+            interval_start_minutes=g.interval_start_minutes,
+            required_headcount=g.required_headcount,
+            expected_site_id=expected_site_id,
+        )
+
+    now = utcnow()
+    keys = [_interval_grain_key(g) for g in grains]
+    existing_rows = list(
+        db.scalars(
+            select(DemandHistoryInterval).where(
+                DemandHistoryInterval.team_id.in_([k[0] for k in keys]),
+                DemandHistoryInterval.job_role_id.in_([k[1] for k in keys]),
+                DemandHistoryInterval.shift_block_id.in_([k[2] for k in keys]),
+                DemandHistoryInterval.date.in_([k[3] for k in keys]),
+                DemandHistoryInterval.interval_start_minutes.in_([k[4] for k in keys]),
+            )
+        ).all()
+    )
+    existing_map = {
+        (r.team_id, r.job_role_id, r.shift_block_id, r.date, r.interval_start_minutes): r
+        for r in existing_rows
+    }
+
+    created = 0
+    updated = 0
+    skipped = 0
+    for g in grains:
+        k = _interval_grain_key(g)
+        ex = existing_map.get(k)
+        if ex is None:
+            created += 1
+        elif ex.required_headcount == g.required_headcount and ex.source == source:
+            skipped += 1
+        else:
+            updated += 1
+
+    stmt = insert(DemandHistoryInterval).values(
+        [
+            {
+                "team_id": g.team_id,
+                "job_role_id": g.job_role_id,
+                "shift_block_id": g.shift_block_id,
+                "date": g.date,
+                "interval_start_minutes": g.interval_start_minutes,
+                "required_headcount": g.required_headcount,
+                "source": source,
+                "updated_by": updated_by,
+                "updated_at": now,
+            }
+            for g in grains
+        ]
+    )
+    stmt = stmt.on_conflict_do_update(
+        constraint="uq_demand_history_intervals_grain",
+        set_={
+            "required_headcount": stmt.excluded.required_headcount,
+            "source": stmt.excluded.source,
+            "updated_by": stmt.excluded.updated_by,
+            "updated_at": stmt.excluded.updated_at,
+        },
+    )
+    db.execute(stmt)
+    db.flush()
+    return {"created": created, "updated": updated, "skipped": skipped, "total": len(grains)}
+
+
+def _minutes_of_day(t: Any) -> int:
+    return int(t.hour) * 60 + int(t.minute)
+
+
+def shift_block_interval_starts(block: ShiftBlock, interval_minutes: int) -> list[int]:
+    """Return interval start minutes within the shift block window (deterministic).
+
+    The window is [window_start, window_end) in minutes. If end <= start, the block
+    is treated as crossing midnight and spans to end-of-day + end. Intervals are
+    emitted only when they fall on the configured interval grid and start within the window.
+    """
+    validate_interval_minutes(interval_minutes)
+    start = _minutes_of_day(block.window_start)
+    end = _minutes_of_day(block.window_end)
+    if end <= start:
+        end += 1440
+    # align start up to interval grid
+    aligned_start = ((start + interval_minutes - 1) // interval_minutes) * interval_minutes
+    out: list[int] = []
+    cur = aligned_start
+    while cur < end:
+        # normalize to 0..1439 for storage (cross-midnight tail)
+        out.append(cur % 1440)
+        cur += interval_minutes
+    # stable, unique (cross-midnight could theoretically wrap oddly; guard)
+    seen: set[int] = set()
+    uniq: list[int] = []
+    for m in out:
+        if m not in seen:
+            seen.add(m)
+            uniq.append(m)
+    return uniq
+
+
+def generate_intervals_from_daily(
+    db: OrmSession,
+    *,
+    site_id: int,
+    team_id: int,
+    date_from: date,
+    date_to: date,
+    interval_minutes: int = 60,
+    actor_user_id: int | None,
+    source: str = "generated",
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    validate_interval_minutes(interval_minutes)
+    if date_to < date_from:
+        raise ProblemError(
+            status=422,
+            code="validation_error",
+            detail="date_to must be on or after date_from.",
+            errors=[
+                {
+                    "field": "date_to",
+                    "code": "invalid_range",
+                    "message": "must be >= date_from",
+                }
+            ],
+        )
+    span_days = (date_to - date_from).days + 1
+    if span_days > 366:
+        raise ProblemError(
+            status=422,
+            code="validation_error",
+            detail="Date range too large.",
+            errors=[
+                {
+                    "field": "date_to",
+                    "code": "range_too_large",
+                    "message": "max range is 366 days",
+                }
+            ],
+        )
+
+    team = _get_team(db, team_id)
+    if team.site_id != site_id:
+        raise ProblemError(
+            status=400,
+            code="site_mismatch",
+            detail="Team does not belong to the requested site.",
+            errors=[
+                {
+                    "field": "team_id",
+                    "code": "site_mismatch",
+                    "message": "team site does not match requested site",
+                }
+            ],
+        )
+
+    daily_rows = list(
+        db.scalars(
+            select(DemandHistory)
+            .join(ShiftBlock, ShiftBlock.id == DemandHistory.shift_block_id)
+            .where(
+                DemandHistory.team_id == team_id,
+                DemandHistory.date >= date_from,
+                DemandHistory.date <= date_to,
+                ShiftBlock.site_id == site_id,
+            )
+            .order_by(DemandHistory.date, DemandHistory.job_role_id, DemandHistory.shift_block_id)
+        ).all()
+    )
+    # Need blocks for window lookup (joined gives them but easier to map)
+    block_ids = sorted({r.shift_block_id for r in daily_rows})
+    blocks = {
+        b.id: b
+        for b in db.scalars(select(ShiftBlock).where(ShiftBlock.id.in_(block_ids))).all()
+    } if block_ids else {}
+
+    grains: list[DemandIntervalGrain] = []
+    skipped_no_window: list[dict[str, Any]] = []
+    for row in daily_rows:
+        block = blocks.get(row.shift_block_id)
+        if block is None:
+            continue
+        starts = shift_block_interval_starts(block, interval_minutes)
+        if not starts:
+            skipped_no_window.append(
+                {
+                    "shift_block_id": row.shift_block_id,
+                    "date": row.date.isoformat(),
+                    "reason": "no_interval_slots_in_window",
+                }
+            )
+            continue
+        for start_min in starts:
+            # deterministic even split: replicate daily headcount across block intervals
+            grains.append(
+                DemandIntervalGrain(
+                    team_id=row.team_id,
+                    job_role_id=row.job_role_id,
+                    shift_block_id=row.shift_block_id,
+                    date=row.date,
+                    interval_start_minutes=start_min,
+                    required_headcount=row.required_headcount,
+                )
+            )
+
+    if dry_run:
+        # compute counts without writing
+        if not grains:
+            result = {"created": 0, "updated": 0, "skipped": 0, "total": 0}
+        else:
+            keys = [_interval_grain_key(g) for g in grains]
+            existing_rows = list(
+                db.scalars(
+                    select(DemandHistoryInterval).where(
+                        DemandHistoryInterval.team_id.in_([k[0] for k in keys]),
+                        DemandHistoryInterval.job_role_id.in_([k[1] for k in keys]),
+                        DemandHistoryInterval.shift_block_id.in_([k[2] for k in keys]),
+                        DemandHistoryInterval.date.in_([k[3] for k in keys]),
+                        DemandHistoryInterval.interval_start_minutes.in_([k[4] for k in keys]),
+                    )
+                ).all()
+            )
+            existing_map = {
+                (r.team_id, r.job_role_id, r.shift_block_id, r.date, r.interval_start_minutes): r
+                for r in existing_rows
+            }
+            created = updated = skipped = 0
+            for g in grains:
+                ex = existing_map.get(_interval_grain_key(g))
+                if ex is None:
+                    created += 1
+                elif ex.required_headcount == g.required_headcount and ex.source == source:
+                    skipped += 1
+                else:
+                    updated += 1
+            result = {
+                "created": created,
+                "updated": updated,
+                "skipped": skipped,
+                "total": len(grains),
+            }
+    else:
+        result = upsert_interval_rows(
+            db,
+            grains=grains,
+            source=source,
+            updated_by=actor_user_id,
+            expected_site_id=site_id,
+        )
+
+    return {
+        **result,
+        "site_id": site_id,
+        "team_id": team_id,
+        "date_from": date_from.isoformat(),
+        "date_to": date_to.isoformat(),
+        "interval_minutes": interval_minutes,
+        "source_rows": len(daily_rows),
+        "generated_rows": len(grains),
+        "skipped_no_window": skipped_no_window,
+        "dry_run": dry_run,
+    }
 
 
 def retention_cutoff(*, today: date | None = None) -> date:

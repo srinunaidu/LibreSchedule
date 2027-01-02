@@ -23,6 +23,9 @@ vi.mock("../api/demand", () => ({
     list: mocks.listDemand,
     bulkUpsert: mocks.bulkUpsert,
     copyWeek: mocks.copyWeek,
+    listIntervals: vi.fn().mockResolvedValue({ ok: true, status: 200, data: { items: [], total: 0, page: 1, page_size: 100 } }),
+    bulkUpsertIntervals: vi.fn().mockResolvedValue({ ok: true, status: 200, data: { created: 0, updated: 0, skipped: 0, total: 0 } }),
+    generateIntervals: vi.fn().mockResolvedValue({ ok: true, status: 200, data: { created: 0, updated: 0, skipped: 0, total: 0, site_id: 1, team_id: 20, date_from: "2026-01-05", date_to: "2026-01-11", interval_minutes: 60, source_rows: 0, generated_rows: 0, skipped_no_window: [], dry_run: true } }),
   },
 }));
 
@@ -93,3 +96,17 @@ describe("DemandGridPage (B14)", () => {
     }, { timeout: 3000 });
   });
 });
+
+  it("shows hourly mode toggle and generate action", async () => {
+    renderWithRouter(<DemandGridPage />, { user: makeUser({ role_code: "admin", email: "admin@example.com" }) });
+    expect(await screen.findByText(strings.demand.title)).toBeInTheDocument();
+    const viewSelect = await screen.findByDisplayValue("Daily");
+    expect(viewSelect).toBeInTheDocument();
+    // switch to hourly
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.change(viewSelect, { target: { value: "hourly" } });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Generate hourly" })).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: "Preview generate" })).toBeInTheDocument();
+  });
