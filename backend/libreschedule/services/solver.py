@@ -2509,7 +2509,12 @@ def solve_site_week(
         agg["what_if"] = True
         agg["what_if_label"] = params.get("what_if_label")
         agg["what_if_source_schedule_id"] = params.get("what_if_source_schedule_id")
-        run.params = {**(run.params or {}), "what_if": True, "what_if_label": params.get("what_if_label"), "what_if_source_schedule_id": params.get("what_if_source_schedule_id")}
+        run.params = {
+            **(run.params or {}),
+            "what_if": True,
+            "what_if_label": params.get("what_if_label"),
+            "what_if_source_schedule_id": params.get("what_if_source_schedule_id"),
+        }
         run.stats = agg
     db.flush()
     if job_context is not None:

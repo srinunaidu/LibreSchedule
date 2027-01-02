@@ -15,7 +15,10 @@ from libreschedule.db import get_engine
 from sqlalchemy import text
 from sqlalchemy.orm import Session as OrmSession
 
-pytestmark = [pytest.mark.integration, pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set")]
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set"),
+]
 requires_live_db = pytest.mark.skipif(
     not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set"
 )
