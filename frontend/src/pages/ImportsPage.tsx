@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { IMPORT_TYPES, importsApi, type ImportBatch, type ImportRow } from "../api/imports";
 import { EmptyState } from "../components/EmptyState";
@@ -21,13 +22,18 @@ function isTerminal(s: string) {
 }
 
 export function ImportsPage() {
+  const [searchParams] = useSearchParams();
+  const requestedType = searchParams.get("type");
+  const initialType = (IMPORT_TYPES as readonly string[]).includes(requestedType ?? "")
+    ? (requestedType as (typeof IMPORT_TYPES)[number])
+    : "sites";
   const [items, setItems] = useState<ImportBatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [batch, setBatch] = useState<ImportBatch | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [type, setType] = useState<string>("sites");
+  const [type, setType] = useState<string>(initialType);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [job, setJob] = useState<JobState>(null);
   const [rows, setRows] = useState<ImportRow[]>([]);

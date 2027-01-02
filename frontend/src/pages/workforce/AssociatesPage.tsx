@@ -6,6 +6,7 @@ import { orgApi, type OrgRow } from "../../api/org";
 import { workforceApi, type Row } from "../../api/workforce";
 import { unwrap } from "../../api/problems";
 import { Alert } from "../../components/Alert";
+import { ImportLink } from "../../components/ImportLink";
 import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 
@@ -73,7 +74,7 @@ export function AssociatesPage() {
 
   return (
     <div className="ls-page-stack">
-      <PageHeader title={strings.workforce.title} />
+      <PageHeader title={strings.workforce.title} actions={<ImportLink type="employees" />} />
       {msg ? <Alert kind="info">{msg}</Alert> : null}
       {err ? <Alert kind="error">{err}</Alert> : null}
 

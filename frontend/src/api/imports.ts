@@ -127,6 +127,7 @@ export const IMPORT_TYPES = [
   "shift_templates",
   "shift_patterns",
   "pattern_slots",
+  "holidays",
   "employees",
   "employee_skills",
   "pattern_assignments",

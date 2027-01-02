@@ -7,6 +7,7 @@ import { api, ROLES, type RoleCode, type User } from "../api";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
+import { ImportLink } from "../components/ImportLink";
 import { LinkPanel } from "../components/LinkPanel";
 import { LoadingState } from "../components/LoadingState";
 import { Modal } from "../components/Modal";
@@ -137,6 +138,7 @@ export function UsersListPage() {
               <tr>
                 <th>{strings.users.emailLabel}</th>
                 <th>{strings.users.nameLabel}</th>
+                <th>{strings.users.employeeLabel}</th>
                 <th>{strings.users.roleLabel}</th>
                 <th>{strings.users.statusLabel}</th>
                 <th>{strings.users.lastLogin}</th>
@@ -148,6 +150,15 @@ export function UsersListPage() {
                 <tr key={user.id}>
                   <td>{user.email}</td>
                   <td>{user.display_name ?? "—"}</td>
+                  <td>
+                    {user.employee_id ? (
+                      <Link className="ls-inline-link" to={`/associates/${user.employee_id}`}>
+                        #{user.employee_id}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                   <td>{roleLabel(user.role_code)}</td>
                   <td>
                     <span className={`ls-pill ${user.active ? "ls-pill--active" : "ls-pill--inactive"}`}>
@@ -223,9 +234,12 @@ export function UsersListPage() {
         title={strings.users.title}
         description={strings.users.description}
         actions={
-          <Link className="ls-button" to="/users/new">
-            {strings.users.inviteUser}
-          </Link>
+          <div className="ls-flex-row">
+            <ImportLink type="users" />
+            <Link className="ls-button" to="/users/new">
+              {strings.users.inviteUser}
+            </Link>
+          </div>
         }
       />
 

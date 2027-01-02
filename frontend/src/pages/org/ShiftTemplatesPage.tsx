@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { ImportLink } from "../../components/ImportLink";
 import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
@@ -23,7 +24,7 @@ export function ShiftTemplatesPage() {
   }
   async function toggleArchive(row:OrgRow){ const res = row.archived_at? await orgApi.restore("shift-templates", row.id): await orgApi.archive("shift-templates", row.id); if(res.ok){ setMsg(row.archived_at?strings.org.restoredMsg:strings.org.archivedMsg); await qc.invalidateQueries({queryKey:["org","shift-templates"]}); } else setErr(res.error.detail); }
   return <div className="ls-page-stack">
-    <PageHeader title={strings.org.shiftTemplatesTitle} />
+    <PageHeader title={strings.org.shiftTemplatesTitle} actions={<ImportLink type="shift_templates" />} />
     {msg?<Alert kind="info">{msg}</Alert>:null}{err?<Alert kind="error">{err}</Alert>:null}
     <form className="ls-form-grid" onSubmit={save} aria-label={strings.org.shiftTemplatesTitle}>
       <label>{strings.org.site}<select value={form.site_id} onChange={(e)=>setForm({...form,site_id:e.target.value})} required><option value="">{strings.org.site}</option>{(sites.data?.items??[]).map((s:OrgRow)=><option key={s.id} value={s.id}>{s.code}</option>)}</select></label>

@@ -105,7 +105,9 @@ const ANALYST_GROUPS: NavGroup[] = ADMIN_GROUPS.map((group) => ({
   label: group.label,
   items: group.items.filter(
     (item) =>
-      !["/users", "/admin/signup-requests", "/backups", "/setup"].includes(item.to),
+      !["/users", "/admin/signup-requests", "/backups", "/setup", "/imports"].includes(
+        item.to,
+      ),
   ),
 }));
 

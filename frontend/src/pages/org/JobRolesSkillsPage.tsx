@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { ImportLink } from "../../components/ImportLink";
 import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
@@ -60,7 +61,10 @@ export function JobRolesSkillsPage() {
   const [tab, setTab] = useState<"roles" | "skills">("roles");
   return (
     <div className="ls-page-stack">
-      <PageHeader title={strings.org.jobRolesSkillsTitle} />
+      <PageHeader
+        title={strings.org.jobRolesSkillsTitle}
+        actions={<ImportLink type={tab === "roles" ? "job_roles" : "skills"} />}
+      />
       <div className="ls-tabs" role="tablist" aria-label={strings.org.jobRolesSkillsTitle}>
         <button
           className={tab === "roles" ? "ls-tabs__tab ls-tabs__tab--active" : "ls-tabs__tab"}

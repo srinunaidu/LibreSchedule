@@ -8,6 +8,7 @@ import { holidaysApi, type HolidayRow } from "../api/holidays";
 import { orgApi } from "../api/org";
 import { useAuth } from "../auth/AuthProvider";
 import { Alert } from "../components/Alert";
+import { ImportLink } from "../components/ImportLink";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
 import { Button } from "../components/ui";
@@ -293,7 +294,11 @@ export function DemandGridPage() {
 
   return (
     <div className="ls-page-stack">
-      <PageHeader title={t.title} description={t.intro} />
+      <PageHeader
+        title={t.title}
+        description={t.intro}
+        actions={<ImportLink type="demand_history" />}
+      />
 
       {error ? <Alert kind="error">{error}</Alert> : null}
       {notice ? <Alert kind="success">{notice}</Alert> : null}

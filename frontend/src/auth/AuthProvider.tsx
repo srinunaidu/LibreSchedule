@@ -120,3 +120,8 @@ export function useAuth(): AuthContextValue {
   }
   return ctx;
 }
+
+/** Optional variant for decorative/admin-only controls that may render in tests without a provider. */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}

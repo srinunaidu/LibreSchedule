@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { ImportLink } from "../../components/ImportLink";
 import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
@@ -34,7 +35,7 @@ export function ShiftPatternsPage() {
   async function saveSlots(){ if(selected==null) return; setMsg(null); setErr(null); const res = await orgApi.replaceSlots(selected, slots.map(s=>({week_index:Number(s.week_index), weekday:Number(s.weekday), shift_template_id: s.shift_template_id==null?null:Number(s.shift_template_id)}))); if(res.ok){ setMsg(strings.org.saved); setSlots(res.data as Slot[]);} else setErr(res.error.detail); }
 
   return <div className="ls-page-stack">
-    <PageHeader title={strings.org.shiftPatternsTitle} />
+    <PageHeader title={strings.org.shiftPatternsTitle} actions={<ImportLink type="shift_patterns" />} />
     {msg?<Alert kind="info">{msg}</Alert>:null}{err?<Alert kind="error">{err}</Alert>:null}
     <form className="ls-form-grid" onSubmit={save} aria-label={strings.org.shiftPatternsTitle}>
       <label>{strings.org.site}<select value={form.site_id} onChange={(e)=>setForm({...form,site_id:e.target.value})} required><option value="">{strings.org.site}</option>{(sites.data?.items??[]).map((s:OrgRow)=><option key={s.id} value={s.id}>{s.code}</option>)}</select></label>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { asRoleCode } from "../api";
 import { apiClient } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
+import { ImportLink } from "../components/ImportLink";
 import { strings } from "../i18n/strings";
 
 type TimeOffType = { id: number; name: string };
@@ -122,6 +123,7 @@ export function TimeOffReviewPage() {
         <div>
           <h2 className="ls-page-header__title">{t.reviewTitle}</h2>
         </div>
+        <ImportLink type="time_off" />
       </header>
 
       {error ? <div className="ls-alert ls-alert--error" role="alert">{error}</div> : null}

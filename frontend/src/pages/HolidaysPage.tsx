@@ -8,6 +8,7 @@ import { orgApi } from "../api/org";
 import { useAuth } from "../auth/AuthProvider";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
+import { ImportLink } from "../components/ImportLink";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
 import { Button } from "../components/ui";
@@ -157,11 +158,14 @@ export function HolidaysPage() {
         title={t.title}
         description={t.intro}
         actions={
-          isAdmin ? (
-            <Button onClick={startAdd} disabled={siteId === ""}>
-              {t.add}
-            </Button>
-          ) : undefined
+          <>
+            <ImportLink type="holidays" />
+            {isAdmin ? (
+              <Button onClick={startAdd} disabled={siteId === ""}>
+                {t.add}
+              </Button>
+            ) : null}
+          </>
         }
       />
 

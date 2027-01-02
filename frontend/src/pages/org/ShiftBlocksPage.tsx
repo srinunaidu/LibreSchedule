@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orgApi, type OrgRow } from "../../api/org";
 import { Alert } from "../../components/Alert";
+import { ImportLink } from "../../components/ImportLink";
 import { PageHeader } from "../../components/PageHeader";
 import { strings } from "../../i18n/strings";
 import { unwrap } from "../../api/problems";
@@ -26,7 +27,7 @@ export function ShiftBlocksPage() {
     if (res.ok) { setMsg(row.archived_at ? strings.org.restoredMsg : strings.org.archivedMsg); await qc.invalidateQueries({ queryKey:["org","shift-blocks"] }); } else setErr(res.error.detail);
   }
   return <div className="ls-page-stack">
-    <PageHeader title={strings.org.shiftBlocksTitle} />
+    <PageHeader title={strings.org.shiftBlocksTitle} actions={<ImportLink type="shift_blocks" />} />
     {msg ? <Alert kind="info">{msg}</Alert> : null}
     {err ? <Alert kind="error">{err}</Alert> : null}
     <form className="ls-form-grid" onSubmit={save} aria-label={strings.org.shiftBlocksTitle}>

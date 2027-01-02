@@ -231,7 +231,6 @@ export const router = createBrowserRouter([
           { path: "/approvals", element: deferred(ApprovalsInboxPage) },
           { path: "/open-shifts", element: deferred(OpenShiftsPage) },
           { path: "/audit-log", element: deferred(AuditLogPage) },
-          { path: "/imports", element: deferred(ImportsPage) },
           { path: "/system-status", element: deferred(SystemStatusPage) },
         ],
       },
@@ -242,6 +241,7 @@ export const router = createBrowserRouter([
           </RequireRole>
         ),
         children: [
+          { path: "/imports", element: deferred(ImportsPage) },
           { path: "/users", element: deferred(UsersListPage) },
           { path: "/users/new", element: deferred(CreateUserPage) },
           { path: "/users/:userId", element: deferred(EditUserPage) },
