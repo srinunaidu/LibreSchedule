@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { apiClient } from "../api/client";
-import { strings } from "../i18n/strings";
+import { strings, t } from "../i18n/strings";
 
 type InboxItem = {
   item_type: "time_off" | "swap" | "giveaway" | "open_shift_claim" | "availability_change";
@@ -52,13 +52,13 @@ export function ApprovalsInboxPage() {
       if (res.error) {
         const status = (res.response as any)?.status;
         if (status === 403) setError(strings.errors.forbiddenBody);
-        else setError((res.error as any)?.detail || "Failed to load approvals inbox.");
+        else setError((res.error as any)?.detail || strings.approvals.loadFailed);
         setItems([]);
       } else {
         setItems((((res.data as any)?.items) ?? []) as InboxItem[]);
       }
     } catch {
-      setError("Failed to load approvals inbox.");
+      setError(strings.approvals.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -70,7 +70,7 @@ export function ApprovalsInboxPage() {
     const k = keyOf(it);
     const note = (notes[k] ?? "").trim() || undefined;
     if (action === "decline" && !note) {
-      setError("A reason is required to decline.");
+      setError(strings.approvals.reasonRequired);
       return;
     }
     setBusyKey(k);
@@ -89,13 +89,14 @@ export function ApprovalsInboxPage() {
       });
       if (res.error) {
         setItems(prev); // rollback
-        setError((res.error as any)?.detail || "Decision failed.");
+        setError((res.error as any)?.detail || strings.approvals.decisionFailed);
       } else {
-        setNotice(`${TYPE_LABELS[it.item_type] ?? it.item_type} #${it.id} ${action}d.`);
+        const actionLabel = action === "approve" ? "approved" : "declined";
+        setNotice(t(strings.approvals.decisionSuccess, { type: TYPE_LABELS[it.item_type] ?? it.item_type, id: it.id, action: actionLabel }));
       }
     } catch {
       setItems(prev);
-      setError("Decision failed.");
+      setError(strings.approvals.decisionFailed);
     } finally {
       setBusyKey(null);
     }
@@ -103,9 +104,9 @@ export function ApprovalsInboxPage() {
 
   async function bulkTimeOff(action: "approve" | "decline") {
     const ids = items.filter((i) => i.item_type === "time_off" && selected[keyOf(i)]).map((i) => i.id);
-    if (ids.length === 0) { setError("Select at least one time-off request."); return; }
+    if (ids.length === 0) { setError(strings.approvals.selectTimeOffBulk); return; }
     const note = (notes["__bulk__"] ?? "").trim() || undefined;
-    if (action === "decline" && !note) { setError("A reason is required to decline."); return; }
+    if (action === "decline" && !note) { setError(strings.approvals.reasonRequired); return; }
     setBusyKey("__bulk__");
     setError(null);
     setNotice(null);
@@ -114,14 +115,14 @@ export function ApprovalsInboxPage() {
         body: { action, ids, decision_note: note } as any,
       });
       if (res.error) {
-        setError((res.error as any)?.detail || "Bulk decision failed.");
+        setError((res.error as any)?.detail || strings.approvals.bulkFailed);
       } else {
         const data = res.data as any;
-        setNotice(`Bulk ${action}: ${data.succeeded} succeeded, ${data.failed} failed.`);
+        setNotice(t(strings.approvals.bulkSuccess, { action, succeeded: data.succeeded, failed: data.failed }));
         void load();
       }
     } catch {
-      setError("Bulk decision failed.");
+      setError(strings.approvals.bulkFailed);
     } finally {
       setBusyKey(null);
     }
@@ -132,8 +133,8 @@ export function ApprovalsInboxPage() {
   return (
     <main className="p-6 space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Approvals inbox</h1>
-        <p className="text-sm text-slate-600">Review pending time-off, swaps, and schedule change requests.</p>
+        <h1 className="text-2xl font-semibold">{strings.approvals.title}</h1>
+        <p className="text-sm text-slate-600">{strings.approvals.subtitle}</p>
       </div>
 
       {error && <div role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
@@ -141,50 +142,50 @@ export function ApprovalsInboxPage() {
 
       <div className="flex flex-wrap gap-3 items-end">
         <label className="text-sm">
-          <span className="block text-slate-600">Type</span>
+          <span className="block text-slate-600">{strings.approvals.typeLabel}</span>
           <select className="mt-1 rounded border px-2 py-1" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-            {visibleTypes.map((v) => <option key={v} value={v}>{v ? TYPE_LABELS[v] : "All types"}</option>)}
+            {visibleTypes.map((v) => <option key={v} value={v}>{v ? TYPE_LABELS[v] : strings.approvals.allTypes}</option>)}
           </select>
         </label>
         <label className="text-sm">
-          <span className="block text-slate-600">Status</span>
+          <span className="block text-slate-600">{strings.approvals.statusLabel}</span>
           <select className="mt-1 rounded border px-2 py-1" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="pending">Pending / pending approval</option>
-            <option value="submitted">Submitted (time-off)</option>
-            <option value="pending_approval">Pending approval (swaps)</option>
-            <option value="pending_review">Pending review (changes)</option>
-            <option value="approved">Approved</option>
-            <option value="declined">Declined</option>
-            <option value="rejected">Rejected</option>
+            <option value="pending">{strings.approvals.statusPending}</option>
+            <option value="submitted">{strings.approvals.statusSubmitted}</option>
+            <option value="pending_approval">{strings.approvals.statusPendingApproval}</option>
+            <option value="pending_review">{strings.approvals.statusPendingReview}</option>
+            <option value="approved">{strings.approvals.statusApproved}</option>
+            <option value="declined">{strings.approvals.statusDeclined}</option>
+            <option value="rejected">{strings.approvals.statusRejected}</option>
           </select>
         </label>
-        <button className="rounded border px-3 py-1 text-sm" onClick={() => void load()} disabled={loading}>Refresh</button>
+        <button className="rounded border px-3 py-1 text-sm" onClick={() => void load()} disabled={loading}>{strings.approvals.refresh}</button>
       </div>
 
       <div className="rounded border p-3 space-y-2">
         <div className="flex flex-wrap gap-2 items-end">
           <label className="text-sm flex-1">
-            <span className="block text-slate-600">Bulk time-off reason (required for decline)</span>
+            <span className="block text-slate-600">{strings.approvals.bulkReasonLabel}</span>
             <input className="mt-1 w-full rounded border px-2 py-1" value={notes["__bulk__"] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, __bulk__: e.target.value }))} />
           </label>
-          <button className="rounded bg-green-700 px-3 py-1 text-sm text-white disabled:opacity-50" disabled={busyKey === "__bulk__"} onClick={() => void bulkTimeOff("approve")}>Bulk approve time-off</button>
-          <button className="rounded bg-red-700 px-3 py-1 text-sm text-white disabled:opacity-50" disabled={busyKey === "__bulk__"} onClick={() => void bulkTimeOff("decline")}>Bulk decline time-off</button>
+          <button className="rounded bg-green-700 px-3 py-1 text-sm text-white disabled:opacity-50" disabled={busyKey === "__bulk__"} onClick={() => void bulkTimeOff("approve")}>{strings.approvals.bulkApprove}</button>
+          <button className="rounded bg-red-700 px-3 py-1 text-sm text-white disabled:opacity-50" disabled={busyKey === "__bulk__"} onClick={() => void bulkTimeOff("decline")}>{strings.approvals.bulkDecline}</button>
         </div>
       </div>
 
-      {loading ? <p className="text-sm text-slate-600">Loading…</p> : items.length === 0 ? <p className="text-sm text-slate-600">No items.</p> : (
+      {loading ? <p className="text-sm text-slate-600">{strings.approvals.loading}</p> : items.length === 0 ? <p className="text-sm text-slate-600">{strings.approvals.empty}</p> : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm border">
             <thead className="bg-slate-50">
               <tr>
-                <th className="border px-2 py-1">Sel</th>
-                <th className="border px-2 py-1 text-left">Type</th>
-                <th className="border px-2 py-1 text-left">Requester</th>
-                <th className="border px-2 py-1 text-left">Dates</th>
-                <th className="border px-2 py-1 text-left">Summary</th>
-                <th className="border px-2 py-1 text-left">Status</th>
-                <th className="border px-2 py-1 text-left">Reason / note</th>
-                <th className="border px-2 py-1">Actions</th>
+                <th className="border px-2 py-1">{strings.approvals.colSel}</th>
+                <th className="border px-2 py-1 text-left">{strings.approvals.colType}</th>
+                <th className="border px-2 py-1 text-left">{strings.approvals.colRequester}</th>
+                <th className="border px-2 py-1 text-left">{strings.approvals.colDates}</th>
+                <th className="border px-2 py-1 text-left">{strings.approvals.colSummary}</th>
+                <th className="border px-2 py-1 text-left">{strings.approvals.colStatus}</th>
+                <th className="border px-2 py-1 text-left">{strings.approvals.colReason}</th>
+                <th className="border px-2 py-1">{strings.approvals.colActions}</th>
               </tr>
             </thead>
             <tbody>
@@ -196,7 +197,7 @@ export function ApprovalsInboxPage() {
                   <tr key={k} className="align-top">
                     <td className="border px-2 py-1 text-center">
                       {it.item_type === "time_off" ? (
-                        <input aria-label={`Select time-off ${it.id}`} type="checkbox" checked={!!selected[k]} onChange={(e) => setSelected((s) => ({ ...s, [k]: e.target.checked }))} />
+                        <input aria-label={t(strings.approvals.selectTimeOff, { id: it.id })} type="checkbox" checked={!!selected[k]} onChange={(e) => setSelected((s) => ({ ...s, [k]: e.target.checked }))} />
                       ) : null}
                     </td>
                     <td className="border px-2 py-1">{TYPE_LABELS[it.item_type] ?? it.item_type}</td>
@@ -205,11 +206,11 @@ export function ApprovalsInboxPage() {
                     <td className="border px-2 py-1">{it.summary}</td>
                     <td className="border px-2 py-1">{it.status}</td>
                     <td className="border px-2 py-1">
-                      <input className="w-40 rounded border px-2 py-1" value={notes[k] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [k]: e.target.value }))} placeholder="Note / reason" />
+                      <input className="w-40 rounded border px-2 py-1" value={notes[k] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [k]: e.target.value }))} placeholder={strings.approvals.notePlaceholder} />
                     </td>
                     <td className="border px-2 py-1 whitespace-nowrap space-x-1">
-                      <button className="rounded bg-green-700 px-2 py-1 text-white disabled:opacity-50" disabled={isBusy} onClick={() => void decide(it, "approve")}>Approve</button>
-                      <button className="rounded bg-red-700 px-2 py-1 text-white disabled:opacity-50" disabled={isBusy} onClick={() => void decide(it, "decline")}>Decline</button>
+                      <button className="rounded bg-green-700 px-2 py-1 text-white disabled:opacity-50" disabled={isBusy} onClick={() => void decide(it, "approve")}>{strings.approvals.approve}</button>
+                      <button className="rounded bg-red-700 px-2 py-1 text-white disabled:opacity-50" disabled={isBusy} onClick={() => void decide(it, "decline")}>{strings.approvals.decline}</button>
                     </td>
                   </tr>
                 );
