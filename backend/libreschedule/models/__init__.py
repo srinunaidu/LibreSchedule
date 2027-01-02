@@ -47,6 +47,7 @@ from libreschedule.models.schedule import (
     ScheduleStatus,
     SolverRun,
 )
+from libreschedule.models.schedule_audit import ScheduleEditAudit
 from libreschedule.models.setting import Setting
 from libreschedule.models.signup import SignupRequest, SignupStatus
 from libreschedule.models.swap import SwapKind, SwapRequest, SwapStatus
@@ -104,6 +105,7 @@ __all__ = [
     "Schedule",
     "ScheduleAssignment",
     "ScheduleChangeRequest",
+    "ScheduleEditAudit",
     "ScheduleStatus",
     "Setting",
     "ShiftBlock",

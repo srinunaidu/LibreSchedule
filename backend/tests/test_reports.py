@@ -216,7 +216,7 @@ def _publish_schedule_with_assignment(
     date_str: str,
     employee_id: int | None,
 ) -> int:
-    week_start = "2026-01-05"  # Monday
+    week_start = "2099-01-05"  # Monday
     sch = client.post(
         "/api/v1/schedules",
         json={"site_id": org["site"]["id"], "week_start": week_start},
@@ -250,7 +250,7 @@ def test_reports_ac19_reconciliation_smoke(client: TestClient) -> None:
     csrf = _csrf(client)
     org = _seed_org(client, csrf)
 
-    # Demand target for 2026-01-05
+    # Demand target for 2099-01-05
     from datetime import date as _date
 
     from libreschedule.models.demand import DemandHistory
@@ -261,7 +261,7 @@ def test_reports_ac19_reconciliation_smoke(client: TestClient) -> None:
                 team_id=org["team"]["id"],
                 job_role_id=org["job_role"]["id"],
                 shift_block_id=org["shift_block"]["id"],
-                date=_date.fromisoformat("2026-01-05"),
+                date=_date.fromisoformat("2099-01-05"),
                 required_headcount=2,
                 source="manual",
             )
@@ -269,10 +269,10 @@ def test_reports_ac19_reconciliation_smoke(client: TestClient) -> None:
         db.commit()
 
     _publish_schedule_with_assignment(
-        client, csrf, org=org, date_str="2026-01-05", employee_id=org["employee"]["id"]
+        client, csrf, org=org, date_str="2099-01-05", employee_id=org["employee"]["id"]
     )
 
-    params = {"site_id": org["site"]["id"], "date_from": "2026-01-05", "date_to": "2026-01-05"}
+    params = {"site_id": org["site"]["id"], "date_from": "2099-01-05", "date_to": "2099-01-05"}
     cov = client.get("/api/v1/reports/coverage", params=params).json()
     row = cov["items"][0]
     assert row["required_headcount"] == 2
@@ -285,7 +285,7 @@ def test_reports_ac19_reconciliation_smoke(client: TestClient) -> None:
 
     # absence
     _seed_approved_time_off(
-        employee_id=org["employee"]["id"], date_str="2026-01-05", partial_day="full"
+        employee_id=org["employee"]["id"], date_str="2099-01-05", partial_day="full"
     )
     abs_body = client.get("/api/v1/reports/absences", params=params).json()
     assert abs_body["summary"]["absence_count"] == 1

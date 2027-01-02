@@ -179,7 +179,7 @@ def _publish_schedule_with_assignment(
     date_str: str,
     employee_id: int | None,
 ) -> int:
-    week_start = "2026-01-05"  # Monday
+    week_start = "2099-01-05"  # Monday
     sch = client.post(
         "/api/v1/schedules",
         json={"site_id": org["site"]["id"], "week_start": week_start},
@@ -212,13 +212,13 @@ def test_reports_export_csv_and_audit(client: TestClient) -> None:
     csrf = _csrf(client)
     org = _seed_org(client, csrf)
     _publish_schedule_with_assignment(
-        client, csrf, org=org, date_str="2026-01-05", employee_id=org["employee"]["id"]
+        client, csrf, org=org, date_str="2099-01-05", employee_id=org["employee"]["id"]
     )
 
     params = {
         "site_id": org["site"]["id"],
-        "date_from": "2026-01-05",
-        "date_to": "2026-01-05",
+        "date_from": "2099-01-05",
+        "date_to": "2099-01-05",
         "format": "csv",
     }
     r = client.get("/api/v1/reports/coverage/export", params=params)
@@ -227,7 +227,7 @@ def test_reports_export_csv_and_audit(client: TestClient) -> None:
     body = r.text
     lines = [l for l in body.splitlines() if l.strip()]  # noqa: E741
     assert lines[0] == "date,required_headcount,assigned_headcount,open_shift_count,coverage_pct"
-    assert "2026-01-05" in lines[1]
+    assert "2099-01-05" in lines[1]
     # no monetary columns
     assert "cost" not in body.lower() and "pay" not in body.lower()
 

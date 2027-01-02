@@ -39,6 +39,7 @@ from libreschedule.services.notifications import notify
 from libreschedule.services.schedule import (
     decide_change_request,
     delete_assignment,
+    ensure_not_past_date,
     get_schedule_or_404,
     new_version_from_published,
     update_assignment,
@@ -1165,6 +1166,7 @@ def open_shifts_assign(
 ) -> OpenShiftAssignmentOut:
     assignment = _get_assignment_or_404(db, assignment_id)
     schedule = get_schedule_or_404(db, assignment.schedule_id)
+    ensure_not_past_date(assignment.date)
     before = {
         "assignment_id": assignment.id,
         "employee_id": assignment.employee_id,
@@ -1264,6 +1266,7 @@ def open_shifts_discard(
 ) -> dict[str, Any]:
     assignment = _get_assignment_or_404(db, assignment_id)
     schedule = get_schedule_or_404(db, assignment.schedule_id)
+    ensure_not_past_date(assignment.date)
     _ensure_draft(schedule)
     if assignment.employee_id is not None:
         raise ProblemError(
@@ -1309,6 +1312,7 @@ def open_shifts_make_open_pool(
 ) -> OpenShiftAssignmentOut:
     assignment = _get_assignment_or_404(db, assignment_id)
     schedule = get_schedule_or_404(db, assignment.schedule_id)
+    ensure_not_past_date(assignment.date)
     before = {
         "assignment_id": assignment.id,
         "employee_id": assignment.employee_id,
@@ -1360,8 +1364,7 @@ def open_shifts_make_open_pool(
             status=409,
             code="already_assigned",
             detail=(
-                "Cannot make an assigned slot open pool; "
-                "unassign/discard via draft workflow first."
+                "Cannot make an assigned slot open pool; unassign/discard via draft workflow first."
             ),
             errors=[{"field": "assignment_id", "code": "already_assigned"}],
         )

@@ -216,7 +216,7 @@ def _publish_schedule_with_assignment(
     date_str: str,
     employee_id: int | None,
 ) -> int:
-    week_start = "2026-01-05"  # Monday
+    week_start = "2099-01-05"  # Monday
     sch = client.post(
         "/api/v1/schedules",
         json={"site_id": org["site"]["id"], "week_start": week_start},
@@ -250,7 +250,7 @@ def test_absences_report_approved_only(client: TestClient) -> None:
     org = _seed_org(client, csrf)
 
     _seed_approved_time_off(
-        employee_id=org["employee"]["id"], date_str="2026-01-06", partial_day="full"
+        employee_id=org["employee"]["id"], date_str="2099-01-06", partial_day="full"
     )
 
     # declined request should not count (insert directly)
@@ -271,8 +271,8 @@ def test_absences_report_approved_only(client: TestClient) -> None:
         req2 = TimeOffRequest(
             employee_id=org["employee"]["id"],
             type_id=tt2.id,
-            start_date=_date.fromisoformat("2026-01-07"),
-            end_date=_date.fromisoformat("2026-01-07"),
+            start_date=_date.fromisoformat("2099-01-07"),
+            end_date=_date.fromisoformat("2099-01-07"),
             partial_day=PartialDay("full"),
             reason="y",
             status=TimeOffStatus.DECLINED,
@@ -283,7 +283,7 @@ def test_absences_report_approved_only(client: TestClient) -> None:
             TimeOffDay(
                 request_id=req2.id,
                 employee_id=org["employee"]["id"],
-                date=_date.fromisoformat("2026-01-07"),
+                date=_date.fromisoformat("2099-01-07"),
                 status=TimeOffStatus.DECLINED,
             )
         )
@@ -291,7 +291,7 @@ def test_absences_report_approved_only(client: TestClient) -> None:
 
     r = client.get(
         "/api/v1/reports/absences",
-        params={"site_id": org["site"]["id"], "date_from": "2026-01-05", "date_to": "2026-01-09"},
+        params={"site_id": org["site"]["id"], "date_from": "2099-01-05", "date_to": "2099-01-09"},
     )
     assert r.status_code == 200, r.text
     body = r.json()

@@ -540,13 +540,13 @@ def test_audit_filters_and_analyst_scope(client: TestClient) -> None:
     assert body["total"] == 1
     assert body["items"][0]["action"] == "schedule.publish"
 
-    # analyst scoped: sees schedule.publish but not settings.update
+    # analyst scoped: schedule audit is Admin-only now; settings stays hidden too
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": _csrf(client)})
     _login(client, "analyst@example.com")
     r = client.get("/api/v1/audit")
     assert r.status_code == 200
     actions = [i["action"] for i in r.json()["items"]]
-    assert "schedule.publish" in actions
+    assert "schedule.publish" not in actions
     assert "settings.update" not in actions
 
     # analyst cannot export

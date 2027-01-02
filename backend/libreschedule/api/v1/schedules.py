@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 from datetime import UTC, date, datetime
+from datetime import date as DateOnly
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request
@@ -40,12 +41,18 @@ from libreschedule.services.schedule import (
     decide_change_request,
     delete_assignment,
     delete_draft_schedule,
+    ensure_not_past_date,
     get_schedule_or_404,
     list_assignments,
     list_schedules,
     new_version_from_published,
     publish_schedule,
     update_assignment,
+)
+from libreschedule.services.schedule_audit import (
+    assignment_snapshot,
+    record_schedule_edit_audit,
+    schedule_snapshot,
 )
 from libreschedule.services.settings import default_for, ensure_known_key, validate_value
 from libreschedule.services.solver import (
@@ -74,6 +81,42 @@ def _audit(
         action=action,
         resource_type=resource_type,
         resource_id=resource_id,
+        before=before,
+        after=after,
+        actor_user_id=ctx.user.id,
+        actor_role=ctx.user.role_code,
+        ip=client_ip(req),
+        user_agent=client_user_agent(req),
+        request_id=request_id(req),
+    )
+
+
+def _schedule_audit(
+    db: OrmSession,
+    *,
+    ctx: AuthContext,
+    req: Request,
+    schedule: Schedule | None,
+    action: str,
+    schedule_id: int | None = None,
+    site_id: int | None = None,
+    week_start: date | None = None,
+    assignment_id: int | None = None,
+    edit_date: date | None = None,
+    reason: str | None = None,
+    before: dict[str, Any] | None = None,
+    after: dict[str, Any] | None = None,
+) -> None:
+    record_schedule_edit_audit(
+        db,
+        schedule=schedule,
+        schedule_id=schedule_id,
+        site_id=site_id,
+        week_start=week_start,
+        action=action,
+        assignment_id=assignment_id,
+        edit_date=edit_date,
+        reason=reason,
         before=before,
         after=after,
         actor_user_id=ctx.user.id,
@@ -135,16 +178,18 @@ class ScheduleListOut(BaseModel):
 class AssignmentIn(BaseModel):
     employee_id: int | None = None
     shift_template_id: int
-    date: date
+    date: DateOnly
     locked: bool = False
     source: str = Field(default="manual", max_length=64)
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 class AssignmentPatch(BaseModel):
     employee_id: int | None = None
-    shift_template_id: int
-    date: date
+    shift_template_id: int | None = None
+    date: DateOnly | None = None
     locked: bool | None = None
+    reason: str | None = Field(default=None, max_length=1000)
 
 
 class AssignmentOut(BaseModel):
@@ -246,6 +291,7 @@ class SolverRunCreateIn(BaseModel):
 class SolverRunCreateOut(BaseModel):
     solver_run: SolverRunOut
     job_id: int
+
 
 class SiteWeekSolverRunCreateIn(BaseModel):
     demand_source: str | None = None
@@ -385,6 +431,16 @@ def schedules_create(
             "status": row.status.value,
         },
     )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=row,
+        action="schedule.create",
+        edit_date=row.week_start,
+        before=None,
+        after=schedule_snapshot(row),
+    )
     db.flush()
     db.refresh(row)
     return ScheduleOut.model_validate(row)
@@ -424,6 +480,9 @@ def schedules_delete(
         "site_id": row.site_id,
         "week_start": str(row.week_start),
     }
+    snapshot = schedule_snapshot(row)
+    week_start_val = row.week_start
+    site_id_val = row.site_id
     delete_draft_schedule(db, row)
     _audit(
         db,
@@ -433,6 +492,17 @@ def schedules_delete(
         resource_type="schedule",
         resource_id=schedule_id,
         before=before,
+        after=None,
+    )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=None,
+        site_id=site_id_val,
+        week_start=week_start_val,
+        action="schedule.delete",
+        before=snapshot,
         after=None,
     )
     return {"deleted": True, "id": schedule_id}
@@ -463,6 +533,7 @@ def schedules_publish(
     if row.status == ScheduleStatus.PUBLISHED:
         return ScheduleOut.model_validate(row)  # idempotent no-op
     before = {"id": row.id, "status": row.status.value, "version": row.version}
+    schedule_before = schedule_snapshot(row)
     prior = db.scalar(
         select(Schedule).where(
             Schedule.site_id == row.site_id,
@@ -487,12 +558,26 @@ def schedules_publish(
             "published_at": row.published_at.isoformat() if row.published_at else None,
         },
     )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=row,
+        action="schedule.publish",
+        edit_date=row.week_start,
+        before=schedule_before,
+        after={
+            **schedule_snapshot(row),
+            "published_at": row.published_at.isoformat() if row.published_at else None,
+        },
+    )
     # Notification hook (B21): diff vs prior published version. Failures logged,
     # never roll back the publish transaction.
     try:
         notify_schedule_published(db, schedule=row, prior_published=prior)
     except Exception:
         import logging
+
         logging.getLogger(__name__).exception(
             "schedule publish notification hook failed (schedule_id=%s)", row.id
         )
@@ -516,6 +601,7 @@ def schedules_archive(
 ) -> ScheduleOut:
     row = get_schedule_or_404(db, schedule_id)
     before = {"id": row.id, "status": row.status.value}
+    schedule_before = schedule_snapshot(row)
     row = archive_schedule(db, schedule=row)
     _audit(
         db,
@@ -527,6 +613,19 @@ def schedules_archive(
         before=before,
         after={
             "status": row.status.value,
+            "archived_at": row.archived_at.isoformat() if row.archived_at else None,
+        },
+    )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=row,
+        action="schedule.archive",
+        edit_date=row.week_start,
+        before=schedule_before,
+        after={
+            **schedule_snapshot(row),
             "archived_at": row.archived_at.isoformat() if row.archived_at else None,
         },
     )
@@ -568,6 +667,16 @@ def schedules_new_version(
             "status": draft.status.value,
         },
     )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=draft,
+        action="schedule.new_version",
+        edit_date=draft.week_start,
+        before={"source_schedule_id": published.id, "source_version": published.version},
+        after={**schedule_snapshot(draft), "supersedes_id": draft.supersedes_id},
+    )
     db.flush()
     db.refresh(draft)
     return ScheduleOut.model_validate(draft)
@@ -608,6 +717,7 @@ def schedule_assignments_create(
     db: OrmSession = Depends(get_db),
 ) -> AssignmentOut:
     schedule = get_schedule_or_404(db, schedule_id)
+    ensure_not_past_date(payload.date)
     row = add_assignment(
         db,
         schedule=schedule,
@@ -618,6 +728,7 @@ def schedule_assignments_create(
         locked=payload.locked,
         created_by=ctx.user.id,
     )
+    snapshot = assignment_snapshot(row)
     _audit(
         db,
         ctx=ctx,
@@ -626,14 +737,19 @@ def schedule_assignments_create(
         resource_type="schedule_assignment",
         resource_id=row.id,
         before=None,
-        after={
-            "schedule_id": row.schedule_id,
-            "employee_id": row.employee_id,
-            "shift_template_id": row.shift_template_id,
-            "date": str(row.date),
-            "source": row.source,
-            "locked": row.locked,
-        },
+        after={**snapshot, "reason": payload.reason},
+    )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=schedule,
+        action="assignment.create",
+        assignment_id=row.id,
+        edit_date=row.date,
+        reason=payload.reason,
+        before=None,
+        after=snapshot,
     )
     db.flush()
     db.refresh(row)
@@ -659,21 +775,28 @@ def schedule_assignments_update(
     row = db.get(ScheduleAssignment, assignment_id)
     if row is None or row.schedule_id != schedule.id:
         raise ProblemError(status=404, code="not_found", detail="Assignment not found.")
-    before = {
-        "employee_id": row.employee_id,
-        "shift_template_id": row.shift_template_id,
-        "date": str(row.date),
-        "locked": row.locked,
-    }
+    ensure_not_past_date(row.date)
+    fields = payload.model_fields_set
+    new_date = payload.date if payload.date is not None else row.date
+    ensure_not_past_date(new_date)
+    if "shift_template_id" in fields and payload.shift_template_id is None:
+        raise ProblemError(
+            status=422,
+            code="validation_error",
+            detail="shift_template_id cannot be null.",
+            errors=[{"field": "shift_template_id", "code": "invalid"}],
+        )
+    before = assignment_snapshot(row)
     row = update_assignment(
         db,
         schedule=schedule,
         assignment=row,
-        employee_id=payload.employee_id,
-        shift_template_id=payload.shift_template_id,
-        day=payload.date,
+        employee_id=payload.employee_id if "employee_id" in fields else row.employee_id,
+        shift_template_id=payload.shift_template_id or row.shift_template_id,
+        day=new_date,
         locked=payload.locked,
     )
+    after = assignment_snapshot(row)
     _audit(
         db,
         ctx=ctx,
@@ -682,12 +805,19 @@ def schedule_assignments_update(
         resource_type="schedule_assignment",
         resource_id=row.id,
         before=before,
-        after={
-            "employee_id": row.employee_id,
-            "shift_template_id": row.shift_template_id,
-            "date": str(row.date),
-            "locked": row.locked,
-        },
+        after={**after, "reason": payload.reason},
+    )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=schedule,
+        action="assignment.update",
+        assignment_id=row.id,
+        edit_date=row.date,
+        reason=payload.reason,
+        before=before,
+        after=after,
     )
     db.flush()
     db.refresh(row)
@@ -705,6 +835,7 @@ def schedule_assignments_delete(
     schedule_id: int,
     assignment_id: int,
     req: Request,
+    reason: str | None = Query(default=None, max_length=1000),
     ctx: AuthContext = Depends(require_permission("schedules.update")),
     db: OrmSession = Depends(get_db),
 ) -> dict[str, Any]:
@@ -712,12 +843,9 @@ def schedule_assignments_delete(
     row = db.get(ScheduleAssignment, assignment_id)
     if row is None or row.schedule_id != schedule.id:
         raise ProblemError(status=404, code="not_found", detail="Assignment not found.")
-    before = {
-        "id": row.id,
-        "employee_id": row.employee_id,
-        "shift_template_id": row.shift_template_id,
-        "date": str(row.date),
-    }
+    ensure_not_past_date(row.date)
+    before = assignment_snapshot(row)
+    edit_date = row.date
     delete_assignment(db, schedule=schedule, assignment=row)
     _audit(
         db,
@@ -726,6 +854,17 @@ def schedule_assignments_delete(
         action="schedule.edit",
         resource_type="schedule_assignment",
         resource_id=assignment_id,
+        before=before,
+        after=None,
+    )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=schedule,
+        action="assignment.delete",
+        edit_date=edit_date,
+        reason=reason,
         before=before,
         after=None,
     )
@@ -1250,6 +1389,7 @@ def solver_runs_cancel(
         if job is not None:
             # job may already be terminal; still mark run cancelled if not terminal
             import contextlib
+
             with contextlib.suppress(ProblemError):
                 request_job_cancel(db, job)
     run = mark_solver_run_cancelled(db, solver_run_id)
@@ -1266,7 +1406,6 @@ def solver_runs_cancel(
     db.flush()
     db.refresh(run)
     return SolverRunOut.model_validate(run)
-
 
 
 @router.post(
@@ -1333,7 +1472,6 @@ def schedules_solve_site_week(
 
 
 # ---- Presets ----
-
 
 
 @router.post(

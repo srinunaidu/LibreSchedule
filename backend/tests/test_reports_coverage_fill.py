@@ -179,7 +179,7 @@ def _publish_schedule_with_assignment(
     date_str: str,
     employee_id: int | None,
 ) -> int:
-    week_start = "2026-01-05"  # Monday
+    week_start = "2099-01-05"  # Monday
     sch = client.post(
         "/api/v1/schedules",
         json={"site_id": org["site"]["id"], "week_start": week_start},
@@ -214,13 +214,13 @@ def test_coverage_fill_reports_and_no_demand_target(client: TestClient) -> None:
 
     # no demand rows, but published assignment exists => required_headcount null / not_available
     _publish_schedule_with_assignment(
-        client, csrf, org=org, date_str="2026-01-05", employee_id=org["employee"]["id"]
+        client, csrf, org=org, date_str="2099-01-05", employee_id=org["employee"]["id"]
     )
 
     params = {
         "site_id": org["site"]["id"],
-        "date_from": "2026-01-05",
-        "date_to": "2026-01-05",
+        "date_from": "2099-01-05",
+        "date_to": "2099-01-05",
         "page": 1,
         "page_size": 50,
     }
@@ -244,7 +244,7 @@ def test_coverage_fill_reports_and_no_demand_target(client: TestClient) -> None:
     # invalid filters
     bad = client.get(
         "/api/v1/reports/coverage",
-        params={"site_id": org["site"]["id"], "date_from": "2026-01-07", "date_to": "2026-01-01"},
+        params={"site_id": org["site"]["id"], "date_from": "2099-01-07", "date_to": "2099-01-01"},
     )
     assert bad.status_code == 400
     assert bad.json()["code"] == "invalid_report_filter"

@@ -189,14 +189,14 @@ def test_publish_creates_notifications_for_affected_employees(client: TestClient
     # create schedule + assignment
     sch = client.post(
         "/api/v1/schedules",
-        json={"site_id": site_id, "week_start": "2026-01-05"},
+        json={"site_id": site_id, "week_start": "2099-01-05"},
         headers={"X-CSRF-Token": csrf},
     )
     assert sch.status_code == 201, sch.text
     sid = sch.json()["id"]
     a = client.post(
         f"/api/v1/schedules/{sid}/assignments",
-        json={"employee_id": emp["id"], "shift_template_id": st_id, "date": "2026-01-05"},
+        json={"employee_id": emp["id"], "shift_template_id": st_id, "date": "2099-01-05"},
         headers={"X-CSRF-Token": csrf},
     )
     assert a.status_code == 201, a.text
@@ -232,13 +232,13 @@ def test_publish_change_notification_on_republish(client: TestClient) -> None:
 
     sch = client.post(
         "/api/v1/schedules",
-        json={"site_id": site_id, "week_start": "2026-01-05"},
+        json={"site_id": site_id, "week_start": "2099-01-05"},
         headers={"X-CSRF-Token": csrf},
     )
     sid = sch.json()["id"]
     client.post(
         f"/api/v1/schedules/{sid}/assignments",
-        json={"employee_id": emp["id"], "shift_template_id": st_id, "date": "2026-01-05"},
+        json={"employee_id": emp["id"], "shift_template_id": st_id, "date": "2099-01-05"},
         headers={"X-CSRF-Token": csrf},
     )
     client.post(
@@ -256,7 +256,7 @@ def test_publish_change_notification_on_republish(client: TestClient) -> None:
     # Add another assignment so the diff detects a change.
     client.post(
         f"/api/v1/schedules/{sid2}/assignments",
-        json={"employee_id": emp["id"], "shift_template_id": st_id, "date": "2026-01-06"},
+        json={"employee_id": emp["id"], "shift_template_id": st_id, "date": "2099-01-06"},
         headers={"X-CSRF-Token": csrf},
     )
     pub2 = client.post(

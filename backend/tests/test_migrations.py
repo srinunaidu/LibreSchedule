@@ -11,7 +11,7 @@ from alembic.config import Config
 from libreschedule.db import find_alembic_ini
 
 EXPECTED_TABLES = ["roles", "users", "sessions", "user_tokens", "audit_log", "jobs"]
-EXPECTED_ROLES = ["admin", "analyst", "ess"]
+EXPECTED_ROLES = ["admin", "analyst", "manager", "ess"]
 
 
 def _generate_upgrade_sql() -> str:
@@ -48,14 +48,33 @@ def test_b06_employee_id_fk_lands_in_workforce_migration() -> None:
     assert "REFERENCES employees" in sql
     assert "fk_users_employee_id" in sql
 
+
 def test_ac_b04_1_jobs_migration_has_constraints_and_indexes() -> None:
     sql = _generate_upgrade_sql()
     assert "CREATE TABLE jobs" in sql
     for col in [
-        "kind", "payload", "result", "scope_key", "idempotency_key", "priority",
-        "status", "attempts", "max_attempts", "run_after", "locked_by", "locked_at",
-        "heartbeat_at", "progress_pct", "progress_message", "cancel_requested", "error",
-        "created_by", "created_at", "updated_at", "started_at", "finished_at",
+        "kind",
+        "payload",
+        "result",
+        "scope_key",
+        "idempotency_key",
+        "priority",
+        "status",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "locked_by",
+        "locked_at",
+        "heartbeat_at",
+        "progress_pct",
+        "progress_message",
+        "cancel_requested",
+        "error",
+        "created_by",
+        "created_at",
+        "updated_at",
+        "started_at",
+        "finished_at",
     ]:
         assert col in sql, col
     assert "ck_jobs_status" in sql
@@ -64,7 +83,6 @@ def test_ac_b04_1_jobs_migration_has_constraints_and_indexes() -> None:
     assert "uq_jobs_active_scope" in sql
     assert "ix_jobs_status_priority_run_after" in sql
     assert "REFERENCES users" in sql
-
 
 
 def test_ac_b09_1_time_off_migration_0010_has_tables_constraints_indexes() -> None:
@@ -89,6 +107,7 @@ def test_ac_b09_1_time_off_migration_0010_has_tables_constraints_indexes() -> No
     assert "fk_time_off_requests_type_id" in sql
     assert "fk_time_off_requests_decided_by" in sql
     assert "fk_time_off_days_request_id" in sql
+
 
 def test_ac_b16_1_schedules_migration_0014_has_tables_constraints_indexes() -> None:
     sql = _generate_upgrade_sql()
@@ -120,4 +139,3 @@ def test_integrity_migration_links_schedule_solver_run() -> None:
     assert "REFERENCES solver_runs" in sql
     assert "ix_schedules_solver_run_id" in sql
     assert "ALTER TYPE import_type ADD VALUE IF NOT EXISTS 'holidays'" in sql
-

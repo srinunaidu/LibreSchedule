@@ -78,7 +78,8 @@ def test_ac_b02_7_all_cells_declared() -> None:
 
 
 def test_ac_b02_7_analyst_audit_scope() -> None:
-    assert analyst_audit_scoped("schedule.publish")
+    assert not analyst_audit_scoped("schedule.publish")
+    assert not analyst_audit_scoped("open_shift.assign")
     assert analyst_audit_scoped("import.commit")
     assert analyst_audit_scoped("forecast.run")
     assert analyst_audit_scoped("org.employees.create")

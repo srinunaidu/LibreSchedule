@@ -216,7 +216,7 @@ def _publish_schedule_with_assignment(
     date_str: str,
     employee_id: int | None,
 ) -> int:
-    week_start = "2026-01-05"  # Monday
+    week_start = "2099-01-05"  # Monday
     sch = client.post(
         "/api/v1/schedules",
         json={"site_id": org["site"]["id"], "week_start": week_start},
@@ -251,16 +251,16 @@ def test_scheduled_vs_actual_uses_approved_time_off_only(client: TestClient) -> 
 
     # publish schedule with assignment
     _publish_schedule_with_assignment(
-        client, csrf, org=org, date_str="2026-01-05", employee_id=org["employee"]["id"]
+        client, csrf, org=org, date_str="2099-01-05", employee_id=org["employee"]["id"]
     )
 
     _seed_approved_time_off(
-        employee_id=org["employee"]["id"], date_str="2026-01-05", partial_day="full"
+        employee_id=org["employee"]["id"], date_str="2099-01-05", partial_day="full"
     )
 
     r = client.get(
         "/api/v1/reports/scheduled-vs-actual",
-        params={"site_id": org["site"]["id"], "date_from": "2026-01-05", "date_to": "2026-01-05"},
+        params={"site_id": org["site"]["id"], "date_from": "2099-01-05", "date_to": "2099-01-05"},
     )
     assert r.status_code == 200, r.text
     body = r.json()

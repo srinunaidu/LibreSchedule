@@ -21,6 +21,8 @@ from libreschedule.api.v1 import (
     notifications,
     org,
     reports,
+    schedule_audit,
+    schedule_editor,
     schedules,
     settings,
     setup,
@@ -48,6 +50,8 @@ api_router.include_router(settings.router)
 api_router.include_router(availability.router)
 api_router.include_router(time_off.router)
 api_router.include_router(schedules.router)
+api_router.include_router(schedule_editor.router)
+api_router.include_router(schedule_audit.router)
 api_router.include_router(swaps.router)
 api_router.include_router(approvals.router)
 api_router.include_router(approvals.open_shifts_router)

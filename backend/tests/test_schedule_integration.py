@@ -189,7 +189,7 @@ def test_schedule_lifecycle_conflicts_me_scope_and_analyst_delete(client: TestCl
     emp1 = _mk_employee(client, csrf, site_id, "E1")
     emp2 = _mk_employee(client, csrf, site_id, "E2")
 
-    week = "2026-01-05"  # Monday
+    week = "2099-01-05"  # Monday
 
     # create draft schedule
     r = client.post(
@@ -222,7 +222,7 @@ def test_schedule_lifecycle_conflicts_me_scope_and_analyst_delete(client: TestCl
         json={
             "employee_id": emp1["id"],
             "shift_template_id": tmpl_id,
-            "date": "2026-01-05",
+            "date": "2099-01-05",
             "locked": False,
             "source": "manual",
         },
@@ -238,7 +238,7 @@ def test_schedule_lifecycle_conflicts_me_scope_and_analyst_delete(client: TestCl
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
     _login(client, "ess1@example.com")
     csrf_ess1 = _csrf(client)
-    r = client.get("/api/v1/me/schedule", params={"from": week, "to": "2026-01-11"})
+    r = client.get("/api/v1/me/schedule", params={"from": week, "to": "2099-01-11"})
     assert r.status_code == 200, r.text
     assert r.json()["items"] == []  # draft not visible
 
@@ -257,7 +257,7 @@ def test_schedule_lifecycle_conflicts_me_scope_and_analyst_delete(client: TestCl
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
     _login(client, "ess1@example.com")
     csrf_ess1 = _csrf(client)
-    r = client.get("/api/v1/me/schedule", params={"from": week, "to": "2026-01-11"})
+    r = client.get("/api/v1/me/schedule", params={"from": week, "to": "2099-01-11"})
     assert r.status_code == 200, r.text
     items = r.json()["items"]
     assert len(items) == 1
@@ -267,7 +267,7 @@ def test_schedule_lifecycle_conflicts_me_scope_and_analyst_delete(client: TestCl
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf_ess1})
     _login(client, "ess2@example.com")
     csrf_ess2 = _csrf(client)
-    r = client.get("/api/v1/me/schedule", params={"from": week, "to": "2026-01-11"})
+    r = client.get("/api/v1/me/schedule", params={"from": week, "to": "2099-01-11"})
     assert r.status_code == 200, r.text
     assert r.json()["items"] == []
 
@@ -307,7 +307,7 @@ def test_schedule_lifecycle_conflicts_me_scope_and_analyst_delete(client: TestCl
     # delete allowed for Analyst (draft only)
     r = client.post(
         "/api/v1/schedules",
-        json={"site_id": site_id, "week_start": "2026-01-12", "notes": "to delete"},
+        json={"site_id": site_id, "week_start": "2099-01-12", "notes": "to delete"},
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
@@ -338,7 +338,7 @@ def test_assignment_date_db_trigger_rejects_out_of_week(client: TestClient) -> N
     emp = _mk_employee(client, csrf, site_id, "E9")
     r = client.post(
         "/api/v1/schedules",
-        json={"site_id": site_id, "week_start": "2026-01-05", "notes": "t"},
+        json={"site_id": site_id, "week_start": "2099-01-05", "notes": "t"},
         headers={"X-CSRF-Token": csrf},
     )
     assert r.status_code == 201, r.text
@@ -353,7 +353,7 @@ def test_assignment_date_db_trigger_rejects_out_of_week(client: TestClient) -> N
                     "(schedule_id, employee_id, shift_template_id, date, locked, source) "
                     "VALUES (:sid, :eid, :tid, :d, false, 'manual')"
                 ),
-                {"sid": sid, "eid": emp["id"], "tid": tmpl_id, "d": date(2026, 1, 20)},
+                {"sid": sid, "eid": emp["id"], "tid": tmpl_id, "d": date(2099, 1, 20)},
             )
             db.commit()
         db.rollback()

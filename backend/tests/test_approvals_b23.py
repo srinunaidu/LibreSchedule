@@ -331,7 +331,7 @@ def test_approvals_rbac_and_open_shifts_draft_only(client: TestClient) -> None:
     # create draft schedule + open assignment
     sch = client.post(
         "/api/v1/schedules",
-        json={"site_id": org["site"]["id"], "week_start": "2026-01-05"},
+        json={"site_id": org["site"]["id"], "week_start": "2099-01-05"},
         headers={"X-CSRF-Token": csrf},
     )
     assert sch.status_code == 201, sch.text
@@ -341,7 +341,7 @@ def test_approvals_rbac_and_open_shifts_draft_only(client: TestClient) -> None:
         json={
             "employee_id": None,
             "shift_template_id": st["id"],
-            "date": "2026-01-05",
+            "date": "2099-01-05",
             "source": "manual",
             "locked": False,
         },
@@ -352,7 +352,7 @@ def test_approvals_rbac_and_open_shifts_draft_only(client: TestClient) -> None:
 
     # list open shifts
     r = client.get(
-        "/api/v1/open-shifts", params={"site_id": org["site"]["id"], "week_start": "2026-01-05"}
+        "/api/v1/open-shifts", params={"site_id": org["site"]["id"], "week_start": "2099-01-05"}
     )
     assert r.status_code == 200, r.text
     assert any(it["id"] == asg_id for it in r.json()["items"])
@@ -380,7 +380,7 @@ def test_approvals_rbac_and_open_shifts_draft_only(client: TestClient) -> None:
         json={
             "employee_id": None,
             "shift_template_id": st["id"],
-            "date": "2026-01-06",
+            "date": "2099-01-06",
             "source": "manual",
             "locked": False,
         },
@@ -412,6 +412,6 @@ def test_approvals_rbac_and_open_shifts_draft_only(client: TestClient) -> None:
     r5 = client.get("/api/v1/approvals/inbox")
     assert r5.status_code == 403
     r6 = client.get(
-        "/api/v1/open-shifts", params={"site_id": org["site"]["id"], "week_start": "2026-01-05"}
+        "/api/v1/open-shifts", params={"site_id": org["site"]["id"], "week_start": "2099-01-05"}
     )
     assert r6.status_code == 403

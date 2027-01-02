@@ -365,6 +365,6 @@ def test_ac_b02_15_audit_list_filterable_and_analyst_scoped(client: TestClient) 
     analyst_listing = analyst_client.get("/api/v1/audit")
     assert analyst_listing.status_code == 200
     actions = {i["action"] for i in analyst_listing.json()["items"]}
-    assert "schedule.publish" in actions
+    assert "schedule.publish" not in actions
     assert "user.create" not in actions
     assert "auth.login.success" not in actions

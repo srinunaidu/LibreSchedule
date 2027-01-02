@@ -79,6 +79,12 @@ components:
           default: false
           title: Locked
           type: boolean
+        reason:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
         shift_template_id:
           title: Shift Template Id
           type: integer
@@ -151,9 +157,11 @@ components:
     AssignmentPatch:
       properties:
         date:
-          format: date
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
           title: Date
-          type: string
         employee_id:
           anyOf:
           - type: integer
@@ -164,12 +172,17 @@ components:
           - type: boolean
           - type: 'null'
           title: Locked
+        reason:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
         shift_template_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Shift Template Id
-          type: integer
-      required:
-      - shift_template_id
-      - date
       title: AssignmentPatch
       type: object
     AuditEntry:
@@ -1723,6 +1736,151 @@ components:
       - updated
       - skipped
       title: DemandUpsertResult
+      type: object
+    EditorAssignmentIn:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+        locked:
+          default: false
+          title: Locked
+          type: boolean
+        reason:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
+        shift_template_id:
+          title: Shift Template Id
+          type: integer
+        source:
+          default: manual
+          maxLength: 64
+          title: Source
+          type: string
+      required:
+      - shift_template_id
+      - date
+      title: EditorAssignmentIn
+      type: object
+    EditorAssignmentPatch:
+      additionalProperties: false
+      properties:
+        date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+        locked:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Locked
+        reason:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
+        shift_template_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Template Id
+      title: EditorAssignmentPatch
+      type: object
+    EditorBulkIn:
+      properties:
+        action:
+          enum:
+          - copy_day
+          - clear_day
+          title: Action
+          type: string
+        reason:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
+        replace:
+          default: false
+          title: Replace
+          type: boolean
+        source_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Source Date
+        target_date:
+          format: date
+          title: Target Date
+          type: string
+      required:
+      - action
+      - target_date
+      title: EditorBulkIn
+      type: object
+    EditorBulkOut:
+      properties:
+        action:
+          title: Action
+          type: string
+        created:
+          title: Created
+          type: integer
+        deleted:
+          title: Deleted
+          type: integer
+        items:
+          items:
+            $ref: '#/components/schemas/AssignmentOut'
+          title: Items
+          type: array
+        target_date:
+          format: date
+          title: Target Date
+          type: string
+      required:
+      - action
+      - target_date
+      - created
+      - deleted
+      - items
+      title: EditorBulkOut
+      type: object
+    EditorDayOut:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        locked:
+          title: Locked
+          type: boolean
+        weekday:
+          title: Weekday
+          type: integer
+      required:
+      - date
+      - weekday
+      - locked
+      title: EditorDayOut
       type: object
     EmployeeDetailOut:
       properties:
@@ -4185,6 +4343,155 @@ components:
       - confirmation_phrase
       title: RestoreRequiresOut
       type: object
+    ScheduleAuditEntryOut:
+      properties:
+        action:
+          title: Action
+          type: string
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        actor_role:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Role
+        actor_user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Actor User Id
+        after:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: After
+        assignment_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Assignment Id
+        before:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Before
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        edit_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Edit Date
+        id:
+          title: Id
+          type: integer
+        ip:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ip
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        request_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Id
+        schedule_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Schedule Id
+        site_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+        user_agent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Agent
+        week_start:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Week Start
+      required:
+      - id
+      - created_at
+      - action
+      title: ScheduleAuditEntryOut
+      type: object
+    ScheduleAuditPageOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ScheduleAuditEntryOut'
+          title: Items
+          type: array
+        page:
+          default: 1
+          title: Page
+          type: integer
+        page_size:
+          default: 50
+          title: Page Size
+          type: integer
+        total:
+          title: Total
+          type: integer
+      required:
+      - items
+      - total
+      title: ScheduleAuditPageOut
+      type: object
+    ScheduleEditorOut:
+      properties:
+        assignments:
+          items:
+            $ref: '#/components/schemas/AssignmentOut'
+          title: Assignments
+          type: array
+        days:
+          items:
+            $ref: '#/components/schemas/EditorDayOut'
+          title: Days
+          type: array
+        editable:
+          title: Editable
+          type: boolean
+        read_only_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Read Only Reason
+        schedule:
+          $ref: '#/components/schemas/ScheduleOut'
+        today:
+          format: date
+          title: Today
+          type: string
+      required:
+      - schedule
+      - assignments
+      - today
+      - editable
+      - days
+      title: ScheduleEditorOut
+      type: object
     ScheduleIn:
       properties:
         notes:
@@ -5982,6 +6289,234 @@ info:
   version: 0.1.0.dev0
 openapi: 3.1.0
 paths:
+  /api/v1/admin/schedule-audit:
+    get:
+      operationId: schedule_audit_list
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          title: Page
+          type: integer
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Page Size
+          type: integer
+      - in: query
+        name: schedule_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Schedule Id
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: week_start
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Week Start
+      - in: query
+        name: assignment_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Assignment Id
+      - in: query
+        name: edit_date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Edit Date From
+      - in: query
+        name: edit_date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Edit Date To
+      - in: query
+        name: action
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - in: query
+        name: actor_user_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Actor User Id
+      - in: query
+        name: from
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: From
+      - in: query
+        name: to
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleAuditPageOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List complete schedule edit audit (Admin only)
+      tags:
+      - admin-schedule-audit
+      x-permission: schedule_audit.read
+  /api/v1/admin/schedule-audit/export:
+    get:
+      operationId: schedule_audit_export
+      parameters:
+      - in: query
+        name: schedule_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Schedule Id
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: week_start
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Week Start
+      - in: query
+        name: assignment_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Assignment Id
+      - in: query
+        name: edit_date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Edit Date From
+      - in: query
+        name: edit_date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Edit Date To
+      - in: query
+        name: action
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+      - in: query
+        name: actor_user_id
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Actor User Id
+      - in: query
+        name: from
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: From
+      - in: query
+        name: to
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export complete schedule edit audit as CSV (Admin only)
+      tags:
+      - admin-schedule-audit
+      x-permission: schedule_audit.export
   /api/v1/admin/signup-requests:
     get:
       operationId: admin_signup_requests_list
@@ -12892,6 +13427,181 @@ paths:
       tags:
       - schedules
       x-permission: schedule_change_requests.decide
+  /api/v1/schedule-editor/{schedule_id}:
+    get:
+      operationId: schedule_editor_get
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleEditorOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get advanced schedule editor state
+      tags:
+      - schedule-editor
+      x-permission: schedule_editor.read
+  /api/v1/schedule-editor/{schedule_id}/assignments:
+    post:
+      operationId: schedule_editor_assignment_create
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorAssignmentIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create an assignment in the advanced schedule editor
+      tags:
+      - schedule-editor
+      x-permission: schedule_editor.write
+  /api/v1/schedule-editor/{schedule_id}/assignments/{assignment_id}:
+    delete:
+      operationId: schedule_editor_assignment_delete
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      - in: query
+        name: reason
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Schedule Editor Assignment Delete
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete an assignment in the advanced schedule editor
+      tags:
+      - schedule-editor
+      x-permission: schedule_editor.write
+    patch:
+      operationId: schedule_editor_assignment_update
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      - in: path
+        name: assignment_id
+        required: true
+        schema:
+          title: Assignment Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorAssignmentPatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update an assignment in the advanced schedule editor
+      tags:
+      - schedule-editor
+      x-permission: schedule_editor.write
+  /api/v1/schedule-editor/{schedule_id}/bulk:
+    post:
+      operationId: schedule_editor_bulk
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorBulkIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorBulkOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Bulk schedule editor action (copy day / clear day)
+      tags:
+      - schedule-editor
+      x-permission: schedule_editor.bulk
   /api/v1/schedule-presets/apply:
     post:
       operationId: schedule_presets_apply
@@ -13165,6 +13875,15 @@ paths:
         schema:
           title: Assignment Id
           type: integer
+      - in: query
+        name: reason
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
       responses:
         '200':
           content:

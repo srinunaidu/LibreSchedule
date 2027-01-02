@@ -27,6 +27,38 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def editable_today() -> date:
+    """Current UTC date used as the earliest editable schedule date."""
+    return datetime.now(UTC).date()
+
+
+def ensure_not_past_date(
+    day: date,
+    *,
+    field: str = "date",
+    today: date | None = None,
+) -> None:
+    """Reject edits to schedule dates before today (HTTP 409 past_date_locked)."""
+    cutoff = today or editable_today()
+    if day < cutoff:
+        raise ProblemError(
+            status=409,
+            code="past_date_locked",
+            detail=f"Schedule dates before {cutoff.isoformat()} cannot be edited.",
+            errors=[
+                {
+                    "field": field,
+                    "code": "past_date_locked",
+                    "message": f"{day.isoformat()} is before {cutoff.isoformat()}",
+                }
+            ],
+        )
+
+
+def ensure_draft_schedule(schedule: Schedule) -> None:
+    _ensure_draft(schedule)
+
+
 def ensure_monday(week_start: date) -> None:
     # ISO Monday is weekday() == 0
     if week_start.weekday() != 0:

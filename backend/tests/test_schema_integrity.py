@@ -11,6 +11,12 @@ POLYMORPHIC_ID_COLUMNS = {
     ("audit_log", "resource_id"),
     ("audit_log", "request_id"),
     ("schedule_change_requests", "source_id"),
+    # Append-only schedule audit snapshot references (must survive deletion).
+    ("schedule_edit_audits", "request_id"),
+    ("schedule_edit_audits", "schedule_id"),
+    ("schedule_edit_audits", "site_id"),
+    ("schedule_edit_audits", "assignment_id"),
+    ("schedule_edit_audits", "actor_user_id"),
 }
 
 

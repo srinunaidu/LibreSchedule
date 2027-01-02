@@ -179,7 +179,7 @@ def _publish_schedule_with_assignment(
     date_str: str,
     employee_id: int | None,
 ) -> int:
-    week_start = "2026-01-05"  # Monday
+    week_start = "2099-01-05"  # Monday
     sch = client.post(
         "/api/v1/schedules",
         json={"site_id": org["site"]["id"], "week_start": week_start},
@@ -214,7 +214,7 @@ def test_hours_overtime_report_no_monetary_fields(client: TestClient) -> None:
 
     # 6 days * 7.5h = 45h scheduled, contracted 40 => 5h overtime (weekly_over_contracted default)
     # create and publish one schedule per day (each schedule is by week; easier use same week)
-    week_start = "2026-01-05"
+    week_start = "2099-01-05"
     sch = client.post(
         "/api/v1/schedules",
         json={"site_id": org["site"]["id"], "week_start": week_start},
@@ -222,7 +222,7 @@ def test_hours_overtime_report_no_monetary_fields(client: TestClient) -> None:
     )
     assert sch.status_code == 201, sch.text
     sid = sch.json()["id"]
-    for day in ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-10"]:
+    for day in ["2099-01-05", "2099-01-06", "2099-01-07", "2099-01-08", "2099-01-09", "2099-01-10"]:
         a = client.post(
             f"/api/v1/schedules/{sid}/assignments",
             json={
@@ -241,7 +241,7 @@ def test_hours_overtime_report_no_monetary_fields(client: TestClient) -> None:
 
     r = client.get(
         "/api/v1/reports/hours",
-        params={"site_id": org["site"]["id"], "date_from": "2026-01-05", "date_to": "2026-01-11"},
+        params={"site_id": org["site"]["id"], "date_from": "2099-01-05", "date_to": "2099-01-11"},
     )
     assert r.status_code == 200, r.text
     body = r.json()
