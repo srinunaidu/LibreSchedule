@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ROLES, type RoleCode, type User } from "../api";
+import { adminApi } from "../api/admin";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
@@ -37,7 +38,13 @@ export function UsersListPage() {
   const [issued, setIssued] = useState<IssuedLink | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [confirmDeactivate, setConfirmDeactivate] = useState<User | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkAction, setBulkAction] = useState<"activate" | "deactivate" | "set_role">("activate");
+  const [bulkRole, setBulkRole] = useState<RoleCode>("ess");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirmBulk, setConfirmBulk] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ["users", page],
@@ -60,6 +67,57 @@ export function UsersListPage() {
       status === "" || (status === "active" ? user.active : !user.active);
     return matchesSearch && matchesRole && matchesStatus;
   });
+
+  function toggleSelected(userId: number) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
+  }
+
+  function toggleSelectAll(visible: User[]) {
+    setSelectedIds((prev) => {
+      const allSelected = visible.length > 0 && visible.every((u) => prev.has(u.id));
+      if (allSelected) return new Set<number>();
+      return new Set(visible.map((u) => u.id));
+    });
+  }
+
+  async function runBulkAction() {
+    if (selectedIds.size === 0) return;
+    setBulkBusy(true);
+    setBanner(null);
+    setNotice(null);
+    try {
+      const res = await adminApi.bulkUserActions({
+        user_ids: Array.from(selectedIds),
+        action: bulkAction,
+        role_code: bulkAction === "set_role" ? bulkRole : undefined,
+      });
+      if (!res.ok) {
+        setBanner(res.error.detail || strings.users.bulkFailed);
+        return;
+      }
+      const failed = res.data.results.filter((r) => !r.ok).length;
+      const updated = res.data.results.length - failed;
+      const message = t(strings.users.bulkResult, { updated, failed });
+      if (failed > 0) setBanner(message);
+      else setNotice(message);
+      setSelectedIds(new Set());
+      await queryClient.invalidateQueries({ queryKey: ["users"] });
+    } finally {
+      setBulkBusy(false);
+      setConfirmBulk(false);
+    }
+  }
+
+  function bulkActionLabel(action: "activate" | "deactivate" | "set_role"): string {
+    if (action === "activate") return strings.users.bulkActivate;
+    if (action === "deactivate") return strings.users.bulkDeactivate;
+    return strings.users.bulkSetRole;
+  }
 
   async function issueLink(user: User, kind: "invite" | "reset") {
     setBusyId(user.id);
@@ -129,6 +187,8 @@ export function UsersListPage() {
 
     const from = (loadedPage - 1) * loadedPageSize + 1;
     const to = (loadedPage - 1) * loadedPageSize + filtered.length;
+    const allVisibleSelected =
+      filtered.length > 0 && filtered.every((user) => selectedIds.has(user.id));
 
     return (
       <>
@@ -136,6 +196,14 @@ export function UsersListPage() {
           <table className="ls-table">
             <thead>
               <tr>
+                <th>
+                  <input
+                    type="checkbox"
+                    aria-label={strings.users.selectAll}
+                    checked={allVisibleSelected}
+                    onChange={() => toggleSelectAll(filtered)}
+                  />
+                </th>
                 <th>{strings.users.emailLabel}</th>
                 <th>{strings.users.nameLabel}</th>
                 <th>{strings.users.employeeLabel}</th>
@@ -148,6 +216,14 @@ export function UsersListPage() {
             <tbody>
               {filtered.map((user) => (
                 <tr key={user.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={t(strings.users.selectUser, { email: user.email })}
+                      checked={selectedIds.has(user.id)}
+                      onChange={() => toggleSelected(user.id)}
+                    />
+                  </td>
                   <td>{user.email}</td>
                   <td>{user.display_name ?? "—"}</td>
                   <td>
@@ -244,6 +320,66 @@ export function UsersListPage() {
       />
 
       {banner ? <Alert kind="error">{banner}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+
+      {selectedIds.size > 0 ? (
+        <div className="ls-panel ls-flex-row" role="group" aria-label={strings.users.bulkActionLabel}>
+          <span>{t(strings.users.selectedCount, { count: selectedIds.size })}</span>
+          <label className="ls-visually-hidden" htmlFor="bulk-action">
+            {strings.users.bulkActionLabel}
+          </label>
+          <select
+            className="ls-select"
+            id="bulk-action"
+            value={bulkAction}
+            onChange={(event) =>
+              setBulkAction(event.target.value as "activate" | "deactivate" | "set_role")
+            }
+          >
+            <option value="activate">{strings.users.bulkActivate}</option>
+            <option value="deactivate">{strings.users.bulkDeactivate}</option>
+            <option value="set_role">{strings.users.bulkSetRole}</option>
+          </select>
+          {bulkAction === "set_role" ? (
+            <>
+              <label className="ls-visually-hidden" htmlFor="bulk-role">
+                {strings.users.roleLabel}
+              </label>
+              <select
+                className="ls-select"
+                id="bulk-role"
+                value={bulkRole}
+                onChange={(event) => setBulkRole(event.target.value as RoleCode)}
+              >
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {roleLabel(r)}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : null}
+          <button
+            className="ls-button ls-button--primary ls-button--sm"
+            type="button"
+            disabled={bulkBusy}
+            onClick={() => {
+              if (bulkAction === "activate") void runBulkAction();
+              else setConfirmBulk(true);
+            }}
+          >
+            {strings.users.applyBulk}
+          </button>
+          <button
+            className="ls-button ls-button--ghost ls-button--sm"
+            type="button"
+            disabled={bulkBusy}
+            onClick={() => setSelectedIds(new Set())}
+          >
+            {strings.common.cancel}
+          </button>
+        </div>
+      ) : null}
 
       <div className="ls-filter-bar">
         <label className="ls-visually-hidden" htmlFor="users-search">
@@ -302,6 +438,39 @@ export function UsersListPage() {
             }
             expiry={t(strings.users.expiresAt, { date: formatDateTime(issued.expiresAt) })}
           />
+        </Modal>
+      ) : null}
+
+      {confirmBulk ? (
+        <Modal
+          title={strings.users.confirmBulkTitle}
+          onClose={() => setConfirmBulk(false)}
+          actions={
+            <>
+              <button
+                className="ls-button ls-button--secondary"
+                type="button"
+                onClick={() => setConfirmBulk(false)}
+              >
+                {strings.common.cancel}
+              </button>
+              <button
+                className="ls-button ls-button--danger"
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void runBulkAction()}
+              >
+                {strings.users.applyBulk}
+              </button>
+            </>
+          }
+        >
+          <p>
+            {t(strings.users.confirmBulkBody, {
+              action: bulkActionLabel(bulkAction),
+              count: selectedIds.size,
+            })}
+          </p>
         </Modal>
       ) : null}
 

@@ -76,6 +76,9 @@ const EditUserPage = lazy(() =>
 const AdminSignupRequestsPage = lazy(() =>
   import("./pages/AdminSignupRequestsPage").then((m) => ({ default: m.AdminSignupRequestsPage })),
 );
+const AdminCenterPage = lazy(() =>
+  import("./pages/AdminCenterPage").then((m) => ({ default: m.AdminCenterPage })),
+);
 const SetupWizardPage = lazy(() =>
   import("./pages/SetupWizardPage").then((m) => ({ default: m.SetupWizardPage })),
 );
@@ -245,6 +248,7 @@ export const router = createBrowserRouter([
           { path: "/users", element: deferred(UsersListPage) },
           { path: "/users/new", element: deferred(CreateUserPage) },
           { path: "/users/:userId", element: deferred(EditUserPage) },
+          { path: "/admin/center", element: deferred(AdminCenterPage) },
           { path: "/admin/signup-requests", element: deferred(AdminSignupRequestsPage) },
           { path: "/setup", element: deferred(SetupWizardPage) },
           { path: "/backups", element: deferred(BackupsPage) },

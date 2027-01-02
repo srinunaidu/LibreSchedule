@@ -16,6 +16,40 @@ export type BackupRow = {
 };
 export type BackupList = { items: BackupRow[] };
 export type JobOut = { id: number; kind: string; status: string; [k: string]: any };
+export type BackupVerify = {
+  backup_id: string;
+  verified: boolean;
+  checksum_status: string;
+  missing_files: string[];
+  manifest_ok: boolean;
+  files: Array<{ name: string; size_bytes: number | null }>;
+};
+export type BackupRestorePreview = {
+  backup_id: string;
+  backup: BackupRow;
+  verification: BackupVerify;
+  current: {
+    app_version: string | null;
+    db_revision: string | null;
+    maintenance_mode: boolean;
+    row_counts: Record<string, number>;
+  };
+  compatibility: {
+    backup_db_revision: string | null;
+    current_db_revision: string | null;
+    revision_matches: boolean;
+    backup_app_version: string | null;
+    current_app_version: string | null;
+    app_version_matches: boolean;
+  };
+  impact: {
+    backup_row_counts: Record<string, unknown>;
+    current_row_counts: Record<string, number>;
+  };
+  can_restore: boolean;
+  requires: { maintenance_mode: boolean; confirmation_phrase: string };
+  warnings: string[];
+};
 
 async function raw(method: string, path: string, body?: unknown, token?: string): Promise<{ data?: any; error?: unknown; response: Response }> {
   const headers: Record<string, string> = {};
@@ -38,5 +72,30 @@ export const backupsApi = {
   },
   downloadUrl(backupId: string, file: string): string {
     return `/api/v1/backups/${encodeURIComponent(backupId)}/download?file=${encodeURIComponent(file)}`;
+  },
+  async verify(backupId: string): Promise<ApiResult<BackupVerify>> {
+    return toResult(
+      (await raw("GET", `/api/v1/backups/${encodeURIComponent(backupId)}/verify`)) as any,
+    ) as any;
+  },
+  async restorePreview(backupId: string): Promise<ApiResult<BackupRestorePreview>> {
+    return toResult(
+      (await raw("GET", `/api/v1/backups/${encodeURIComponent(backupId)}/restore-preview`)) as any,
+    ) as any;
+  },
+  restore(
+    backupId: string,
+    body: { confirm_backup_id: string; confirm_phrase: string; acknowledge_data_loss: boolean },
+  ): Promise<ApiResult<JobOut>> {
+    return withCsrf(async (token) =>
+      toResult(
+        (await raw(
+          "POST",
+          `/api/v1/backups/${encodeURIComponent(backupId)}/restore`,
+          body,
+          token,
+        )) as any,
+      ) as any,
+    );
   },
 };

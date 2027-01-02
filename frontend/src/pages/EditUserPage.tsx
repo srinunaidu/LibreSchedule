@@ -22,6 +22,7 @@ export function EditUserPage() {
   const [role, setRole] = useState<RoleCode>("analyst");
   const [active, setActive] = useState(true);
   const [displayName, setDisplayName] = useState("");
+  const [employeeId, setEmployeeId] = useState("");
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -39,6 +40,7 @@ export function EditUserPage() {
       setRole(asRoleCode(loaded.role_code));
       setActive(loaded.active);
       setDisplayName(loaded.display_name ?? "");
+      setEmployeeId(loaded.employee_id != null ? String(loaded.employee_id) : "");
     }
   }, [loaded]);
 
@@ -51,7 +53,22 @@ export function EditUserPage() {
     setSuccess(null);
     setSaving(true);
     try {
-      const body: { role_code?: string; active?: boolean; display_name?: string | null } = {};
+      const trimmedEmployee = employeeId.trim();
+      let nextEmployeeId: number | null = null;
+      if (trimmedEmployee !== "") {
+        const parsed = Number(trimmedEmployee);
+        if (!Number.isInteger(parsed) || parsed <= 0) {
+          setBanner(strings.users.employeeInvalid);
+          return;
+        }
+        nextEmployeeId = parsed;
+      }
+      const body: {
+        role_code?: string;
+        active?: boolean;
+        display_name?: string | null;
+        employee_id?: number | null;
+      } = {};
       if (role !== loaded.role_code) {
         body.role_code = role;
       }
@@ -61,13 +78,18 @@ export function EditUserPage() {
       if (displayName !== (loaded.display_name ?? "")) {
         body.display_name = displayName.trim() || null;
       }
+      if (nextEmployeeId !== (loaded.employee_id ?? null)) {
+        body.employee_id = nextEmployeeId;
+      }
       if (Object.keys(body).length === 0) {
         return;
       }
       const result = await api.updateUser(id, body);
       if (!result.ok) {
-        if (result.status === 409) {
+        if (result.error.code === "conflict" && result.error.detail.includes("last active")) {
           setBanner(strings.users.lastAdminBlocked);
+        } else if (result.error.code === "conflict") {
+          setBanner(strings.users.employeeConflict);
         } else {
           setBanner(result.error.detail);
         }
@@ -139,6 +161,26 @@ export function EditUserPage() {
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
           />
+        </div>
+        <div className="ls-field">
+          <label className="ls-label" htmlFor="edit-employee">
+            {strings.users.employeeIdLabel}
+          </label>
+          <input
+            className="ls-input"
+            id="edit-employee"
+            type="number"
+            min={1}
+            step={1}
+            value={employeeId}
+            onChange={(event) => setEmployeeId(event.target.value)}
+          />
+          <p className="ls-muted">{strings.users.employeeIdHint}</p>
+          {loaded.employee_id != null ? (
+            <Link className="ls-inline-link" to={`/associates/${loaded.employee_id}`}>
+              {strings.users.viewAssociate} #{loaded.employee_id}
+            </Link>
+          ) : null}
         </div>
         <div className="ls-field">
           <label className="ls-label" htmlFor="edit-role">

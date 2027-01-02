@@ -8,6 +8,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { roleHome } from "../auth/guards";
 import { strings } from "../i18n/strings";
 import { useRobotsMeta } from "../seo/useDocumentMeta";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 import { BrandLogo, BrandMark } from "./Brand";
 import {
   IconActivity,
@@ -91,6 +92,7 @@ const ADMIN_GROUPS: NavGroup[] = [
   {
     label: N.sectionAdministration,
     items: [
+      { to: "/admin/center", label: N.adminCenter, icon: IconShield },
       { to: "/imports", label: N.imports, icon: IconUpload },
       { to: "/audit-log", label: N.auditLog, icon: IconFile },
       { to: "/backups", label: N.backups, icon: IconDatabase },
@@ -105,7 +107,7 @@ const ANALYST_GROUPS: NavGroup[] = ADMIN_GROUPS.map((group) => ({
   label: group.label,
   items: group.items.filter(
     (item) =>
-      !["/users", "/admin/signup-requests", "/backups", "/setup", "/imports"].includes(
+      !["/users", "/admin/signup-requests", "/backups", "/setup", "/imports", "/admin/center"].includes(
         item.to,
       ),
   ),
@@ -133,6 +135,7 @@ const NAV_BY_ROLE: Record<RoleCode, NavGroup[]> = {
 
 const TITLES: Array<[string, string]> = [
   ["/users", N.users],
+  ["/admin/center", N.adminCenter],
   ["/admin/signup-requests", N.signupRequests],
   ["/associates", N.associates],
   ["/org/sites", N.sites],
@@ -413,6 +416,7 @@ export function AppShell() {
         </header>
 
         <main id="main-content" className="ls-content" tabIndex={-1}>
+          <AnnouncementBanner />
           <Outlet />
         </main>
 

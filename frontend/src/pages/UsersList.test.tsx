@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 
 import { UsersListPage } from "./UsersListPage";
 import { strings } from "../i18n/strings";
@@ -12,6 +12,13 @@ const mocks = vi.hoisted(() => ({
   inviteUser: vi.fn(),
   resetPassword: vi.fn(),
   updateUser: vi.fn(),
+  bulkUserActions: vi.fn(),
+}));
+
+vi.mock("../api/admin", () => ({
+  adminApi: {
+    bulkUserActions: mocks.bulkUserActions,
+  },
 }));
 
 vi.mock("../api", () => ({
@@ -78,5 +85,36 @@ describe("UsersListPage (AC-B03-7)", () => {
       target: { value: "does-not-exist" },
     });
     expect(await screen.findByText(strings.users.noMatch)).toBeInTheDocument();
+  });
+
+  it("applies a bulk activate action to selected users", async () => {
+    const alice = makeUser({ id: 1, email: "alice@example.com", active: false });
+    const bob = makeUser({ id: 2, email: "bob@example.com", active: false });
+    mocks.listUsers.mockResolvedValue(pageOf([alice, bob]));
+    mocks.bulkUserActions.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        action: "activate",
+        results: [
+          { user_id: 1, ok: true, error: null },
+          { user_id: 2, ok: true, error: null },
+        ],
+      },
+    });
+
+    renderWithProviders(<UsersListPage />);
+    await screen.findByText("alice@example.com");
+    fireEvent.click(screen.getByLabelText(strings.users.selectAll));
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: strings.users.applyBulk }));
+    await waitFor(() =>
+      expect(mocks.bulkUserActions).toHaveBeenCalledWith({
+        user_ids: [1, 2],
+        action: "activate",
+        role_code: undefined,
+      }),
+    );
+    expect(await screen.findByText("Updated 2 user(s); 0 could not be updated.")).toBeInTheDocument();
   });
 });

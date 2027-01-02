@@ -98,6 +98,7 @@ export const api = {
     email: string;
     role_code: string;
     display_name?: string | null;
+    employee_id?: number | null;
   }): Promise<ApiResult<User>> {
     return mutate((token) => apiClient.POST("/api/v1/users", { body, headers: csrfHeader(token) }));
   },
