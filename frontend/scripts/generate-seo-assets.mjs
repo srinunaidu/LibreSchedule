@@ -28,6 +28,16 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>${baseUrl}/compare</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>${baseUrl}/docs</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>${baseUrl}/signup</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
@@ -50,6 +60,7 @@ Disallow: /demand
 Disallow: /forecast
 Disallow: /schedules
 Disallow: /reports
+Disallow: /insights
 Disallow: /settings
 Disallow: /time-off
 Disallow: /audit-log

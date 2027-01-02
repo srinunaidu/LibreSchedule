@@ -13,10 +13,12 @@ from libreschedule.api.v1 import (
     availability,
     backups,
     compliance,
+    dashboard,
     demand,
     forecasts,
     holidays,
     imports,
+    insights,
     job_schedules,
     jobs,
     me,
@@ -60,6 +62,8 @@ api_router.include_router(approvals.open_shifts_router)
 api_router.include_router(notifications.router)
 api_router.include_router(me.router)
 api_router.include_router(reports.router)
+api_router.include_router(insights.router)
+api_router.include_router(dashboard.router)
 api_router.include_router(setup.router)
 api_router.include_router(setup.config_router)
 api_router.include_router(backups.router)

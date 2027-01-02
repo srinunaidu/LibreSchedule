@@ -5211,3 +5211,10 @@ body {
   .ls-stat-card { padding: 9px 10px; }
   .ls-stat-card__value { font-size: 1.2rem; }
 }
+
+
+/* Public info pages */
+.ls-public-card--wide { width: min(1080px, 100%); }
+.ls-action-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ls-onboarding-item { padding: 5px 0; border-bottom: 1px solid var(--ls-border); }
+.ls-onboarding-item:last-child { border-bottom: none; }

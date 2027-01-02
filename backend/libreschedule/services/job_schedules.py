@@ -27,6 +27,7 @@ SCHEDULE_KINDS: frozenset[str] = frozenset(
         "schedule.auto_publish",
         "schedule.stale_draft_cleanup",
         "schedule.shift_reminders",
+        "alerts.evaluate",
     }
 )
 MISFIRE_POLICIES: frozenset[str] = frozenset({"skip", "run_once"})

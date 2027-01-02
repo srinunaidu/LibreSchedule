@@ -170,6 +170,178 @@ components:
       - active
       title: AdminSessionOut
       type: object
+    AlertEvaluateIn:
+      properties:
+        date_from:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+        date_to:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+        window_key:
+          anyOf:
+          - maxLength: 128
+            type: string
+          - type: 'null'
+          title: Window Key
+      title: AlertEvaluateIn
+      type: object
+    AlertFeedOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AlertNotificationOut'
+          title: Items
+          type: array
+        unread_count:
+          title: Unread Count
+          type: integer
+      required:
+      - items
+      - unread_count
+      title: AlertFeedOut
+      type: object
+    AlertNotificationOut:
+      properties:
+        body:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Body
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          title: Id
+          type: integer
+        link:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Link
+        payload:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Payload
+        read_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Read At
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+      required:
+      - id
+      - created_at
+      title: AlertNotificationOut
+      type: object
+    AlertRuleIn:
+      properties:
+        enabled:
+          default: true
+          title: Enabled
+          type: boolean
+        kind:
+          title: Kind
+          type: string
+        scope:
+          additionalProperties: true
+          title: Scope
+          type: object
+        threshold:
+          title: Threshold
+          type: number
+      required:
+      - kind
+      - threshold
+      title: AlertRuleIn
+      type: object
+    AlertRuleListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AlertRuleOut'
+          title: Items
+          type: array
+      required:
+      - items
+      title: AlertRuleListOut
+      type: object
+    AlertRuleOut:
+      properties:
+        enabled:
+          title: Enabled
+          type: boolean
+        id:
+          title: Id
+          type: integer
+        kind:
+          title: Kind
+          type: string
+        scope:
+          additionalProperties: true
+          title: Scope
+          type: object
+        threshold:
+          title: Threshold
+          type: number
+        updated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Updated At
+        updated_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Updated By
+      required:
+      - id
+      - kind
+      - scope
+      - threshold
+      - enabled
+      title: AlertRuleOut
+      type: object
+    AlertRulePatch:
+      properties:
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+        kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Kind
+        scope:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Scope
+        threshold:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Threshold
+      title: AlertRulePatch
+      type: object
     AnalyticsOverviewOut:
       properties:
         date_from:
@@ -1389,6 +1561,61 @@ components:
       required:
       - csrf_token
       title: CsrfResponse
+      type: object
+    DashboardOut:
+      properties:
+        alerts:
+          additionalProperties: true
+          title: Alerts
+          type: object
+        approvals:
+          additionalProperties: true
+          title: Approvals
+          type: object
+        checklist:
+          items:
+            additionalProperties: true
+            type: object
+          title: Checklist
+          type: array
+        counts:
+          additionalProperties: true
+          title: Counts
+          type: object
+        drafts:
+          items:
+            additionalProperties: true
+            type: object
+          title: Drafts
+          type: array
+        generated_at:
+          format: date-time
+          title: Generated At
+          type: string
+        redirect:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Redirect
+        role:
+          title: Role
+          type: string
+        shortages:
+          additionalProperties: true
+          title: Shortages
+          type: object
+        system:
+          additionalProperties: true
+          title: System
+          type: object
+        update:
+          additionalProperties: true
+          title: Update
+          type: object
+      required:
+      - role
+      - generated_at
+      title: DashboardOut
       type: object
     DataQualityOut:
       properties:
@@ -3760,6 +3987,51 @@ components:
       - offset
       title: InboxListOut
       type: object
+    InsightOverviewOut:
+      properties:
+        date_from:
+          title: Date From
+          type: string
+        date_to:
+          title: Date To
+          type: string
+        demand_variability:
+          additionalProperties: true
+          title: Demand Variability
+          type: object
+        fairness:
+          additionalProperties: true
+          title: Fairness
+          type: object
+        forecast_accuracy:
+          additionalProperties: true
+          title: Forecast Accuracy
+          type: object
+        generated_at:
+          format: date-time
+          title: Generated At
+          type: string
+        scope:
+          additionalProperties: true
+          title: Scope
+          type: object
+        trends:
+          items:
+            additionalProperties: true
+            type: object
+          title: Trends
+          type: array
+      required:
+      - date_from
+      - date_to
+      - generated_at
+      - scope
+      - forecast_accuracy
+      - demand_variability
+      - fairness
+      - trends
+      title: InsightOverviewOut
+      type: object
     IssuedTokenResponse:
       properties:
         expires_at:
@@ -4277,6 +4549,46 @@ components:
       required:
       - items
       title: MeScheduleOut
+      type: object
+    MyFairnessOut:
+      properties:
+        date_from:
+          title: Date From
+          type: string
+        date_to:
+          title: Date To
+          type: string
+        employee_id:
+          title: Employee Id
+          type: integer
+        own:
+          additionalProperties: true
+          title: Own
+          type: object
+        peer_counts:
+          additionalProperties:
+            type: integer
+          title: Peer Counts
+          type: object
+        site_average:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Site Average
+        team_average:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Team Average
+      required:
+      - employee_id
+      - date_from
+      - date_to
+      - own
+      - peer_counts
+      title: MyFairnessOut
       type: object
     NamedIn:
       properties:
@@ -9236,6 +9548,20 @@ paths:
       tags:
       - config
       x-permission: config.apply
+  /api/v1/dashboard:
+    get:
+      operationId: dashboard_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardOut'
+          description: Successful Response
+      summary: Role-shaped dashboard summary
+      tags:
+      - dashboard
+      x-permission: dashboard.read
   /api/v1/demand:
     get:
       operationId: demand_list
@@ -11672,6 +11998,219 @@ paths:
       tags:
       - imports
       x-permission: imports.manage
+  /api/v1/insights/alerts:
+    get:
+      operationId: insights_alerts_list
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertFeedOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Recent alert notifications for the current user
+      tags:
+      - insights
+      x-permission: insights.read
+  /api/v1/insights/alerts/evaluate:
+    post:
+      operationId: insights_alerts_evaluate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/AlertEvaluateIn'
+              - type: 'null'
+              title: Payload
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Enqueue an alerts evaluation job
+      tags:
+      - insights
+      x-permission: insights.configure
+  /api/v1/insights/overview:
+    get:
+      operationId: insights_overview
+      parameters:
+      - description: Start date YYYY-MM-DD
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD
+          title: Date From
+      - description: End date YYYY-MM-DD
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD
+          title: Date To
+      - in: query
+        name: site_id
+        required: false
+        schema:
+          anyOf:
+          - minimum: 1
+            type: integer
+          - type: 'null'
+          title: Site Id
+      - in: query
+        name: team_id
+        required: false
+        schema:
+          anyOf:
+          - minimum: 1
+            type: integer
+          - type: 'null'
+          title: Team Id
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsightOverviewOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Forecast accuracy, demand variability, fairness and trends
+      tags:
+      - insights
+      x-permission: insights.read
+  /api/v1/insights/rules:
+    get:
+      operationId: insights_rules_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRuleListOut'
+          description: Successful Response
+      summary: List alert rules
+      tags:
+      - insights
+      x-permission: insights.read
+    post:
+      operationId: insights_rules_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRuleIn'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRuleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create an alert rule
+      tags:
+      - insights
+      x-permission: insights.configure
+  /api/v1/insights/rules/{rule_id}:
+    delete:
+      operationId: insights_rules_delete
+      parameters:
+      - in: path
+        name: rule_id
+        required: true
+        schema:
+          title: Rule Id
+          type: integer
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete an alert rule
+      tags:
+      - insights
+      x-permission: insights.configure
+    patch:
+      operationId: insights_rules_update
+      parameters:
+      - in: path
+        name: rule_id
+        required: true
+        schema:
+          title: Rule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRulePatch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRuleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update an alert rule
+      tags:
+      - insights
+      x-permission: insights.configure
   /api/v1/job-schedules:
     get:
       operationId: job_schedules_list
@@ -12157,6 +12696,49 @@ paths:
       tags:
       - workforce
       x-permission: employee_skills.read_self
+  /api/v1/me/insights/fairness:
+    get:
+      operationId: me_insights_fairness
+      parameters:
+      - description: Start date YYYY-MM-DD
+        in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: Start date YYYY-MM-DD
+          title: Date From
+      - description: End date YYYY-MM-DD
+        in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          description: End date YYYY-MM-DD
+          title: Date To
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyFairnessOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: My fairness statistics (owner-scoped)
+      tags:
+      - insights
+      x-permission: insights.read_self
   /api/v1/me/notifications:
     get:
       operationId: me_notifications_list

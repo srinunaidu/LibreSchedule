@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Optional additive compose override: LAN-first internal TLS via Caddy.
+# Default stack (deploy/docker-compose.yml) is unchanged and serves HTTP on
+# WEB_PORT. Use with install.sh --tls internal, or manually:
+#
+#   docker compose -p libreschedule --env-file .env \
+#     -f deploy/docker-compose.yml -f deploy/docker-compose.tls.yml up -d --build
+#
+# TLS_PORT (default 443) is the host port published for HTTPS; the existing
+# WEB_PORT mapping still serves the plain-HTTP -> HTTPS redirect. Browsers need
+# to trust Caddy's local root CA (see docs/install.md) or use an external TLS
+# proxy/ACME certificate in front of the default stack.
+services:
+  web:
+    ports:
+      - "${TLS_PORT:-443}:443"
+    environment:
+      TLS_PORT: ${TLS_PORT:-443}
+      TLS_HOST: ${TLS_HOST:-localhost}
+    volumes:
+      - ./Caddyfile.lan-tls:/etc/caddy/Caddyfile:ro

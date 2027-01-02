@@ -15,11 +15,11 @@ OpenSchedule (repository: `LibreSchedule`) is a self-hosted, open-source, end-to
 
 There is no supported release yet. To evaluate the current development tree:
 
-1. Copy `.env.example` to `.env` and set the required database values.
-2. Run `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build`.
-3. Open `http://localhost:8080` (or configure your own domain/reverse proxy).
+1. Run `deploy/install.sh --base-url http://<host>:8080` (or follow [docs/install.md](docs/install.md) for online/offline installs, internal TLS, and sizing profiles).
+2. Create the first Admin with `deploy/init-admin.sh --email admin@example.com` and sign in with the one-time password.
+3. Open the app, complete the setup wizard, and import/seed sample data.
 
-Deployment notes: [docs/auto-deploy.md](docs/auto-deploy.md), [docs/backup-restore.md](docs/backup-restore.md), and [docs/marketing/07-deploy-verification.md](docs/marketing/07-deploy-verification.md). SEO and launch planning: [docs/marketing/README.md](docs/marketing/README.md).
+Quickstart: [docs/quickstart.md](docs/quickstart.md). Deployment notes: [docs/auto-deploy.md](docs/auto-deploy.md), [docs/backup-restore.md](docs/backup-restore.md), and [docs/marketing/07-deploy-verification.md](docs/marketing/07-deploy-verification.md). SEO and launch planning: [docs/marketing/README.md](docs/marketing/README.md).
 
 ## What's in the MVP
 
@@ -34,7 +34,7 @@ Deployment notes: [docs/auto-deploy.md](docs/auto-deploy.md), [docs/backup-resto
 | Insights | Forecast accuracy, variability, fairness, trends, and alerts. |
 | Admin and ops | Users, settings, backup and restore, and update check. |
 
-**Not in the MVP:** payroll, pay rates, and tax; hourly flexible-shift optimization; HRIS connectors beyond files; mobile app; custom report builder; multi-tenancy; Manager role (the permission model is extensible).
+**Not in the MVP:** payroll, pay rates, and tax; hourly flexible-shift optimization; HRIS connectors beyond files; mobile app; custom report builder; multi-tenancy. The extensible RBAC model also includes a scoped Manager role for advanced schedule editing and approval submission.
 
 **Future suite direction (not MVP):** time and attendance, and payroll, as flag-gated modules in the same application.
 
@@ -71,6 +71,14 @@ Contributions are welcome, especially domain expertise from people who build sch
 | [Draft foundation contract](spec/features/foundation/contract.md) | Designer DRAFT only; unapproved planning input. |
 | [Marketing & SEO plan](docs/marketing/README.md) | Positioning, keyword plan, launch plan, measurement, and owner actions. |
 | [SEO deploy verification](docs/marketing/07-deploy-verification.md) | DNS/TLS, host Caddy, web image prerender, and prod curl checklist. |
+| [Install](docs/install.md) | Single-VM online/offline install, LAN-first access, optional TLS, sizing profiles, and backup cron. |
+| [Quickstart](docs/quickstart.md) | Local evaluation setup, first Admin, setup wizard, imports, forecast, and scheduling. |
+| [Upgrade](docs/upgrade.md) | Backup-first one-tag upgrades, rollback, and restore drills. |
+| [Admin guide](docs/admin-guide.md) | Users, settings, imports, compliance, backups, and operations. |
+| [User guide](docs/user-guide.md) | ESS: my schedule, availability, time-off, swaps, notifications, and fairness stats. |
+| [API](docs/api.md) | OpenAPI contract, cookie auth, CSRF, and permissions. |
+| [Runbook](docs/runbook.md) | Health checks, logs, migrations, restore, retention, and secret rotation. |
+| [Feature build plan](docs/feature-build-plan.md) | Status of the prioritized P0/P1/P2 product features and deferred scope. |
 | [Auto-deploy](docs/auto-deploy.md) | Deployment workflow notes for the VPS environments. |
 | [Backup and restore](docs/backup-restore.md) | Backup, restore, and update-check operations. |
 

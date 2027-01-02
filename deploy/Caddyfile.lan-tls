@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+# LAN-first Caddyfile with Caddy internal TLS (`tls internal`, local CA).
+# Used by deploy/docker-compose.tls.yml (install.sh --tls internal).
+# For a public domain with ACME / an external reverse proxy, keep the default
+# deploy/Caddyfile and terminate TLS in front of the stack.
+#
+# Browsers will warn until the local Caddy root CA is trusted (see
+# docs/install.md -> LAN / internal TLS). TLS_HOST is the hostname the
+# certificate is issued for (from deploy/docker-compose.tls.yml / install.sh)
+# and TLS_PORT is the host-published HTTPS port (default 443) used for the
+# HTTP -> HTTPS redirect.
+
+:80 {
+	redir https://{$TLS_HOST:localhost}:{$TLS_PORT:443}{uri} permanent
+}
+
+{$TLS_HOST:localhost} {
+	tls internal
+	encode zstd gzip
+
+	# Non-canonical hosts (LAN/IP access) are never indexed.
+	@noncanonical {
+		not host openschedule.in
+	}
+	header @noncanonical X-Robots-Tag "noindex, nofollow"
+
+	@utility path /signin /signin/ /signin/* /forgot-password /accept-invite /accept-reset /change-password
+	header @utility X-Robots-Tag "noindex, nofollow"
+
+	handle /api/* {
+		header X-Robots-Tag "noindex, nofollow"
+		reverse_proxy api:8000
+	}
+
+	handle /healthz {
+		reverse_proxy api:8000
+	}
+
+	handle /readyz {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		@seo_assets path /robots.txt /sitemap.xml /og-image.png /favicon.png /apple-touch-icon.png /brand/* /.well-known/*
+		header @seo_assets Cache-Control "public, max-age=300"
+
+		@html_shell not path /assets/* /robots.txt /sitemap.xml /og-image.png /favicon.png /apple-touch-icon.png /brand/* /.well-known/*
+		header @html_shell Cache-Control "no-store, max-age=0"
+
+		try_files {path} {path}/index.html /index.html
+		file_server
+	}
+}

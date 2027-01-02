@@ -2,7 +2,7 @@
 
 **Status: planning and architecture phase.** LibreSchedule is pre-alpha. There is no released software yet, and this roadmap describes scope, not promised dates.
 
-Work is tracked in GitHub milestones and issues. Every item moves through the pipeline: one issue → one contract → one PR → validation → UAT → release.
+Work is tracked in GitHub milestones and issues. Every item moves through the pipeline: one issue → one contract → one PR → validation → UAT → release. See [docs/feature-build-plan.md](docs/feature-build-plan.md) for the current status map of the prioritized P0/P1/P2 feature list.
 
 ## Phases
 

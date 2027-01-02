@@ -210,6 +210,12 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     # reports (B20)
     "reports.read": OPS_ROLES,
     "reports.export": OPS_ROLES,
+    # insights & alerts (B24)
+    "insights.read": OPS_ROLES,
+    "insights.configure": frozenset({ADMIN, ANALYST}),
+    "insights.read_self": ALL_ROLES,
+    # role dashboards (B25)
+    "dashboard.read": ALL_ROLES,
     # notifications (B21) - owner-scoped
     "notifications.read_self": ALL_ROLES,
     "notifications.update_self": ALL_ROLES,
@@ -244,6 +250,8 @@ ANALYST_AUDIT_ACTION_PREFIXES: Final[frozenset[str]] = frozenset(
         "availability.",
         "attendance.",
         "report.",
+        "alert_rule.",
+        "alerts.",
     }
 )
 

@@ -25,6 +25,7 @@ from libreschedule.models.forecast import (
 )
 from libreschedule.models.holiday import Holiday
 from libreschedule.models.imports import ImportBatch, ImportRow, ImportStatus, ImportType
+from libreschedule.models.insights import ALERT_KINDS, AlertRule
 from libreschedule.models.job import Job, JobStatus
 from libreschedule.models.job_schedule import JobSchedule
 from libreschedule.models.manager_scope import ManagerScope
@@ -68,6 +69,8 @@ from libreschedule.models.workforce import (
 )
 
 __all__ = [
+    "ALERT_KINDS",
+    "AlertRule",
     "Announcement",
     "AuditLog",
     "AvailabilityOverride",

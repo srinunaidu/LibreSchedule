@@ -2,6 +2,10 @@
 
 LibreSchedule backups are local-disk artifacts managed by `deploy/backup.sh` and `deploy/restore.sh`. Admins can create, verify, preview, download, and trigger a restore from **Admin > Backups** (or the API) as well as from the CLI.
 
+Related guides: [install.md](install.md) (backup cron during install),
+[upgrade.md](upgrade.md) (mandatory pre-upgrade backup and rollback), and
+[runbook.md](runbook.md) (restore drill, retention, secret rotation).
+
 ## What a backup contains
 
 `deploy/backup.sh` creates `backups/<UTC-ts>/`:
@@ -15,10 +19,38 @@ The script exits non-zero on any step failure and prunes backup directories olde
 
 ## Create a backup (CLI)
 
+On the host, `backup.sh` needs `pg_dump`, `psql`, `zstd`, and `python3` (the
+api/worker images include all of them):
+
 ```bash
 export DATABASE_URL='postgresql://...'
 ./deploy/backup.sh --output-dir ./backups --uploads-dir ./uploads --retention-days 30
 ```
+
+### Installed Compose stack
+
+The `api`/`worker` containers mount `deploy/` read-only at `/app/deploy`, set
+`DATABASE_URL`, and share the `backups` volume at `/app/backups` and data at
+`/app/data`:
+
+```bash
+COMPOSE="docker compose -p libreschedule --env-file .env -f deploy/docker-compose.yml"
+# Internal TLS installs add: -f deploy/docker-compose.tls.yml
+$COMPOSE exec -T api bash /app/deploy/backup.sh --retention-days 30
+```
+
+`install.sh --with-backup-cron` adds a daily 02:00 cron line that runs this
+command and logs to `backups/backup-cron.log` on the host. Copy backups
+off-host periodically, for example:
+
+```bash
+$COMPOSE cp api:/app/backups/<UTC-ts> ./backups-copy/<UTC-ts>
+```
+
+Retention: `backup.sh` prunes timestamp-shaped backup directories older than
+`--retention-days` / `BACKUP_RETENTION_DAYS` (default 30; pass `7` if you want a
+7-day rolling window). Admin-triggered backups use the `backup.retention_days`
+setting.
 
 ## Create a backup (Admin UI / API)
 
@@ -71,6 +103,20 @@ Forced restore (destructive; take a fresh backup first):
 ### Container deployment notes
 
 The API/worker image includes `postgresql-client` and `zstd`. Compose mounts `deploy/` read-only at `/app/deploy`, shares `/app/data` (imports/uploads) between API and worker via `app_data`, and shares `/app/backups` via the `backups` volume. Set `BACKUP_DIR` and `UPLOADS_DIR` if you need different paths.
+
+Restore on an installed stack (destructive; ask for a maintenance window):
+
+```bash
+$COMPOSE up -d postgres
+$COMPOSE run --rm --no-deps -T --entrypoint bash api /app/deploy/restore.sh \
+  /app/backups/<UTC-ts> --force --confirm-restore /app/backups/<UTC-ts>
+$COMPOSE up -d api worker web
+```
+
+For the full backup/restore/rotation/retention runbook and the quarterly
+restore drill into a scratch stack, see [runbook.md](runbook.md). The upgrade
+script also prints stack-specific rollback commands using this same restore
+path.
 
 ## Update checks
 

@@ -19,6 +19,7 @@ export const PRIVATE_ROUTE_PREFIXES = [
   "/forecast",
   "/schedules",
   "/reports",
+  "/insights",
   "/settings",
   "/time-off",
   "/approvals",

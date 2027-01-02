@@ -182,6 +182,14 @@ def register_builtin_handlers() -> None:
     except Exception:
         logger.debug("v06_schedule_handlers_not_registered", exc_info=True)
 
+    # B24 alerts evaluation handler.
+    try:
+        from libreschedule.services.insights import register_insight_handlers
+
+        register_insight_handlers()
+    except Exception:
+        logger.debug("b24_insight_handlers_not_registered", exc_info=True)
+
 
 def _handle_test_sleep(ctx: JobContext, job: Job) -> dict[str, Any]:
     """Test/demo handler: sleeps in short steps, supports cancel/progress.

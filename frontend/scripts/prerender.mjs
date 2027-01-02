@@ -34,6 +34,16 @@ const routes = [
     outFile: path.join(distDir, "signup/index.html"),
     waitForText: "Request access",
   },
+  {
+    route: "/compare",
+    outFile: path.join(distDir, "compare/index.html"),
+    waitForText: "OpenSchedule compared with spreadsheets and closed SaaS schedulers",
+  },
+  {
+    route: "/docs",
+    outFile: path.join(distDir, "docs/index.html"),
+    waitForText: "Install, run and use OpenSchedule",
+  },
 ];
 
 const MIME = {

@@ -1,0 +1,206 @@
+# Operations runbook
+
+Day-to-day operation of a single-host LibreSchedule deployment. Commands use
+the compose flags below; `${COMPOSE}` is shorthand:
+
+```bash
+COMPOSE="docker compose -p libreschedule --env-file .env -f deploy/docker-compose.yml"
+# With internal TLS (TLS_MODE=internal) add: -f deploy/docker-compose.tls.yml
+```
+
+Never print `.env`, password hashes, or generated secrets in tickets, chat, or
+logs. `.env` must remain mode `0600`.
+
+## Health and status
+
+| Check | Command / endpoint |
+|---|---|
+| Liveness (no DB) | `curl -fsS http://localhost:8080/healthz` → `{"status":"ok"}` |
+| Readiness (DB + schema head) | `curl -fsS http://localhost:8080/readyz` → `{"status":"ready"}`; `503` means DB unreachable or migration behind head |
+| Internal TLS | `curl -kfsS https://localhost/healthz` and `/readyz` (replace port if `TLS_PORT` ≠ 443) |
+| Containers | `$COMPOSE ps` (all healthy; `migrate` exited `0`) |
+| Worker heartbeat | `$COMPOSE exec -T api python -m libreschedule.worker.health` (exit 0 = healthy) |
+| App status | Admin/Analyst **System status** page or `GET /api/v1/system/status` |
+
+Readiness returns `503` with problem+json codes `db_unavailable`,
+`migration_behind`, or `migration_head_unknown`. Do not send user traffic until
+`/readyz` is 200.
+
+## Logs
+
+Structured JSON logs go to container stdout; no log files are created inside
+the containers.
+
+```bash
+$COMPOSE logs -f --tail=100 api web worker
+$COMPOSE logs --since=30m api
+```
+
+- Access logs include `request_id`, method, path, status, duration; the same
+  `X-Request-ID` is returned to clients for correlation.
+- Logging redaction covers session/token/password fields. Still treat logs as
+  sensitive (employee data may appear in audit or job messages).
+- Host backup logs (if `install.sh --with-backup-cron` was used) are written to
+  `backups/backup-cron.log` on the host, not inside git.
+- The optional portal updater logs to the systemd journal
+  (`journalctl -u libreschedule-updater`) or its configured log file.
+
+## Migrations
+
+- Alembic migrations are **forward-only**; downgrades are not supported.
+- The one-shot `migrate` compose service runs `alembic upgrade head` before
+  `api` and `worker` start. `deploy/upgrade.sh` and `install.sh` rely on it.
+- `api` readiness fails (`503 migration_behind`) if the DB revision is not at
+  the image's head revision.
+- To run migrations manually after a `docker compose pull`/build:
+
+  ```bash
+  $COMPOSE up -d postgres
+  $COMPOSE run --rm migrate
+  $COMPOSE up -d api worker web
+  ```
+
+- Never edit `alembic_version` by hand. If a migration fails, keep the stack
+  stopped for writes, inspect `$COMPOSE logs migrate`, and restore the
+  pre-upgrade backup if needed (see [upgrade.md](upgrade.md)).
+- Verify the revision: `$COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT version_num FROM alembic_version"'`.
+
+## Backup and restore drill
+
+Backups are created by `deploy/backup.sh` into the `backups` volume
+(`/app/backups`, `BACKUP_DIR`) and include `db.dump`, `uploads.tar.zst`,
+`manifest.json`, and `SHA256SUMS`. See [backup-restore.md](backup-restore.md)
+for full details and Admin UI workflows.
+
+Quick backup on an installed stack:
+
+```bash
+$COMPOSE exec -T api bash /app/deploy/backup.sh --retention-days 30
+```
+
+Copy a backup out of the named volume for off-host storage (recommended):
+
+```bash
+$COMPOSE cp api:/app/backups/<UTC-ts> ./backups-copy/<UTC-ts>
+```
+
+### Periodic restore drill
+
+Run at least quarterly and before major upgrades. A restore into a scratch
+stack proves the backup is usable without touching production:
+
+```bash
+# 1. Take/copy a backup to the host
+$COMPOSE exec -T api bash /app/deploy/backup.sh --retention-days 30
+$COMPOSE cp api:/app/backups/<UTC-ts> ./backups-drill/<UTC-ts>
+
+# 2. Scratch env (never reuse production passwords; 0600)
+cp .env .env.drill
+# edit POSTGRES_PASSWORD/DATABASE_URL, set WEB_PORT=18082, chmod 600 .env.drill
+SCRATCH="docker compose -p libreschedule-drill --env-file .env.drill -f deploy/docker-compose.yml"
+$SCRATCH up -d postgres
+# restore into the empty scratch DB (add --force --confirm-restore for non-empty target)
+$SCRATCH run --rm --no-deps -T --entrypoint bash \
+  -v "$PWD/backups-drill:/restore:ro" api \
+  /app/deploy/restore.sh /restore/<UTC-ts> --uploads-dir /tmp/uploads
+# 3. Verify and tear down the scratch stack (and its volumes)
+$SCRATCH down -v
+rm -f .env.drill
+```
+
+`restore.sh` verifies `SHA256SUMS`, checks the restored Alembic revision
+against the manifest, compares manifest row counts, and restores uploads.
+Refuses non-empty targets unless `--force --confirm-restore <backup-dir>` is
+passed. For a production restore, put the app in maintenance mode and take a
+fresh backup first; then restore via `$COMPOSE run --rm --no-deps -T --entrypoint bash api /app/deploy/restore.sh ...`.
+
+## Secret rotation
+
+`.env` is `0600` and generated by `install.sh`; never paste its contents.
+Rotating secrets requires coordinated updates and a restart.
+
+### PostgreSQL password
+
+`POSTGRES_PASSWORD` is only used to initialise the database volume; changing
+`.env` alone does **not** update an existing database role. To rotate:
+
+1. Back up first.
+2. Set the new password in PostgreSQL without echoing it (use `psql` inside the
+   `postgres` container with `ALTER USER libreschedule WITH PASSWORD '...'` via
+   an interactive prompt or a protected file).
+3. Update both `POSTGRES_PASSWORD` and the password inside `DATABASE_URL` in
+   `.env` (they must match); keep mode `0600`.
+4. Restart the services that use `DATABASE_URL`:
+   `$COMPOSE up -d --force-recreate migrate api worker` (and `web` if needed).
+5. Verify `/readyz` is 200 and sign in.
+
+Old sessions stay valid until they expire or are revoked; rotate DB credentials
+immediately if `.env` may have leaked.
+
+### SESSION_SECRET / ENCRYPTION_KEY
+
+`install.sh` writes random `SESSION_SECRET` and `ENCRYPTION_KEY` values for
+future/host-side integrations; the current API does not read them. Rotate with
+`openssl rand -hex 32` (or the generator in `install.sh`), update `.env` mode
+`0600`, and recreate the stack. Never reuse a secret from a repository or
+screenshot.
+
+### Admin/user credentials
+
+Admins can reset a user's password or deactivate the account from **Users**;
+resets revoke sessions. Admin-created or imported invite/reset tokens are
+single-use and stored hashed. If an admin account is suspected compromised:
+deactivate it, create a new admin (or use `init-admin.sh --allow-second-admin`),
+and review the audit log and compliance pack.
+
+### Portal updater token (optional)
+
+If the host updater is enabled, rotate `UPDATE_TOKEN` in
+`/etc/libreschedule/updater.env` and `UPDATER_TOKEN` in `.env` together, restart
+the updater and the app, and confirm with a status check in a maintenance
+window. See [ops-portal-update.md](ops-portal-update.md).
+
+## Data retention
+
+Retention is enforced by worker-scheduled daily jobs and backup scripts:
+
+| Data | Default | How |
+|---|---|---|
+| Import raw upload files | 30 days | `UPLOAD_RETENTION_DAYS=30`; worker enqueues daily `import.purge_uploads` after batch completion |
+| Demand history | 3 calendar years | `RETENTION_YEARS = 3` in the demand service; worker enqueues daily `demand.purge_history`; older rows are deleted in batches |
+| Backups | 30 days | `BACKUP_RETENTION_DAYS=30` / `backup.sh --retention-days`; pass `7` for a 7-day rolling window. Admin-triggered backups use the `backup.retention_days` setting |
+| Schedule audit export files | 30 days | `schedule_audit.export` job prunes old export files (payload `retention_days`) |
+| Audit log | Policy setting `compliance.audit_retention_days` (default 365, range 30–3650), `legal_hold` | `audit_log` is append-only and is not automatically deleted by the app in this release; record policy/legal-hold values in settings and archive/export as required via the audit API/compliance pack |
+| Import batch rows | Kept for audit/reporting | Raw files are purged; metadata remains (path marked `#purged`) |
+
+The `worker` must be running for the daily retention jobs to be enqueued.
+Check job history via **System status** / jobs API or the Automation page.
+
+## Routine checks
+
+- `$COMPOSE ps` — all services healthy, `migrate` exited 0.
+- `/readyz` — DB reachable and schema at head.
+- Disk space on the Docker data root and the `backups`/`app_data` volumes.
+- Latest backup exists and is recent (copy off-host periodically).
+- Worker heartbeat healthy; failed jobs reviewed and retried/cancelled.
+- Update check is Admin-visible only and version-only; disable with
+  `UPDATE_CHECK_ENABLED=false` or Admin settings if required.
+
+## Troubleshooting
+
+| Symptom | Likely cause / action |
+|---|---|
+| `/readyz` returns `503 db_unavailable` | Postgres not healthy/started or wrong `DATABASE_URL`; check `$COMPOSE ps` and `$COMPOSE logs postgres`, confirm `DATABASE_URL` matches `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB` |
+| `/readyz` returns `503 migration_behind` | `migrate` did not complete or image/database revision mismatch; run `$COMPOSE run --rm migrate`, then restart `api`/`worker` |
+| `/healthz` fails through web but API container is healthy | Web/Caddy issue; check `$COMPOSE logs web`, verify published port (`WEB_PORT`) and `BASE_URL`/`PUBLIC_BASE_URL` |
+| Browser warns on HTTPS with `--tls internal` | Self-signed local CA; trust `/data/caddy/pki/authorities/local/root.crt` on client devices or use external TLS/ACME (see [install.md](install.md)) |
+| Sign-in succeeds but actions return 403 | Missing/stale CSRF token or session; reload to refresh `GET /api/v1/auth/csrf`, check the clock, ensure you access the app via the configured `BASE_URL` (cookie/CSRF origin) |
+| `init-admin.sh` says admin already exists | A bootstrap admin exists; use the existing account or pass `--allow-second-admin` intentionally |
+| Backup fails in upgrade | Upgrade refuses before changes; inspect the backup error, check Postgres health and `backups` volume/disk space, rerun `backup.sh`; `--skip-backup` is explicit and not recommended |
+| Worker jobs stuck | Check `$COMPOSE logs worker`; worker health metronome; ensure only one worker image version; check DB connectivity |
+| Forgot admin password | If another Admin exists, reset the password from **Users** (or the reset flow when email is configured). If no Admin can sign in, create a recovery Admin with `deploy/init-admin.sh --email <new> --allow-second-admin`, sign in, and reset the original account. Password hashes are never reversible |
+| Disk full | Prune old backups (retention) and Docker images; expand volume; backup first before deleting data |
+
+For upgrade-specific recovery see [upgrade.md](upgrade.md); for backup/restore
+details see [backup-restore.md](backup-restore.md); for security reports see
+[SECURITY.md](../SECURITY.md).

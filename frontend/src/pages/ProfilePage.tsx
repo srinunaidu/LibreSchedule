@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { meApi, type MeProfile } from "../api/me";
+import { FairnessCard } from "../components/FairnessCard";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
 import { strings } from "../i18n/strings";
@@ -81,6 +82,8 @@ export function ProfilePage() {
           </form>
         ) : null}
       </section>
+
+      <FairnessCard />
 
       <section className="ls-panel">
         <div className="ls-panel__header">

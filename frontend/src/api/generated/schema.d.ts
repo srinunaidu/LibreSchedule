@@ -891,6 +891,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Role-shaped dashboard summary */
+        get: operations["dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demand": {
         parameters: {
             query?: never;
@@ -1725,6 +1742,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent alert notifications for the current user */
+        get: operations["insights_alerts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/alerts/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enqueue an alerts evaluation job */
+        post: operations["insights_alerts_evaluate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forecast accuracy, demand variability, fairness and trends */
+        get: operations["insights_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List alert rules */
+        get: operations["insights_rules_list"];
+        put?: never;
+        /** Create an alert rule */
+        post: operations["insights_rules_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an alert rule */
+        delete: operations["insights_rules_delete"];
+        options?: never;
+        head?: never;
+        /** Update an alert rule */
+        patch: operations["insights_rules_update"];
+        trace?: never;
+    };
     "/api/v1/job-schedules": {
         parameters: {
             query?: never;
@@ -1928,6 +2032,23 @@ export interface paths {
         };
         /** List my employee skills (self-scoped) */
         get: operations["me_employee_skills_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/insights/fairness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My fairness statistics (owner-scoped) */
+        get: operations["me_insights_fairness"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4187,6 +4308,97 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** AlertEvaluateIn */
+        AlertEvaluateIn: {
+            /** Date From */
+            date_from?: string | null;
+            /** Date To */
+            date_to?: string | null;
+            /** Window Key */
+            window_key?: string | null;
+        };
+        /** AlertFeedOut */
+        AlertFeedOut: {
+            /** Items */
+            items: components["schemas"]["AlertNotificationOut"][];
+            /** Unread Count */
+            unread_count: number;
+        };
+        /** AlertNotificationOut */
+        AlertNotificationOut: {
+            /** Body */
+            body?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Link */
+            link?: string | null;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+            /** Read At */
+            read_at?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** AlertRuleIn */
+        AlertRuleIn: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Kind */
+            kind: string;
+            /** Scope */
+            scope?: {
+                [key: string]: unknown;
+            };
+            /** Threshold */
+            threshold: number;
+        };
+        /** AlertRuleListOut */
+        AlertRuleListOut: {
+            /** Items */
+            items: components["schemas"]["AlertRuleOut"][];
+        };
+        /** AlertRuleOut */
+        AlertRuleOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Scope */
+            scope: {
+                [key: string]: unknown;
+            };
+            /** Threshold */
+            threshold: number;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: number | null;
+        };
+        /** AlertRulePatch */
+        AlertRulePatch: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Kind */
+            kind?: string | null;
+            /** Scope */
+            scope?: {
+                [key: string]: unknown;
+            } | null;
+            /** Threshold */
+            threshold?: number | null;
+        };
         /** AnalyticsOverviewOut */
         AnalyticsOverviewOut: {
             /** Date From */
@@ -4794,6 +5006,50 @@ export interface components {
         CsrfResponse: {
             /** Csrf Token */
             csrf_token: string;
+        };
+        /** DashboardOut */
+        DashboardOut: {
+            /** Alerts */
+            alerts?: {
+                [key: string]: unknown;
+            };
+            /** Approvals */
+            approvals?: {
+                [key: string]: unknown;
+            };
+            /** Checklist */
+            checklist?: {
+                [key: string]: unknown;
+            }[];
+            /** Counts */
+            counts?: {
+                [key: string]: unknown;
+            };
+            /** Drafts */
+            drafts?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Redirect */
+            redirect?: string | null;
+            /** Role */
+            role: string;
+            /** Shortages */
+            shortages?: {
+                [key: string]: unknown;
+            };
+            /** System */
+            system?: {
+                [key: string]: unknown;
+            };
+            /** Update */
+            update?: {
+                [key: string]: unknown;
+            };
         };
         /** DataQualityOut */
         DataQualityOut: {
@@ -6060,6 +6316,38 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** InsightOverviewOut */
+        InsightOverviewOut: {
+            /** Date From */
+            date_from: string;
+            /** Date To */
+            date_to: string;
+            /** Demand Variability */
+            demand_variability: {
+                [key: string]: unknown;
+            };
+            /** Fairness */
+            fairness: {
+                [key: string]: unknown;
+            };
+            /** Forecast Accuracy */
+            forecast_accuracy: {
+                [key: string]: unknown;
+            };
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Scope */
+            scope: {
+                [key: string]: unknown;
+            };
+            /** Trends */
+            trends: {
+                [key: string]: unknown;
+            }[];
+        };
         /** IssuedTokenResponse */
         IssuedTokenResponse: {
             /**
@@ -6340,6 +6628,31 @@ export interface components {
             items: components["schemas"]["MeScheduleItem"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** MyFairnessOut */
+        MyFairnessOut: {
+            /** Date From */
+            date_from: string;
+            /** Date To */
+            date_to: string;
+            /** Employee Id */
+            employee_id: number;
+            /** Own */
+            own: {
+                [key: string]: unknown;
+            };
+            /** Peer Counts */
+            peer_counts: {
+                [key: string]: number;
+            };
+            /** Site Average */
+            site_average?: {
+                [key: string]: unknown;
+            } | null;
+            /** Team Average */
+            team_average?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** NamedIn */
         NamedIn: {
@@ -9683,6 +9996,26 @@ export interface operations {
             };
         };
     };
+    dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+        };
+    };
     demand_list: {
         parameters: {
             query?: {
@@ -11891,6 +12224,223 @@ export interface operations {
             };
         };
     };
+    insights_alerts_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertFeedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_alerts_evaluate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AlertEvaluateIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_overview: {
+        parameters: {
+            query?: {
+                /** @description Start date YYYY-MM-DD */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD */
+                date_to?: string | null;
+                site_id?: number | null;
+                team_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_rules_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleListOut"];
+                };
+            };
+        };
+    };
+    insights_rules_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_rules_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_rules_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     job_schedules_list: {
         parameters: {
             query?: {
@@ -12448,6 +12998,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeSkillOut"][];
+                };
+            };
+        };
+    };
+    me_insights_fairness: {
+        parameters: {
+            query?: {
+                /** @description Start date YYYY-MM-DD */
+                date_from?: string | null;
+                /** @description End date YYYY-MM-DD */
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyFairnessOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

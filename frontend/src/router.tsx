@@ -11,6 +11,12 @@ import { strings } from "./i18n/strings";
 // Route-level code splitting: heavy pages (and their API helpers/charts) are
 // fetched on demand so the initial shell stays small.
 const HomePage = lazy(() => import("./pages/HomePage").then((m) => ({ default: m.HomePage })));
+const ComparePage = lazy(() =>
+  import("./pages/ComparePage").then((m) => ({ default: m.ComparePage })),
+);
+const PublicDocsPage = lazy(() =>
+  import("./pages/PublicDocsPage").then((m) => ({ default: m.PublicDocsPage })),
+);
 const SignupPage = lazy(() => import("./pages/SignupPage").then((m) => ({ default: m.SignupPage })));
 const SignupReceivedPage = lazy(() =>
   import("./pages/SignupReceivedPage").then((m) => ({ default: m.SignupReceivedPage })),
@@ -135,6 +141,9 @@ const ScheduleWeekViewPage = lazy(() =>
 const ReportsPage = lazy(() =>
   import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })),
 );
+const InsightsPage = lazy(() =>
+  import("./pages/InsightsPage").then((m) => ({ default: m.InsightsPage })),
+);
 
 const AutomationPage = lazy(() =>
   import("./pages/AutomationPage").then((m) => ({ default: m.AutomationPage })),
@@ -166,6 +175,8 @@ function RoleRedirect() {
 
 export const router = createBrowserRouter([
   { path: "/", element: deferred(HomePage), handle: { title: strings.app.name } },
+  { path: "/compare", element: deferred(ComparePage) },
+  { path: "/docs", element: deferred(PublicDocsPage) },
   { path: "/signup", element: deferred(SignupPage) },
   { path: "/signup/received/:requestId", element: deferred(SignupReceivedPage) },
   { path: "/signin", element: deferred(SignInPage) },
@@ -245,6 +256,7 @@ export const router = createBrowserRouter([
           { path: "/schedules/view", element: deferred(ScheduleWeekViewPage) },
           { path: "/schedules/:scheduleId", element: deferred(ScheduleDetailPage) },
           { path: "/reports", element: deferred(ReportsPage) },
+          { path: "/insights", element: deferred(InsightsPage) },
           { path: "/settings", element: deferred(SettingsPage) },
           { path: "/time-off", element: deferred(TimeOffReviewPage) },
           { path: "/approvals", element: deferred(ApprovalsInboxPage) },

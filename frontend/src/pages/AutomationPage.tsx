@@ -19,6 +19,7 @@ const KINDS = [
   "schedule.auto_publish",
   "schedule.stale_draft_cleanup",
   "schedule.shift_reminders",
+  "alerts.evaluate",
 ] as const;
 
 const RECIPE_PRESETS: Record<string, { payload: string; cron: string; interval: string }> = {

@@ -371,6 +371,12 @@ export function HomePage() {
             <a className="ls-landing-nav__link" href="#faq">
               {strings.landing.navFaq}
             </a>
+            <Link className="ls-landing-nav__link" to="/compare">
+              {strings.landing.navCompare}
+            </Link>
+            <Link className="ls-landing-nav__link" to="/docs">
+              {strings.landing.navDocs}
+            </Link>
           </nav>
 
           <div className="ls-landing-nav__actions">
@@ -587,6 +593,16 @@ export function HomePage() {
               >
                 {strings.landing.footerSource}
               </a>
+            </li>
+            <li>
+              <Link className="ls-landing-footer__link" to="/compare">
+                {strings.landing.footerCompare}
+              </Link>
+            </li>
+            <li>
+              <Link className="ls-landing-footer__link" to="/docs">
+                {strings.landing.footerSelfHosted}
+              </Link>
             </li>
             <li>
               <a
