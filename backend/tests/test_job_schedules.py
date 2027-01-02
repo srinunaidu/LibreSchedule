@@ -6,7 +6,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-
 from libreschedule.errors import ProblemError
 from libreschedule.services.job_schedules import (
     SCHEDULE_KINDS,
