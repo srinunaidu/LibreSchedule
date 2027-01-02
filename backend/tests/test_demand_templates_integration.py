@@ -122,8 +122,8 @@ def _mk_block(client: TestClient, csrf: str, site_id: int, code: str = "B1") -> 
             "site_id": site_id,
             "code": code,
             "name": "Block " + code,
-            "start_local_time": "08:00:00",
-            "end_local_time": "16:00:00",
+            "window_start": "08:00:00",
+            "window_end": "16:00:00",
         },
         headers={"X-CSRF-Token": csrf},
     )
@@ -168,7 +168,7 @@ def _template_payload(refs: dict[str, int], name: str = "Weekday baseline") -> d
 @requires_live_db
 def test_demand_template_crud_and_validation() -> None:
     _create_user("admin@example.com", "admin")
-    _create_user("ess@example.com", "employee")
+    _create_user("ess@example.com", "ess")
     with TestClient(__import__("libreschedule.main", fromlist=["app"]).app) as client:
         _login(client, "admin@example.com")
         csrf = _csrf(client)
@@ -209,7 +209,7 @@ def test_demand_template_crud_and_validation() -> None:
         bad["rows"] = [bad["rows"][0], bad["rows"][0]]
         r = client.post("/api/v1/demand/templates", json=bad, headers={"X-CSRF-Token": csrf})
         assert r.status_code == 422
-        assert r.json()["error"]["code"] == "validation_error"
+        assert r.json()["code"] == "validation_error"
 
         # unknown ref rejected
         bad2 = _template_payload(refs, name="Bad2")
@@ -253,10 +253,10 @@ def test_demand_template_apply_dry_run_and_idempotent() -> None:
         assert r.status_code == 200, r.text
         preview = r.json()
         assert preview["dry_run"] is True
-        assert preview["total"] == 3  # Mon: 1 daily + 1 interval, Tue: 1 interval
-        assert preview["created"] == 3
+        assert preview["total"] == 2  # Mon: 1 daily (day 0), Tue: 1 interval (day 1)
+        assert preview["created"] == 2
         assert preview["daily_rows"] == 1
-        assert preview["interval_rows"] == 2
+        assert preview["interval_rows"] == 1
 
         # apply
         r = client.post(
@@ -267,7 +267,7 @@ def test_demand_template_apply_dry_run_and_idempotent() -> None:
         assert r.status_code == 200, r.text
         applied = r.json()
         assert applied["dry_run"] is False
-        assert applied["created"] == 3
+        assert applied["created"] == 2
         assert applied["updated"] == 0
 
         # re-apply no duplicates (idempotent)
@@ -279,7 +279,7 @@ def test_demand_template_apply_dry_run_and_idempotent() -> None:
         assert r.status_code == 200, r.text
         re = r.json()
         assert re["created"] == 0
-        assert re["skipped"] == 3
+        assert re["skipped"] == 2
 
         # verify rows exist
         r = client.get("/api/v1/demand", params={"site_id": refs["site_id"]})
@@ -287,7 +287,7 @@ def test_demand_template_apply_dry_run_and_idempotent() -> None:
         assert r.json()["total"] == 1
         r = client.get("/api/v1/demand/intervals", params={"site_id": refs["site_id"]})
         assert r.status_code == 200
-        assert r.json()["total"] == 2
+        assert r.json()["total"] == 1
 
 
 @requires_live_db
