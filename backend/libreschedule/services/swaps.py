@@ -1191,6 +1191,7 @@ def _notify_swap(db: OrmSession, *, req: SwapRequest, event: str) -> None:
                 body=body,
                 link=link,
                 payload=payload,
+                send_email=True,
             )
 
         # Also notify Admin/Analyst for decision-scope events (AC-B22-8).
@@ -1269,6 +1270,7 @@ def list_swap_candidates(
         display_name = f"{emp.first_name} {emp.last_name}".strip() or f"Employee {emp.id}"
         out.append(
             {
+                "employee_id": emp.id,
                 "employee_display_name": display_name,
                 "team_name": team_name,
                 "date": assignment.date,

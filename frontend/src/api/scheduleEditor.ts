@@ -6,6 +6,32 @@ import type { Schedule, ScheduleAssignment } from "./schedules";
 
 export type EditorDay = { date: string; weekday: number; locked: boolean };
 
+export type EditorTimeOff = {
+  id: number;
+  employee_id: number;
+  start_date: string;
+  end_date: string;
+  partial_day: string;
+};
+
+export type EditorAvailabilityRule = {
+  id: number;
+  employee_id: number;
+  weekday: number;
+  kind: string;
+  start_time: string | null;
+  end_time: string | null;
+};
+
+export type EditorAvailabilityOverride = {
+  id: number;
+  employee_id: number;
+  date: string;
+  kind: string;
+  start_time: string | null;
+  end_time: string | null;
+};
+
 export type ScheduleEditorState = {
   schedule: Schedule;
   assignments: ScheduleAssignment[];
@@ -13,6 +39,9 @@ export type ScheduleEditorState = {
   editable: boolean;
   read_only_reason: string | null;
   days: EditorDay[];
+  time_off: EditorTimeOff[];
+  availability_rules: EditorAvailabilityRule[];
+  availability_overrides: EditorAvailabilityOverride[];
 };
 
 export type EditorAssignmentInput = {
@@ -33,17 +62,39 @@ export type EditorAssignmentPatch = {
 };
 
 export type EditorBulkInput = {
-  action: "copy_day" | "clear_day";
+  action: "copy_day" | "clear_day" | "copy_previous_week";
   source_date?: string;
-  target_date: string;
+  target_date?: string;
   replace?: boolean;
   reason?: string | null;
 };
 
 export type EditorBulkOut = {
   action: string;
-  target_date: string;
+  target_date: string | null;
   created: number;
+  deleted: number;
+  skipped?: number;
+  items: ScheduleAssignment[];
+};
+
+export type EditorCellInput = {
+  employee_id: number | null;
+  date: string;
+  shift_template_id?: number | null;
+};
+
+export type EditorCellsBulkInput = {
+  action: "assign" | "unassign";
+  cells: EditorCellInput[];
+  locked?: boolean | null;
+  reason?: string | null;
+};
+
+export type EditorCellsBulkOut = {
+  action: string;
+  created: number;
+  updated: number;
   deleted: number;
   items: ScheduleAssignment[];
 };
@@ -123,5 +174,8 @@ export const scheduleEditorApi = {
   },
   bulk(scheduleId: number, body: EditorBulkInput): Promise<ApiResult<EditorBulkOut>> {
     return mutate("POST", `/api/v1/schedule-editor/${scheduleId}/bulk`, body);
+  },
+  bulkCells(scheduleId: number, body: EditorCellsBulkInput): Promise<ApiResult<EditorCellsBulkOut>> {
+    return mutate("POST", `/api/v1/schedule-editor/${scheduleId}/bulk-cells`, body);
   },
 };

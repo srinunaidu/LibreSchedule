@@ -405,6 +405,16 @@ components:
       - sha256
       title: ApplyOut
       type: object
+    ApprovalActionIn:
+      properties:
+        note:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Note
+      title: ApprovalActionIn
+      type: object
     AssignOpenShiftIn:
       properties:
         employee_id:
@@ -976,6 +986,53 @@ components:
       - assignment_ids
       title: BulkAssignOut
       type: object
+    BulkPublishFailure:
+      properties:
+        code:
+          title: Code
+          type: string
+        detail:
+          title: Detail
+          type: string
+        schedule_id:
+          title: Schedule Id
+          type: integer
+      required:
+      - schedule_id
+      - code
+      - detail
+      title: BulkPublishFailure
+      type: object
+    BulkPublishIn:
+      properties:
+        schedule_ids:
+          items:
+            type: integer
+          maxItems: 100
+          minItems: 1
+          title: Schedule Ids
+          type: array
+      required:
+      - schedule_ids
+      title: BulkPublishIn
+      type: object
+    BulkPublishOut:
+      properties:
+        failed:
+          items:
+            $ref: '#/components/schemas/BulkPublishFailure'
+          title: Failed
+          type: array
+        published:
+          items:
+            $ref: '#/components/schemas/ScheduleOut'
+          title: Published
+          type: array
+      required:
+      - published
+      - failed
+      title: BulkPublishOut
+      type: object
     BulkTimeOffIn:
       properties:
         action:
@@ -1094,6 +1151,9 @@ components:
         employee_display_name:
           title: Employee Display Name
           type: string
+        employee_id:
+          title: Employee Id
+          type: integer
         shift_template_name:
           title: Shift Template Name
           type: string
@@ -1103,6 +1163,7 @@ components:
           - type: 'null'
           title: Team Name
       required:
+      - employee_id
       - employee_display_name
       - date
       - shift_template_name
@@ -2199,12 +2260,76 @@ components:
           title: Shift Template Id
       title: EditorAssignmentPatch
       type: object
+    EditorAvailabilityOverrideOut:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        employee_id:
+          title: Employee Id
+          type: integer
+        end_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Time
+        id:
+          title: Id
+          type: integer
+        kind:
+          title: Kind
+          type: string
+        start_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Start Time
+      required:
+      - id
+      - employee_id
+      - date
+      - kind
+      title: EditorAvailabilityOverrideOut
+      type: object
+    EditorAvailabilityRuleOut:
+      properties:
+        employee_id:
+          title: Employee Id
+          type: integer
+        end_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Time
+        id:
+          title: Id
+          type: integer
+        kind:
+          title: Kind
+          type: string
+        start_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Start Time
+        weekday:
+          title: Weekday
+          type: integer
+      required:
+      - id
+      - employee_id
+      - weekday
+      - kind
+      title: EditorAvailabilityRuleOut
+      type: object
     EditorBulkIn:
       properties:
         action:
           enum:
           - copy_day
           - clear_day
+          - copy_previous_week
           title: Action
           type: string
         reason:
@@ -2224,12 +2349,13 @@ components:
           - type: 'null'
           title: Source Date
         target_date:
-          format: date
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
           title: Target Date
-          type: string
       required:
       - action
-      - target_date
       title: EditorBulkIn
       type: object
     EditorBulkOut:
@@ -2248,17 +2374,105 @@ components:
             $ref: '#/components/schemas/AssignmentOut'
           title: Items
           type: array
+        skipped:
+          default: 0
+          title: Skipped
+          type: integer
         target_date:
-          format: date
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
           title: Target Date
-          type: string
       required:
       - action
-      - target_date
       - created
       - deleted
       - items
       title: EditorBulkOut
+      type: object
+    EditorCellIn:
+      properties:
+        date:
+          format: date
+          title: Date
+          type: string
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
+        shift_template_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Template Id
+      required:
+      - date
+      title: EditorCellIn
+      type: object
+    EditorCellsBulkIn:
+      properties:
+        action:
+          enum:
+          - assign
+          - unassign
+          title: Action
+          type: string
+        cells:
+          items:
+            $ref: '#/components/schemas/EditorCellIn'
+          maxItems: 200
+          minItems: 1
+          title: Cells
+          type: array
+        locked:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Locked
+        reason:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
+        shift_template_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shift Template Id
+      required:
+      - action
+      - cells
+      title: EditorCellsBulkIn
+      type: object
+    EditorCellsBulkOut:
+      properties:
+        action:
+          title: Action
+          type: string
+        created:
+          title: Created
+          type: integer
+        deleted:
+          title: Deleted
+          type: integer
+        items:
+          items:
+            $ref: '#/components/schemas/AssignmentOut'
+          title: Items
+          type: array
+        updated:
+          title: Updated
+          type: integer
+      required:
+      - action
+      - created
+      - updated
+      - deleted
+      - items
+      title: EditorCellsBulkOut
       type: object
     EditorDayOut:
       properties:
@@ -2277,6 +2491,33 @@ components:
       - weekday
       - locked
       title: EditorDayOut
+      type: object
+    EditorTimeOffOut:
+      properties:
+        employee_id:
+          title: Employee Id
+          type: integer
+        end_date:
+          format: date
+          title: End Date
+          type: string
+        id:
+          title: Id
+          type: integer
+        partial_day:
+          title: Partial Day
+          type: string
+        start_date:
+          format: date
+          title: Start Date
+          type: string
+      required:
+      - id
+      - employee_id
+      - start_date
+      - end_date
+      - partial_day
+      title: EditorTimeOffOut
       type: object
     EmployeeDetailOut:
       properties:
@@ -3907,6 +4148,43 @@ components:
           type: string
       title: LogoutResponse
       type: object
+    ManagerScopeIn:
+      properties:
+        site_ids:
+          items:
+            type: integer
+          maxItems: 200
+          title: Site Ids
+          type: array
+        team_ids:
+          items:
+            type: integer
+          maxItems: 500
+          title: Team Ids
+          type: array
+      title: ManagerScopeIn
+      type: object
+    ManagerScopeOut:
+      properties:
+        site_ids:
+          items:
+            type: integer
+          title: Site Ids
+          type: array
+        team_ids:
+          items:
+            type: integer
+          title: Team Ids
+          type: array
+        user_id:
+          title: User Id
+          type: integer
+      required:
+      - user_id
+      - site_ids
+      - team_ids
+      title: ManagerScopeOut
+      type: object
     MeScheduleItem:
       properties:
         assignment_id:
@@ -5042,12 +5320,105 @@ components:
       - total
       title: ScheduleAuditPageOut
       type: object
+    ScheduleAuditRollbackIn:
+      properties:
+        reason:
+          anyOf:
+          - maxLength: 1000
+            type: string
+          - type: 'null'
+          title: Reason
+      title: ScheduleAuditRollbackIn
+      type: object
+    ScheduleAuditRollbackOut:
+      properties:
+        action:
+          default: rollback
+          title: Action
+          type: string
+        after:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: After
+        before:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Before
+        original_action:
+          title: Original Action
+          type: string
+        rolled_back_audit_id:
+          title: Rolled Back Audit Id
+          type: integer
+        schedule_id:
+          title: Schedule Id
+          type: integer
+      required:
+      - rolled_back_audit_id
+      - schedule_id
+      - original_action
+      title: ScheduleAuditRollbackOut
+      type: object
+    ScheduleAuditVerifyOut:
+      properties:
+        broken_at_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Broken At Id
+        checked_at:
+          format: date-time
+          title: Checked At
+          type: string
+        hashed_entries:
+          title: Hashed Entries
+          type: integer
+        last_hash:
+          title: Last Hash
+          type: string
+        legacy_unhashed:
+          title: Legacy Unhashed
+          type: integer
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        total:
+          title: Total
+          type: integer
+        valid:
+          title: Valid
+          type: boolean
+      required:
+      - valid
+      - total
+      - hashed_entries
+      - legacy_unhashed
+      - last_hash
+      - checked_at
+      title: ScheduleAuditVerifyOut
+      type: object
     ScheduleEditorOut:
       properties:
         assignments:
           items:
             $ref: '#/components/schemas/AssignmentOut'
           title: Assignments
+          type: array
+        availability_overrides:
+          items:
+            $ref: '#/components/schemas/EditorAvailabilityOverrideOut'
+          title: Availability Overrides
+          type: array
+        availability_rules:
+          items:
+            $ref: '#/components/schemas/EditorAvailabilityRuleOut'
+          title: Availability Rules
           type: array
         days:
           items:
@@ -5064,6 +5435,11 @@ components:
           title: Read Only Reason
         schedule:
           $ref: '#/components/schemas/ScheduleOut'
+        time_off:
+          items:
+            $ref: '#/components/schemas/EditorTimeOffOut'
+          title: Time Off
+          type: array
         today:
           format: date
           title: Today
@@ -5121,6 +5497,11 @@ components:
       type: object
     ScheduleOut:
       properties:
+        approval_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approval Note
         archived_at:
           anyOf:
           - format: date-time
@@ -5165,6 +5546,17 @@ components:
           title: Solver Run Id
         status:
           $ref: '#/components/schemas/ScheduleStatus'
+        submitted_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Submitted At
+        submitted_by:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Submitted By
         supersedes_id:
           anyOf:
           - type: integer
@@ -5189,6 +5581,7 @@ components:
     ScheduleStatus:
       enum:
       - draft
+      - pending_approval
       - published
       - archived
       - superseded
@@ -7513,6 +7906,53 @@ paths:
       tags:
       - admin-schedule-audit
       x-permission: schedule_audit.export
+  /api/v1/admin/schedule-audit/verify:
+    get:
+      operationId: schedule_audit_verify
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleAuditVerifyOut'
+          description: Successful Response
+      summary: Verify schedule audit hash chain (Admin only)
+      tags:
+      - admin-schedule-audit
+      x-permission: schedule_audit.read
+  /api/v1/admin/schedule-audit/{audit_id}/rollback:
+    post:
+      operationId: schedule_audit_rollback
+      parameters:
+      - in: path
+        name: audit_id
+        required: true
+        schema:
+          title: Audit Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleAuditRollbackIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleAuditRollbackOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Rollback a schedule edit from its audit snapshot (Admin only)
+      tags:
+      - admin-schedule-audit
+      x-permission: schedule_audit.rollback
   /api/v1/admin/sessions:
     get:
       operationId: admin_sessions_list
@@ -14892,7 +15332,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
-      summary: Bulk schedule editor action (copy day / clear day)
+      summary: Bulk schedule editor action (copy day / clear day / copy previous week)
+      tags:
+      - schedule-editor
+      x-permission: schedule_editor.bulk
+  /api/v1/schedule-editor/{schedule_id}/bulk-cells:
+    post:
+      operationId: schedule_editor_bulk_cells
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditorCellsBulkIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditorCellsBulkOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Assign or unassign multiple selected editor cells
       tags:
       - schedule-editor
       x-permission: schedule_editor.bulk
@@ -15012,6 +15485,32 @@ paths:
       tags:
       - schedules
       x-permission: schedules.create
+  /api/v1/schedules/bulk-publish:
+    post:
+      operationId: schedules_bulk_publish
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkPublishIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkPublishOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Publish multiple draft or pending schedules (Admin)
+      tags:
+      - schedules
+      x-permission: schedules.bulk_publish
   /api/v1/schedules/{schedule_id}:
     delete:
       operationId: schedules_delete
@@ -15067,6 +15566,39 @@ paths:
       tags:
       - schedules
       x-permission: schedules.read
+  /api/v1/schedules/{schedule_id}/approve:
+    post:
+      operationId: schedules_approve
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalActionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Approve and publish a pending schedule (Admin)
+      tags:
+      - schedules
+      x-permission: schedules.approve
   /api/v1/schedules/{schedule_id}/archive:
     post:
       operationId: schedules_archive
@@ -15379,6 +15911,39 @@ paths:
       tags:
       - schedules
       x-permission: solver_runs.start
+  /api/v1/schedules/{schedule_id}/reject-approval:
+    post:
+      operationId: schedules_reject_approval
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalActionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Reject a pending schedule back to draft (Admin)
+      tags:
+      - schedules
+      x-permission: schedules.reject_approval
   /api/v1/schedules/{schedule_id}/solve:
     post:
       operationId: schedules_solve_site_week
@@ -15420,6 +15985,39 @@ paths:
       tags:
       - schedules
       x-permission: solver_runs.start
+  /api/v1/schedules/{schedule_id}/submit-approval:
+    post:
+      operationId: schedules_submit_approval
+      parameters:
+      - in: path
+        name: schedule_id
+        required: true
+        schema:
+          title: Schedule Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalActionIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Submit a draft schedule for Admin approval
+      tags:
+      - schedules
+      x-permission: schedules.submit_approval
   /api/v1/schedules/{schedule_id}/what-if:
     post:
       operationId: schedules_what_if
@@ -16659,6 +17257,65 @@ paths:
       tags:
       - users
       x-permission: users.reset
+  /api/v1/users/{user_id}/scopes:
+    get:
+      operationId: users_scopes_get
+      parameters:
+      - in: path
+        name: user_id
+        required: true
+        schema:
+          title: User Id
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerScopeOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get manager site/team scopes (Admin)
+      tags:
+      - users
+      x-permission: users.scopes
+    put:
+      operationId: users_scopes_update
+      parameters:
+      - in: path
+        name: user_id
+        required: true
+        schema:
+          title: User Id
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManagerScopeIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerScopeOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Set manager site/team scopes (Admin)
+      tags:
+      - users
+      x-permission: users.scopes
   /healthz:
     get:
       operationId: healthz

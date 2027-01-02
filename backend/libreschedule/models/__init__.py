@@ -27,6 +27,7 @@ from libreschedule.models.holiday import Holiday
 from libreschedule.models.imports import ImportBatch, ImportRow, ImportStatus, ImportType
 from libreschedule.models.job import Job, JobStatus
 from libreschedule.models.job_schedule import JobSchedule
+from libreschedule.models.manager_scope import ManagerScope
 from libreschedule.models.notification import Notification
 from libreschedule.models.org import (
     JobRole,
@@ -93,6 +94,7 @@ __all__ = [
     "Job",
     "JobRole",
     "JobSchedule",
+    "ManagerScope",
     "JobStatus",
     "Notification",
     "ReportRun",

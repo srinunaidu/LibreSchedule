@@ -100,7 +100,7 @@ def _csrf(client: TestClient) -> str:
 
 def _mk_site() -> int:
     with OrmSession(get_engine()) as db:
-        s = Site(name="S1", code="S1", active=True)
+        s = Site(name="S1", code="S1", timezone="UTC")
         db.add(s)
         db.commit()
         db.refresh(s)

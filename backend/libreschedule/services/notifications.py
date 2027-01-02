@@ -34,6 +34,7 @@ def notify(
     body: str | None,
     link: str | None,
     payload: dict[str, Any] | None = None,
+    send_email: bool = False,
 ) -> Notification:
     row = Notification(
         user_id=user_id,
@@ -46,7 +47,42 @@ def notify(
     )
     db.add(row)
     db.flush()
+    if send_email:
+        send_notification_email_for_user(
+            db,
+            user_id=user_id,
+            subject=title or "OpenSchedule update",
+            body=body or "",
+            link=link,
+        )
     return row
+
+
+def send_notification_email_for_user(
+    db: OrmSession,
+    *,
+    user_id: int,
+    subject: str,
+    body: str,
+    link: str | None = None,
+) -> bool:
+    """Best-effort email copy of a notification; never raises."""
+    try:
+        from libreschedule.core.mailer import send_notification_email
+
+        user = db.get(User, user_id)
+        if user is None or not user.active or not user.email:
+            return False
+        result = send_notification_email(
+            to_email=str(user.email),
+            subject=subject,
+            body=body,
+            link=link,
+        )
+        return bool(getattr(result, "ok", False))
+    except Exception:
+        logger.exception("notification_email_failed user_id=%s", user_id)
+        return False
 
 
 def _employee_user_ids(db: OrmSession, employee_ids: set[int]) -> dict[int, int]:
@@ -65,9 +101,7 @@ def _employee_user_ids(db: OrmSession, employee_ids: set[int]) -> dict[int, int]
     return out
 
 
-def _assignment_map(
-    db: OrmSession, *, schedule_id: int
-) -> dict[int, list[tuple[str, int]]]:
+def _assignment_map(db: OrmSession, *, schedule_id: int) -> dict[int, list[tuple[str, int]]]:
     """Return employee_id -> sorted list of (date_iso, shift_template_id)."""
     rows = db.scalars(
         select(ScheduleAssignment).where(ScheduleAssignment.schedule_id == schedule_id)
@@ -158,11 +192,10 @@ def notify_schedule_published(
                     body=body,
                     link="/my-schedule",
                     payload=payload,
+                    send_email=True,
                 )
             )
         db.flush()
     except Exception:
-        logger.exception(
-            "schedule publish notification hook failed (schedule_id=%s)", schedule.id
-        )
+        logger.exception("schedule publish notification hook failed (schedule_id=%s)", schedule.id)
     return created

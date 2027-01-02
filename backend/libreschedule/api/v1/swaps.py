@@ -111,6 +111,7 @@ class SwapListOut(BaseModel):
 
 
 class CandidateOut(BaseModel):
+    employee_id: int
     employee_display_name: str
     team_name: str | None = None
     date: date

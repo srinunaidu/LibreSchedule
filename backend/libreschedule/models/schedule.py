@@ -39,6 +39,7 @@ def utcnow() -> datetime:
 
 class ScheduleStatus(enum.StrEnum):
     DRAFT = "draft"
+    PENDING_APPROVAL = "pending_approval"
     PUBLISHED = "published"
     ARCHIVED = "archived"
     SUPERSEDED = "superseded"
@@ -124,10 +125,18 @@ class Schedule(Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_by: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id", name="fk_schedules_submitted_by", ondelete="SET NULL"),
+        nullable=True,
+    )
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approval_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     site: Mapped[Site] = relationship()
     created_by_user: Mapped[User | None] = relationship(foreign_keys=[created_by])
     published_by_user: Mapped[User | None] = relationship(foreign_keys=[published_by])
+    submitted_by_user: Mapped[User | None] = relationship(foreign_keys=[submitted_by])
     supersedes: Mapped[Schedule | None] = relationship(remote_side="Schedule.id")
     assignments: Mapped[list[ScheduleAssignment]] = relationship(
         back_populates="schedule", cascade="all, delete-orphan"

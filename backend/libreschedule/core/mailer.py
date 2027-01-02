@@ -464,3 +464,37 @@ def send_test(*, to_email: str) -> MailResult:
     subject = "OpenSchedule SMTP test"
     body = "This is a test message from OpenSchedule. SMTP is configured."
     return _send(_build_message(to_email=to_email, subject=subject, body=body))
+
+
+def send_notification_email(
+    *,
+    to_email: str,
+    subject: str,
+    body: str,
+    link: str | None = None,
+    site_url: str | None = None,
+) -> MailResult:
+    """Send a generic in-app notification copy by email (best-effort)."""
+    target = to_email.strip()
+    if not target:
+        return MailResult(ok=False, detail="No recipient email.")
+    clean_subject = (subject or "OpenSchedule notification")[:200]
+    clean_body = (body or "")[:4000]
+    url = _absolute_url(site_url or "", link) if link else _site_url(site_url)
+    safe_body = html.escape(clean_body).replace("\n", "<br>")
+    content = f'<p style="{_P}">{safe_body}</p>'
+    if link:
+        content += _html_button(url, "Open OpenSchedule")
+    html_body = _email_html(
+        title=clean_subject,
+        preheader=clean_body[:180],
+        heading=clean_subject,
+        lead="You have a new update in OpenSchedule.",
+        content=content,
+        footer=_footer_html(site_url or ""),
+        site_url=site_url,
+    )
+    text = clean_body + (f"\n\nOpen: {url}\n" if link else "\n")
+    return _send(
+        _build_message(to_email=target, subject=clean_subject, body=text, html_body=html_body)
+    )

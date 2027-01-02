@@ -130,6 +130,24 @@ def create_schedule(
 ) -> Schedule:
     ensure_monday(week_start)
     get_site_or_404(db, site_id)
+    active = db.scalar(
+        select(Schedule).where(
+            Schedule.site_id == site_id,
+            Schedule.week_start == week_start,
+            Schedule.status.in_(
+                [ScheduleStatus.DRAFT, ScheduleStatus.PUBLISHED, ScheduleStatus.PENDING_APPROVAL]
+            ),
+        )
+    )
+    if active is not None:
+        raise ProblemError(
+            status=409,
+            code="schedule_version_conflict",
+            detail=(
+                "An active draft, pending, or published schedule already exists "
+                "for this site and week."
+            ),
+        )
     # Determine next version for this site/week.
     max_version = db.scalar(
         select(func.max(Schedule.version)).where(
@@ -167,9 +185,13 @@ def list_schedules(
     status: ScheduleStatus | None,
     limit: int,
     offset: int,
+    allowed_site_ids: set[int] | None = None,
 ) -> tuple[list[Schedule], int]:
     stmt = select(Schedule)
     count_stmt = select(func.count()).select_from(Schedule)
+    if allowed_site_ids is not None:
+        stmt = stmt.where(Schedule.site_id.in_(allowed_site_ids))
+        count_stmt = count_stmt.where(Schedule.site_id.in_(allowed_site_ids))
     if site_id is not None:
         stmt = stmt.where(Schedule.site_id == site_id)
         count_stmt = count_stmt.where(Schedule.site_id == site_id)
@@ -467,6 +489,68 @@ def publish_schedule(db: OrmSession, *, schedule: Schedule, actor_user_id: int |
             code="schedule_version_conflict",
             detail="An active published schedule already exists for this site and week.",
         ) from exc
+    return schedule
+
+
+def submit_schedule_for_approval(
+    db: OrmSession,
+    *,
+    schedule: Schedule,
+    actor_user_id: int | None,
+    note: str | None = None,
+) -> Schedule:
+    """Submit a draft schedule for Admin approval (Manager workflow)."""
+    _ensure_draft(schedule)
+    _validate_publish_structural(db, schedule)
+    schedule.status = ScheduleStatus.PENDING_APPROVAL
+    schedule.submitted_by = actor_user_id
+    schedule.submitted_at = _utcnow()
+    schedule.approval_note = note
+    db.flush()
+    return schedule
+
+
+def approve_schedule(
+    db: OrmSession,
+    *,
+    schedule: Schedule,
+    actor_user_id: int | None,
+    note: str | None = None,
+) -> Schedule:
+    """Approve a pending schedule and publish it (Admin only)."""
+    if schedule.status != ScheduleStatus.PENDING_APPROVAL:
+        raise ProblemError(
+            status=409,
+            code="invalid_transition",
+            detail="Schedule is not pending approval.",
+        )
+    # Validate structural rules before mutating status.
+    _validate_publish_structural(db, schedule)
+    schedule.status = ScheduleStatus.DRAFT
+    db.flush()
+    published = publish_schedule(db, schedule=schedule, actor_user_id=actor_user_id)
+    if note is not None:
+        published.approval_note = note
+    db.flush()
+    return published
+
+
+def reject_schedule_approval(
+    db: OrmSession,
+    *,
+    schedule: Schedule,
+    actor_user_id: int | None,
+    note: str | None = None,
+) -> Schedule:
+    if schedule.status != ScheduleStatus.PENDING_APPROVAL:
+        raise ProblemError(
+            status=409,
+            code="invalid_transition",
+            detail="Schedule is not pending approval.",
+        )
+    schedule.status = ScheduleStatus.DRAFT
+    schedule.approval_note = note
+    db.flush()
     return schedule
 
 

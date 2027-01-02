@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
@@ -34,6 +35,7 @@ from libreschedule.core.security import generate_token, hash_password, hash_toke
 from libreschedule.core.sessions import revoke_user_sessions
 from libreschedule.errors import CODE_EMAIL_EXISTS, ProblemError
 from libreschedule.models import Employee, Role, TokenKind, User, UserToken
+from libreschedule.services import manager_scope
 from libreschedule.services.auth import issue_user_token
 from libreschedule.services.users import last_admin_guard_violation, public_snapshot
 
@@ -236,6 +238,71 @@ def bulk_user_actions(
         results.append({"user_id": uid, "ok": True, "error": None})
     db.flush()
     return {"action": payload.action, "results": results}
+
+
+class ManagerScopeIn(BaseModel):
+    site_ids: list[int] = Field(default_factory=list, max_length=200)
+    team_ids: list[int] = Field(default_factory=list, max_length=500)
+
+
+class ManagerScopeOut(BaseModel):
+    user_id: int
+    site_ids: list[int]
+    team_ids: list[int]
+
+
+@router.get(
+    "/{user_id}/scopes",
+    operation_id="users_scopes_get",
+    response_model=ManagerScopeOut,
+    summary="Get manager site/team scopes (Admin)",
+    openapi_extra={"x-permission": "users.scopes"},
+)
+def get_manager_scopes(
+    user_id: int,
+    _ctx: AuthContext = Depends(require_permission("users.scopes")),
+    db: OrmSession = Depends(get_db),
+) -> ManagerScopeOut:
+    user = _get_user_or_404(db, user_id)
+    site_ids, team_ids = manager_scope.get_user_scopes(db, user.id)
+    return ManagerScopeOut(user_id=user.id, site_ids=site_ids, team_ids=team_ids)
+
+
+@router.put(
+    "/{user_id}/scopes",
+    operation_id="users_scopes_update",
+    response_model=ManagerScopeOut,
+    summary="Set manager site/team scopes (Admin)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "users.scopes"},
+)
+def update_manager_scopes(
+    user_id: int,
+    payload: ManagerScopeIn,
+    request: Request,
+    ctx: AuthContext = Depends(require_permission("users.scopes")),
+    db: OrmSession = Depends(get_db),
+) -> ManagerScopeOut:
+    user = _get_user_or_404(db, user_id)
+    before_sites, before_teams = manager_scope.get_user_scopes(db, user.id)
+    site_ids, team_ids = manager_scope.set_user_scopes(
+        db, user_id=user.id, site_ids=payload.site_ids, team_ids=payload.team_ids
+    )
+    write_audit(
+        db,
+        action="user.scopes.update",
+        resource_type="user",
+        resource_id=user.id,
+        before={"site_ids": before_sites, "team_ids": before_teams},
+        after={"site_ids": site_ids, "team_ids": team_ids},
+        actor_user_id=ctx.user.id,
+        actor_role=ctx.user.role_code,
+        ip=client_ip(request),
+        user_agent=client_user_agent(request),
+        request_id=request_id(request),
+    )
+    db.flush()
+    return ManagerScopeOut(user_id=user.id, site_ids=site_ids, team_ids=team_ids)
 
 
 @router.get(

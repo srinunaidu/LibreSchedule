@@ -206,6 +206,15 @@ export const adminApi = {
   }): Promise<ApiResult<{ action: string; results: Array<{ user_id: number; ok: boolean; error: string | null }> }>> {
     return mutate("POST", "/api/v1/users/bulk-actions", body);
   },
+  async getUserScopes(userId: number): Promise<ApiResult<{ user_id: number; site_ids: number[]; team_ids: number[] }>> {
+    return toResult((await raw("GET", `/api/v1/users/${userId}/scopes`)) as any) as any;
+  },
+  updateUserScopes(
+    userId: number,
+    body: { site_ids: number[]; team_ids: number[] },
+  ): Promise<ApiResult<{ user_id: number; site_ids: number[]; team_ids: number[] }>> {
+    return mutate("PUT", `/api/v1/users/${userId}/scopes`, body);
+  },
   exportUrl(type: string, format: "csv" | "xlsx"): string {
     return `/api/v1/admin/exports/${encodeURIComponent(type)}?format=${format}`;
   },

@@ -8,7 +8,7 @@ export type Schedule = {
   site_id: number;
   week_start: string;
   version: number;
-  status: "draft" | "published" | "archived" | "superseded";
+  status: "draft" | "pending_approval" | "published" | "archived" | "superseded";
   supersedes_id: number | null;
   solver_run_id: number | null;
   created_by: number | null;
@@ -17,6 +17,9 @@ export type Schedule = {
   published_at: string | null;
   archived_at: string | null;
   notes: string | null;
+  submitted_by?: number | null;
+  submitted_at?: string | null;
+  approval_note?: string | null;
 };
 
 export type ScheduleList = { items: Schedule[]; total: number; limit: number; offset: number };
@@ -146,6 +149,18 @@ export const schedulesApi = {
   },
   newVersion(id: number): Promise<ApiResult<Schedule>> {
     return mutate((token) => raw("POST", `/api/v1/schedules/${id}/new-version`, {}, token));
+  },
+  submitApproval(id: number, note?: string | null): Promise<ApiResult<Schedule>> {
+    return mutate((token) => raw("POST", `/api/v1/schedules/${id}/submit-approval`, { note: note ?? null }, token));
+  },
+  approve(id: number, note?: string | null): Promise<ApiResult<Schedule>> {
+    return mutate((token) => raw("POST", `/api/v1/schedules/${id}/approve`, { note: note ?? null }, token));
+  },
+  rejectApproval(id: number, note?: string | null): Promise<ApiResult<Schedule>> {
+    return mutate((token) => raw("POST", `/api/v1/schedules/${id}/reject-approval`, { note: note ?? null }, token));
+  },
+  bulkPublish(scheduleIds: number[]): Promise<ApiResult<{ published: Schedule[]; failed: Array<{ schedule_id: number; code: string; detail: string }> }>> {
+    return mutate((token) => raw("POST", "/api/v1/schedules/bulk-publish", { schedule_ids: scheduleIds }, token));
   },
   async listAssignments(scheduleId: number): Promise<ApiResult<AssignmentList>> {
     return toResult((await raw("GET", `/api/v1/schedules/${scheduleId}/assignments`)) as any) as any;

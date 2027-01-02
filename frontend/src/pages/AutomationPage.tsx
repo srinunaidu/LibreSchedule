@@ -9,7 +9,13 @@ import { PageHeader } from "../components/PageHeader";
 import { Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 
-const KINDS = ["forecast.run", "demand.generate", "reports.export"] as const;
+const KINDS = [
+  "forecast.run",
+  "demand.generate",
+  "reports.export",
+  "schedule_audit.export",
+  "notifications.digest",
+] as const;
 const S = strings.automation;
 
 type FormState = {

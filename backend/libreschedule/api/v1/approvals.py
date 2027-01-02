@@ -35,6 +35,7 @@ from libreschedule.models.schedule import (
 from libreschedule.models.swap import SwapKind, SwapRequest, SwapStatus
 from libreschedule.models.time_off import TimeOffRequest, TimeOffStatus
 from libreschedule.models.workforce import Employee
+from libreschedule.services import manager_scope, scheduling_rules
 from libreschedule.services.notifications import notify
 from libreschedule.services.schedule import (
     decide_change_request,
@@ -613,6 +614,7 @@ def _decide_swap(
                 "decision": outcome,
                 "reason": note,
             },
+            send_email=True,
         )
     return DecisionOut(
         item_type=item_type, id=row.id, status=row.status.value, draft_schedule_id=draft_id
@@ -743,11 +745,21 @@ def _safe_notify(
     body: str,
     link: str,
     payload: dict[str, Any],
+    send_email: bool = False,
 ) -> None:
     if user_id is None:
         return
     try:
-        notify(db, user_id=user_id, kind=kind, title=title, body=body, link=link, payload=payload)
+        notify(
+            db,
+            user_id=user_id,
+            kind=kind,
+            title=title,
+            body=body,
+            link=link,
+            payload=payload,
+            send_email=send_email,
+        )
     except Exception:
         logger.exception("notification_failed kind=%s user_id=%s", kind, user_id)
 
@@ -1216,6 +1228,14 @@ def open_shifts_assign(
             errors=[{"code": "open_shift_not_assignable", "field": "employee_id"}],
         )
 
+    manager_scope.ensure_schedule_access(db, ctx.user, draft)
+    manager_scope.ensure_employee_access(db, ctx.user, emp)
+    scheduling_rules.check_assignment_rules(
+        db,
+        employee_id=emp.id,
+        shift_template_id=target.shift_template_id,
+        day=target.date,
+    )
     target = update_assignment(
         db,
         schedule=draft,
@@ -1266,6 +1286,7 @@ def open_shifts_discard(
 ) -> dict[str, Any]:
     assignment = _get_assignment_or_404(db, assignment_id)
     schedule = get_schedule_or_404(db, assignment.schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, schedule)
     ensure_not_past_date(assignment.date)
     _ensure_draft(schedule)
     if assignment.employee_id is not None:
@@ -1312,6 +1333,7 @@ def open_shifts_make_open_pool(
 ) -> OpenShiftAssignmentOut:
     assignment = _get_assignment_or_404(db, assignment_id)
     schedule = get_schedule_or_404(db, assignment.schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, schedule)
     ensure_not_past_date(assignment.date)
     before = {
         "assignment_id": assignment.id,

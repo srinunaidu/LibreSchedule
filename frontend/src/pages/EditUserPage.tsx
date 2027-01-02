@@ -4,6 +4,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, asRoleCode, ROLES, type RoleCode, type User } from "../api";
+import { adminApi } from "../api/admin";
+import { orgApi } from "../api/org";
 import { unwrap } from "../api/problems";
 import { useAuth } from "../auth/AuthProvider";
 import { Alert } from "../components/Alert";
@@ -27,6 +29,10 @@ export function EditUserPage() {
   const [banner, setBanner] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [issued, setIssued] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [sites, setSites] = useState<Array<{ id: number; name: string }>>([]);
+  const [teams, setTeams] = useState<Array<{ id: number; name: string; site_id?: number }>>([]);
+  const [scopeSiteIds, setScopeSiteIds] = useState<number[]>([]);
+  const [scopeTeamIds, setScopeTeamIds] = useState<number[]>([]);
 
   const userQuery = useQuery({
     queryKey: ["users", id],
@@ -42,6 +48,51 @@ export function EditUserPage() {
       setDisplayName(loaded.display_name ?? "");
       setEmployeeId(loaded.employee_id != null ? String(loaded.employee_id) : "");
     }
+  }, [loaded]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [sitesRes, teamsRes] = await Promise.all([
+        orgApi.list("sites", { page: 1, page_size: 200, archived: false }),
+        orgApi.list("teams", { page: 1, page_size: 500, archived: false }),
+      ]);
+      if (cancelled) return;
+      if (sitesRes.ok) {
+        setSites(
+          ((sitesRes.data.items ?? []) as Array<Record<string, unknown>>).map((row) => ({
+            id: Number(row.id),
+            name: String(row.name ?? row.code ?? row.id),
+          })),
+        );
+      }
+      if (teamsRes.ok) {
+        setTeams(
+          ((teamsRes.data.items ?? []) as Array<Record<string, unknown>>).map((row) => ({
+            id: Number(row.id),
+            name: String(row.name ?? row.code ?? row.id),
+            site_id: row.site_id != null ? Number(row.site_id) : undefined,
+          })),
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!loaded || loaded.role_code !== "manager") return;
+    let cancelled = false;
+    void adminApi.getUserScopes(loaded.id).then((res) => {
+      if (!cancelled && res.ok) {
+        setScopeSiteIds(res.data.site_ids);
+        setScopeTeamIds(res.data.team_ids);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loaded]);
 
   async function onSave(event: FormEvent) {
@@ -95,8 +146,20 @@ export function EditUserPage() {
         }
         return;
       }
+      if (result.data.role_code === "manager") {
+        const scopeRes = await adminApi.updateUserScopes(id, {
+          site_ids: scopeSiteIds,
+          team_ids: scopeTeamIds,
+        });
+        if (!scopeRes.ok) {
+          setBanner(scopeRes.error.detail || strings.users.scopesSaved);
+          return;
+        }
+        setSuccess(strings.users.scopesSaved);
+      } else {
+        setSuccess(strings.users.roleChangeSaved);
+      }
       await queryClient.invalidateQueries({ queryKey: ["users"] });
-      setSuccess(strings.users.roleChangeSaved);
       if (result.data.active === false && currentUser?.id === result.data.id) {
         await signOut();
         navigate("/signin", { replace: true });
@@ -199,6 +262,56 @@ export function EditUserPage() {
             ))}
           </select>
         </div>
+        {role === "manager" ? (
+          <fieldset className="ls-field">
+            <legend className="ls-label">{strings.users.scopesTitle}</legend>
+            <p className="ls-muted">{strings.users.scopesHint}</p>
+            <div>
+              <strong>{strings.users.scopesSites}</strong>
+              {sites.length === 0 ? <p className="ls-muted">{strings.users.scopesNoSites}</p> : null}
+              <div className="ls-flex-row" style={{ flexWrap: "wrap", gap: 10 }}>
+                {sites.map((site) => (
+                  <label key={site.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input
+                      type="checkbox"
+                      checked={scopeSiteIds.includes(site.id)}
+                      onChange={(event) =>
+                        setScopeSiteIds((prev) =>
+                          event.target.checked
+                            ? [...new Set([...prev, site.id])]
+                            : prev.filter((sid) => sid !== site.id),
+                        )
+                      }
+                    />
+                    <span>{site.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div>
+              <strong>{strings.users.scopesTeams}</strong>
+              {teams.length === 0 ? <p className="ls-muted">{strings.users.scopesNoTeams}</p> : null}
+              <div className="ls-flex-row" style={{ flexWrap: "wrap", gap: 10 }}>
+                {teams.map((team) => (
+                  <label key={team.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input
+                      type="checkbox"
+                      checked={scopeTeamIds.includes(team.id)}
+                      onChange={(event) =>
+                        setScopeTeamIds((prev) =>
+                          event.target.checked
+                            ? [...new Set([...prev, team.id])]
+                            : prev.filter((tid) => tid !== team.id),
+                        )
+                      }
+                    />
+                    <span>{team.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </fieldset>
+        ) : null}
         <div className="ls-field">
           <label className="ls-label" htmlFor="edit-status">
             {strings.users.statusLabel}

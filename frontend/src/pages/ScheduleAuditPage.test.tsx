@@ -8,6 +8,8 @@ import { strings } from "../i18n/strings";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  verify: vi.fn(),
+  rollback: vi.fn(),
   exportUrl: vi.fn((filters: Record<string, unknown>) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(filters)) {
@@ -18,7 +20,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../api/scheduleAudit", () => ({
-  scheduleAuditApi: { list: mocks.list, exportUrl: mocks.exportUrl },
+  scheduleAuditApi: {
+    list: mocks.list,
+    exportUrl: mocks.exportUrl,
+    verify: mocks.verify,
+    rollback: mocks.rollback,
+  },
 }));
 
 const entry = {
@@ -60,6 +67,28 @@ describe("ScheduleAuditPage", () => {
     vi.clearAllMocks();
     mocks.list.mockResolvedValue(
       ok({ items: [entry], total: 1, page: 1, page_size: 50 }),
+    );
+    mocks.verify.mockResolvedValue(
+      ok({
+        valid: true,
+        total: 2,
+        hashed_entries: 2,
+        legacy_unhashed: 0,
+        broken_at_id: null,
+        reason: null,
+        last_hash: "abc123",
+        checked_at: "2027-01-02T10:00:00Z",
+      }),
+    );
+    mocks.rollback.mockResolvedValue(
+      ok({
+        rolled_back_audit_id: 1,
+        schedule_id: 5,
+        original_action: "assignment.update",
+        action: "rollback",
+        before: null,
+        after: null,
+      }),
     );
   });
 
@@ -108,5 +137,32 @@ describe("ScheduleAuditPage", () => {
     });
     renderPage();
     expect(await screen.findByText("audit unavailable")).toBeInTheDocument();
+  });
+
+  it("verifies the audit hash chain", async () => {
+    renderPage();
+    await screen.findByText("assignment.update");
+    fireEvent.click(screen.getByRole("button", { name: strings.scheduleAuditPage.verifyChain }));
+    await waitFor(() => expect(mocks.verify).toHaveBeenCalled());
+    expect(await screen.findByText(strings.scheduleAuditPage.chainValid)).toBeInTheDocument();
+    expect(screen.getByText(/abc123/)).toBeInTheDocument();
+  });
+
+  it("rolls back a supported audit entry with confirmation and reason", async () => {
+    renderPage();
+    await screen.findByText("assignment.update");
+    fireEvent.click(screen.getByRole("button", { name: strings.scheduleAuditPage.rollback }));
+    expect(
+      await screen.findByRole("dialog", { name: strings.scheduleAuditPage.rollbackTitle }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(strings.scheduleAuditPage.rollbackReason), {
+      target: { value: "Undo accidental change" },
+    });
+    const buttons = screen.getAllByRole("button", { name: strings.scheduleAuditPage.rollback });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() =>
+      expect(mocks.rollback).toHaveBeenCalledWith(1, { reason: "Undo accidental change" }),
+    );
+    expect(await screen.findByText(strings.scheduleAuditPage.rollbackDone)).toBeInTheDocument();
   });
 });

@@ -6,13 +6,64 @@ import {
   scheduleAuditApi,
   type ScheduleAuditEntry,
   type ScheduleAuditFilters,
+  type ScheduleAuditVerify,
 } from "../api/scheduleAudit";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingState } from "../components/LoadingState";
+import { Modal } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { Button } from "../components/ui";
 import { strings, t } from "../i18n/strings";
+
+const ROLLBACK_ACTIONS = new Set([
+  "assignment.create",
+  "assignment.update",
+  "assignment.delete",
+  "bulk.copy_day",
+  "bulk.clear_day",
+]);
+
+function valueText(value: unknown): string {
+  if (value === undefined) return "—";
+  if (typeof value === "string") return value;
+  return JSON.stringify(value);
+}
+
+function SnapshotDiff({ entry }: { entry: ScheduleAuditEntry }) {
+  const s = strings.scheduleAuditPage;
+  const before = entry.before ?? {};
+  const after = entry.after ?? {};
+  const keys = Array.from(new Set([...Object.keys(before), ...Object.keys(after)])).sort();
+  if (keys.length === 0) {
+    return <p className="ls-muted">{s.noChanges}</p>;
+  }
+  return (
+    <table className="ls-table">
+      <thead>
+        <tr>
+          <th>{s.field}</th>
+          <th>{s.beforeValue}</th>
+          <th>{s.afterValue}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {keys.map((key) => {
+          const b = before[key];
+          const a = after[key];
+          const changed = JSON.stringify(b) !== JSON.stringify(a);
+          return (
+            <tr key={key} style={changed ? { fontWeight: 600 } : undefined}>
+              <td>{key}</td>
+              <td><code>{valueText(b)}</code></td>
+              <td><code>{valueText(a)}</code></td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
 
 const PAGE_SIZE = 50;
 const KNOWN_ACTIONS = [
@@ -68,6 +119,13 @@ export function ScheduleAuditPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [verify, setVerify] = useState<ScheduleAuditVerify | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [rollbackEntry, setRollbackEntry] = useState<ScheduleAuditEntry | null>(null);
+  const [rollbackReason, setRollbackReason] = useState("");
+  const [rollbackBusy, setRollbackBusy] = useState(false);
+  const [rollbackError, setRollbackError] = useState<string | null>(null);
+  const [rollbackNotice, setRollbackNotice] = useState<string | null>(null);
 
   const load = useCallback(async (next: ScheduleAuditFilters) => {
     setLoading(true);
@@ -123,6 +181,35 @@ export function ScheduleAuditPage() {
     setFilters((prev) => ({ ...prev, page: nextPage }));
   }
 
+  async function runVerify() {
+    setVerifyError(null);
+    const res = await scheduleAuditApi.verify();
+    if (res.ok) setVerify(res.data);
+    else setVerifyError(res.error.detail || s.verifyError);
+  }
+
+  async function runRollback() {
+    if (!rollbackEntry) return;
+    setRollbackBusy(true);
+    setRollbackError(null);
+    setRollbackNotice(null);
+    try {
+      const res = await scheduleAuditApi.rollback(rollbackEntry.id, {
+        reason: rollbackReason.trim() || null,
+      });
+      if (!res.ok) {
+        setRollbackError(res.error.detail || s.rollbackError);
+        return;
+      }
+      setRollbackEntry(null);
+      setRollbackReason("");
+      setRollbackNotice(s.rollbackDone);
+      await load(filters);
+    } finally {
+      setRollbackBusy(false);
+    }
+  }
+
   const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(total, (page - 1) * PAGE_SIZE + items.length);
 
@@ -132,13 +219,42 @@ export function ScheduleAuditPage() {
         title={s.title}
         description={s.intro}
         actions={
-          <a className="ls-button ls-button--secondary" href={scheduleAuditApi.exportUrl(filters)}>
-            {s.export}
-          </a>
+          <div className="ls-flex-row">
+            <Button variant="secondary" type="button" onClick={() => void runVerify()}>
+              {s.verifyChain}
+            </Button>
+            <a className="ls-button ls-button--secondary" href={scheduleAuditApi.exportUrl(filters)}>
+              {s.export}
+            </a>
+          </div>
         }
       />
 
       {error ? <Alert kind="error">{error}</Alert> : null}
+      {verifyError ? <Alert kind="error">{verifyError}</Alert> : null}
+      {rollbackNotice ? <Alert kind="success">{rollbackNotice}</Alert> : null}
+      {verify ? (
+        <Alert kind={verify.valid ? "success" : "error"}>
+          <div>
+            <strong>
+              {verify.valid
+                ? s.chainValid
+                : t(s.chainBroken, {
+                    id: verify.broken_at_id ?? "?",
+                    reason: verify.reason ?? "",
+                  })}
+            </strong>
+          </div>
+          <div>
+            {t(s.chainChecked, {
+              hashed: verify.hashed_entries,
+              total: verify.total,
+              legacy: verify.legacy_unhashed,
+            })}
+          </div>
+          <div>{`${s.lastHash}: ${verify.last_hash}`}</div>
+        </Alert>
+      ) : null}
 
       <form className="ls-panel" onSubmit={onApply} aria-label={s.filters}>
         <div className="ls-form-grid">
@@ -247,6 +363,7 @@ export function ScheduleAuditPage() {
                 <th>{s.reason}</th>
                 <th>{s.requestId}</th>
                 <th>{s.details}</th>
+                <th>{s.rollback}</th>
               </tr>
             </thead>
             <tbody>
@@ -270,6 +387,10 @@ export function ScheduleAuditPage() {
                     <details>
                       <summary>{s.details}</summary>
                       <div>
+                        <strong>{s.diffTitle}</strong>
+                        <SnapshotDiff entry={entry} />
+                      </div>
+                      <div>
                         <strong>{s.before}:</strong>
                         <pre>{entry.before ? JSON.stringify(entry.before, null, 2) : s.none}</pre>
                       </div>
@@ -279,12 +400,68 @@ export function ScheduleAuditPage() {
                       </div>
                     </details>
                   </td>
+                  <td>
+                    {ROLLBACK_ACTIONS.has(entry.action) ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setRollbackEntry(entry);
+                          setRollbackReason("");
+                          setRollbackError(null);
+                        }}
+                      >
+                        {s.rollback}
+                      </Button>
+                    ) : (
+                      s.none
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      {rollbackEntry ? (
+        <Modal
+          title={s.rollbackTitle}
+          onClose={() => { if (!rollbackBusy) setRollbackEntry(null); }}
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                type="button"
+                disabled={rollbackBusy}
+                onClick={() => setRollbackEntry(null)}
+              >
+                {strings.backupsPage.cancel}
+              </Button>
+              <Button
+                variant="danger"
+                type="button"
+                disabled={rollbackBusy}
+                onClick={() => void runRollback()}
+              >
+                {s.rollback}
+              </Button>
+            </>
+          }
+        >
+          {rollbackError ? <Alert kind="error">{rollbackError}</Alert> : null}
+          <p>{t(s.rollbackConfirm, { id: rollbackEntry.id })}</p>
+          <label className="ls-field">
+            <span className="ls-label">{s.rollbackReason}</span>
+            <input
+              className="ls-input"
+              value={rollbackReason}
+              onChange={(event) => setRollbackReason(event.target.value)}
+            />
+          </label>
+        </Modal>
+      ) : null}
 
       <div className="ls-pagination">
         <button

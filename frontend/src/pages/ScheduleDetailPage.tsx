@@ -67,6 +67,7 @@ export function ScheduleDetailPage() {
   const id = Number(scheduleId);
   const navigate = useNavigate();
   const { user } = useAuth();
+  const role = user?.role_code ?? "";
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const canUseAdvancedEditor = user?.role_code === "admin" || user?.role_code === "manager";
   function isPastDate(day: string): boolean {
@@ -147,6 +148,10 @@ export function ScheduleDetailPage() {
   const [publishNoPrevious, setPublishNoPrevious] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [approvalDialog, setApprovalDialog] = useState<"submit" | "approve" | "reject" | null>(null);
+  const [approvalNote, setApprovalNote] = useState("");
+  const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [approvalBusy, setApprovalBusy] = useState(false);
 
   // virtualization
   const [rowWindowStart, setRowWindowStart] = useState(0);
@@ -204,6 +209,7 @@ export function ScheduleDetailPage() {
   useEffect(() => { void load(); }, [load]);
 
   const isDraft = schedule?.status === "draft";
+  const isPending = schedule?.status === "pending_approval";
   const days = useMemo(() => (schedule ? weekDays(schedule.week_start) : []), [schedule]);
   const templatesById = useMemo(() => new Map(shiftTemplates.map((t) => [t.id, t])), [shiftTemplates]);
   const employeeIds = useMemo(() => new Set(employees.map((e) => e.id)), [employees]);
@@ -539,6 +545,38 @@ export function ScheduleDetailPage() {
     }
   }
 
+  async function submitApprovalDecision() {
+    if (!schedule || !approvalDialog) return;
+    setApprovalBusy(true);
+    setApprovalError(null);
+    try {
+      const note = approvalNote.trim() || null;
+      const res =
+        approvalDialog === "submit"
+          ? await schedulesApi.submitApproval(schedule.id, note)
+          : approvalDialog === "approve"
+            ? await schedulesApi.approve(schedule.id, note)
+            : await schedulesApi.rejectApproval(schedule.id, note);
+      if (!res.ok) {
+        setApprovalError(res.error.detail || strings.schedules.approvalError);
+        return;
+      }
+      setSchedule(res.data);
+      setApprovalDialog(null);
+      setApprovalNote("");
+      setToast(
+        approvalDialog === "submit"
+          ? strings.schedules.approvalSubmitted
+          : approvalDialog === "approve"
+            ? strings.schedules.approvalApproved
+            : strings.schedules.approvalRejected,
+      );
+      await load();
+    } finally {
+      setApprovalBusy(false);
+    }
+  }
+
   async function doNewVersion() {
     setError(null);
     const res = await schedulesApi.newVersion(id);
@@ -614,12 +652,31 @@ export function ScheduleDetailPage() {
               </Badge>
             </div>
             <div className="ls-flex-row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              {isDraft ? <Button onClick={() => void openPublishDialog()}>{strings.schedules.publish}</Button> : null}
+              {isDraft && role === "admin" ? <Button onClick={() => void openPublishDialog()}>{strings.schedules.publish}</Button> : null}
+              {isDraft && role === "manager" ? (
+                <Button onClick={() => { setApprovalNote(""); setApprovalError(null); setApprovalDialog("submit"); }}>
+                  {strings.schedules.submitForApproval}
+                </Button>
+              ) : null}
+              {isPending && role === "admin" ? (
+                <>
+                  <Button onClick={() => { setApprovalNote(""); setApprovalError(null); setApprovalDialog("approve"); }}>
+                    {strings.schedules.approveSchedule}
+                  </Button>
+                  <Button variant="danger" onClick={() => { setApprovalNote(""); setApprovalError(null); setApprovalDialog("reject"); }}>
+                    {strings.schedules.rejectSchedule}
+                  </Button>
+                </>
+              ) : null}
               {isDraft ? <Button variant="secondary" onClick={() => void undo()} disabled={saving || undoStack.length === 0}>{strings.schedules.undo}</Button> : null}
               {isDraft ? <Button variant="secondary" onClick={() => void redo()} disabled={saving || redoStack.length === 0}>{strings.schedules.redo}</Button> : null}
               {schedule.status === "published" ? <Button variant="secondary" onClick={() => void doNewVersion()}>{strings.schedules.newVersion}</Button> : null}
               {schedule.status === "published" ? <span className="ls-muted">{strings.schedules.publishedReadonly}</span> : null}
               {schedule.status === "archived" ? <span className="ls-muted">{strings.schedules.publishedReadonly}</span> : null}
+              {isPending ? <span className="ls-muted">{strings.schedules.pendingApprovalNotice}</span> : null}
+              {schedule.approval_note ? (
+                <span className="ls-muted">{t(strings.schedules.approvalNoteShown, { note: schedule.approval_note })}</span>
+              ) : null}
               <span className="ls-muted" aria-live="polite">{saving ? strings.schedules.saving : strings.schedules.saved}</span>
             </div>
           </section>
@@ -937,6 +994,51 @@ export function ScheduleDetailPage() {
                 </div>
               </div>
             </div>
+          ) : null}
+
+          {approvalDialog ? (
+            <Modal
+              title={
+                approvalDialog === "submit"
+                  ? strings.schedules.submitApprovalTitle
+                  : approvalDialog === "approve"
+                    ? strings.schedules.approveApprovalTitle
+                    : strings.schedules.rejectApprovalTitle
+              }
+              onClose={() => { if (!approvalBusy) setApprovalDialog(null); }}
+              actions={
+                <>
+                  <Button variant="secondary" onClick={() => setApprovalDialog(null)} disabled={approvalBusy}>{strings.schedules.editorCancel}</Button>
+                  <Button
+                    variant={approvalDialog === "reject" ? "danger" : "primary"}
+                    onClick={() => void submitApprovalDecision()}
+                    disabled={approvalBusy}
+                  >
+                    {approvalDialog === "submit"
+                      ? strings.schedules.submitApproval
+                      : approvalDialog === "approve"
+                        ? strings.schedules.confirmApprove
+                        : strings.schedules.confirmReject}
+                  </Button>
+                </>
+              }
+            >
+              {approvalError ? <Alert kind="error">{approvalError}</Alert> : null}
+              <label className="ls-field">
+                <span className="ls-label">
+                  {approvalDialog === "reject"
+                    ? strings.schedules.rejectionNoteLabel
+                    : strings.schedules.approvalNoteLabel}
+                </span>
+                <textarea
+                  className="ls-input"
+                  rows={3}
+                  placeholder={strings.schedules.approvalNotePlaceholder}
+                  value={approvalNote}
+                  onChange={(event) => setApprovalNote(event.target.value)}
+                />
+              </label>
+            </Modal>
           ) : null}
 
           {publishOpen ? (

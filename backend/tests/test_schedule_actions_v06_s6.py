@@ -120,8 +120,8 @@ def _mk_shift_template(client: TestClient, csrf: str, site_id: int) -> int:
             "site_id": site_id,
             "code": "DAY",
             "name": "Day",
-            "start_local": "08:00:00",
-            "end_local": "16:00:00",
+            "window_start": "08:00:00",
+            "window_end": "16:00:00",
         },
         headers={"X-CSRF-Token": csrf},
     )
@@ -131,7 +131,10 @@ def _mk_shift_template(client: TestClient, csrf: str, site_id: int) -> int:
         json={
             "site_id": site_id,
             "shift_block_id": int(b.json()["id"]),
+            "code": "D8",
             "name": "Day 8h",
+            "start_time": "08:00:00",
+            "end_time": "16:00:00",
             "duration_minutes": 480,
         },
         headers={"X-CSRF-Token": csrf},
@@ -173,8 +176,8 @@ def _assert_problem(resp: Any, status: int, code: str | None = None) -> dict[str
 
 def test_generate_enqueue_rejects_published_and_conflict(client: TestClient) -> None:
     """AC-V06-S6.1: generate enqueues for draft; duplicate active conflicts; published rejected."""
-    _create_user("admin-s6@example.test", "admin")
-    _login(client, "admin-s6@example.test")
+    _create_user("admin-s6@example.com", "admin")
+    _login(client, "admin-s6@example.com")
     csrf = _csrf(client)
     site_id = _mk_site(client, csrf)
     sched_id = _mk_draft_schedule(client, csrf, site_id)
@@ -217,8 +220,8 @@ def test_generate_enqueue_rejects_published_and_conflict(client: TestClient) -> 
 
 def test_resolve_draft_only_and_team_scope(client: TestClient) -> None:
     """AC-V06-S6.2: re-solve supports team-week or site-week on draft only; published rejected."""
-    _create_user("admin-s6b@example.test", "admin")
-    _login(client, "admin-s6b@example.test")
+    _create_user("admin-s6b@example.com", "admin")
+    _login(client, "admin-s6b@example.com")
     csrf = _csrf(client)
     site_id = _mk_site(client, csrf, "S2")
     team_id = _mk_team(client, csrf, site_id, "T2")
@@ -261,12 +264,12 @@ def test_resolve_draft_only_and_team_scope(client: TestClient) -> None:
 
 def test_what_if_does_not_mutate_assignments(client: TestClient) -> None:
     """AC-V06-S6.3: what-if enqueues labeled run and does not mutate source assignments."""
-    _create_user("admin-s6c@example.test", "admin")
-    _login(client, "admin-s6c@example.test")
+    _create_user("admin-s6c@example.com", "admin")
+    _login(client, "admin-s6c@example.com")
     csrf = _csrf(client)
     site_id = _mk_site(client, csrf, "S3")
     tmpl_id = _mk_shift_template(client, csrf, site_id)
-    sched_id = _mk_draft_schedule(client, csrf, site_id, "2026-06-29")
+    sched_id = _mk_draft_schedule(client, csrf, site_id, "2099-01-05")
 
     # add one assignment so we can prove it wasn't mutated
     a = client.post(
@@ -274,7 +277,7 @@ def test_what_if_does_not_mutate_assignments(client: TestClient) -> None:
         json={
             "employee_id": None,
             "shift_template_id": tmpl_id,
-            "date": "2026-06-29",
+            "date": "2099-01-05",
             "source": "manual",
         },
         headers={"X-CSRF-Token": csrf},
@@ -306,14 +309,14 @@ def test_what_if_does_not_mutate_assignments(client: TestClient) -> None:
 
 def test_rbac_employee_denied_schedule_actions(client: TestClient) -> None:
     """AC-V06-S6.4: ESS/employee cannot run generate/re-solve/what-if."""
-    _create_user("admin-s6d@example.test", "admin")
-    _login(client, "admin-s6d@example.test")
+    _create_user("admin-s6d@example.com", "admin")
+    _login(client, "admin-s6d@example.com")
     csrf = _csrf(client)
     site_id = _mk_site(client, csrf, "S4")
     sched_id = _mk_draft_schedule(client, csrf, site_id, "2026-07-06")
 
-    _create_user("emp-s6@example.test", "employee")
-    _login(client, "emp-s6@example.test")
+    _create_user("emp-s6@example.com", "ess")
+    _login(client, "emp-s6@example.com")
     csrf_emp = _csrf(client)
 
     for path in ["generate", "re-solve", "what-if"]:

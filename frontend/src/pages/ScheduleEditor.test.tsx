@@ -55,6 +55,10 @@ const api = vi.hoisted(() => ({
   removeAssignment: vi.fn(),
   publish: vi.fn(),
   newVersion: vi.fn(),
+  submitApproval: vi.fn(),
+  approve: vi.fn(),
+  rejectApproval: vi.fn(),
+  bulkPublish: vi.fn(),
   list: vi.fn(),
   listSolverRuns: vi.fn(),
   listTimeOffRequests: vi.fn(),
@@ -94,6 +98,10 @@ describe("ScheduleDetailPage (B19)", () => {
     api.removeAssignment.mockResolvedValue(ok({ deleted: true, id: 100 }));
     api.publish.mockResolvedValue(ok({ ...schedule, status: "published" }));
     api.newVersion.mockResolvedValue(ok({ ...schedule, id: 2, version: 2 }));
+    api.submitApproval.mockResolvedValue(ok({ ...schedule, status: "pending_approval" }));
+    api.approve.mockResolvedValue(ok({ ...schedule, status: "published" }));
+    api.rejectApproval.mockResolvedValue(ok({ ...schedule, status: "draft", approval_note: "Fix" }));
+    api.bulkPublish.mockResolvedValue(ok({ published: [], failed: [] }));
     api.list.mockResolvedValue(ok({ items: [schedule], total: 1, limit: 100, offset: 0 }));
     api.listSolverRuns.mockResolvedValue(ok({ items: [] }));
     api.listTimeOffRequests.mockResolvedValue(ok({ items: [] }));
@@ -179,4 +187,61 @@ describe("ScheduleDetailPage (B19)", () => {
     expect(await screen.findByText(/Reload to continue/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
+
+  it("shows submit-for-approval to managers (not publish) and submits note", async () => {
+    const auth = await import("../auth/AuthProvider");
+    const spy = vi.spyOn(auth, "useAuth").mockReturnValue({
+      user: { ...makeAdminUser(), role_code: "manager" },
+      status: "authenticated",
+      sessionExpired: false,
+      clearSessionExpired: () => undefined,
+      signIn: async () => ({ ok: true, user: makeAdminUser() }),
+      signOut: async () => undefined,
+    } as never);
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Submit for approval" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Submit for approval" }));
+    const dialog = await screen.findByRole("dialog", { name: "Submit schedule for approval" });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Please review" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Submit" }));
+    await waitFor(() =>
+      expect(api.submitApproval).toHaveBeenCalledWith(1, "Please review"),
+    );
+    spy.mockRestore();
+  });
+
+  it("lets admins approve or reject pending schedules", async () => {
+    api.get.mockResolvedValue(ok({ ...schedule, status: "pending_approval", approval_note: "Ready" }));
+    renderPage();
+    expect(await screen.findByText(/awaiting Admin approval/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Approve & publish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Approve and publish schedule" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve & publish" }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith(1, null));
+  });
+
+  it("disables past-date cells in draft schedules", async () => {
+    api.get.mockResolvedValue(ok({ ...schedule, week_start: "2020-01-06" }));
+    api.listAssignments.mockResolvedValue(ok({ items: [] }));
+    renderPage();
+    expect(await screen.findByText(/Past dates are locked/i)).toBeInTheDocument();
+    const cells = screen.getAllByRole("button", { name: /Ada Lovelace .*past date locked/i });
+    expect(cells[0]).toBeDisabled();
+  });
 });
+
+function makeAdminUser() {
+  return {
+    id: 1,
+    email: "admin@example.com",
+    display_name: "Admin",
+    role_code: "admin",
+    active: true,
+    must_change_password: false,
+    external_subject: null,
+    last_login_at: null,
+    created_at: "2099-01-01T00:00:00Z",
+    updated_at: "2099-01-01T00:00:00Z",
+  };
+}

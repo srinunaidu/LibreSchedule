@@ -3,14 +3,17 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { schedulesApi, type Schedule } from "../api/schedules";
+import { useAuth } from "../auth/AuthProvider";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button } from "../components/ui";
-import { strings } from "../i18n/strings";
+import { strings, t } from "../i18n/strings";
 
 export function SchedulesPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role_code === "admin";
   const [searchParams, setSearchParams] = useSearchParams();
   const [items, setItems] = useState<Schedule[]>([]);
   const [siteId, setSiteId] = useState(searchParams.get("site_id") ?? "");
@@ -19,6 +22,9 @@ export function SchedulesPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [summaries, setSummaries] = useState<Record<number, { assigned: number; open: number }>>({});
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,6 +61,43 @@ export function SchedulesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function toggleSelected(id: number) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function bulkPublish() {
+    if (selectedIds.size === 0) return;
+    setBulkBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await schedulesApi.bulkPublish(Array.from(selectedIds));
+      if (!res.ok) {
+        setError(res.error.detail || strings.schedules.bulkPublishError);
+        return;
+      }
+      const published = res.data.published.length;
+      const failed = res.data.failed.length;
+      const message = t(strings.schedules.bulkPublishResult, { published, failed });
+      if (failed > 0) {
+        setError(`${message} ${t(strings.schedules.bulkPublishPartial, {
+          detail: res.data.failed.map((f) => `#${f.schedule_id}: ${f.detail}`).join("; "),
+        })}`);
+      } else {
+        setNotice(message);
+      }
+      setSelectedIds(new Set());
+      await load();
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   async function createDraft(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -83,6 +126,7 @@ export function SchedulesPage() {
       />
 
       {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
 
       <section className="ls-panel">
         <h3 className="ls-panel__title">{strings.schedules.create}</h3>
@@ -128,6 +172,15 @@ export function SchedulesPage() {
         <div className="ls-panel__header">
           <h3 className="ls-panel__title">{strings.schedules.title}</h3>
           <div className="ls-panel__actions">
+            {isAdmin ? (
+              <Button
+                size="sm"
+                onClick={() => void bulkPublish()}
+                disabled={bulkBusy || selectedIds.size === 0}
+              >
+                {`${strings.schedules.bulkPublish} (${selectedIds.size})`}
+              </Button>
+            ) : null}
             <label className="ls-field ls-field--narrow">
               <span className="ls-visually-hidden">{strings.schedules.status}</span>
               <select
@@ -162,6 +215,30 @@ export function SchedulesPage() {
             <table className="ls-table">
               <thead>
                 <tr>
+                  {isAdmin ? (
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label={strings.schedules.selectAllSchedules}
+                        checked={
+                          items.some((x) => x.status === "draft" || x.status === "pending_approval") &&
+                          items
+                            .filter((x) => x.status === "draft" || x.status === "pending_approval")
+                            .every((x) => selectedIds.has(x.id))
+                        }
+                        onChange={(event) => {
+                          const publishable = items.filter(
+                            (x) => x.status === "draft" || x.status === "pending_approval",
+                          );
+                          setSelectedIds(
+                            event.target.checked
+                              ? new Set(publishable.map((x) => x.id))
+                              : new Set(),
+                          );
+                        }}
+                      />
+                    </th>
+                  ) : null}
                   <th>{strings.schedules.colId}</th>
                   <th>{strings.schedules.colSite}</th>
                   <th>{strings.schedules.colWeekStart}</th>
@@ -177,6 +254,18 @@ export function SchedulesPage() {
                   const historyCount = items.filter((x) => x.site_id === s.site_id && x.week_start === s.week_start).length;
                   return (
                   <tr key={s.id}>
+                    {isAdmin ? (
+                      <td>
+                        {s.status === "draft" || s.status === "pending_approval" ? (
+                          <input
+                            type="checkbox"
+                            aria-label={t(strings.schedules.selectSchedule, { id: s.id })}
+                            checked={selectedIds.has(s.id)}
+                            onChange={() => toggleSelected(s.id)}
+                          />
+                        ) : null}
+                      </td>
+                    ) : null}
                     <td>{s.id}</td>
                     <td>{s.site_id}</td>
                     <td>{s.week_start}</td>

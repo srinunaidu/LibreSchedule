@@ -17,7 +17,15 @@ from libreschedule.models import Job, JobSchedule
 
 logger = logging.getLogger("libreschedule.job_schedules")
 
-SCHEDULE_KINDS: frozenset[str] = frozenset({"forecast.run", "demand.generate", "reports.export"})
+SCHEDULE_KINDS: frozenset[str] = frozenset(
+    {
+        "forecast.run",
+        "demand.generate",
+        "reports.export",
+        "schedule_audit.export",
+        "notifications.digest",
+    }
+)
 MISFIRE_POLICIES: frozenset[str] = frozenset({"skip", "run_once"})
 SCHEDULE_TYPES: frozenset[str] = frozenset({"cron", "interval"})
 DISPATCH_LOCK_KEY = 90605001  # stable advisory lock key for scheduler tick
@@ -589,8 +597,141 @@ def _handle_reports_export(ctx: JobContext, job: Job) -> dict[str, Any]:
     }
 
 
+def _parse_date_opt(value: Any) -> Any:
+    from datetime import date as _date
+
+    if value is None or value == "":
+        return None
+    return _date.fromisoformat(value) if isinstance(value, str) else value
+
+
+def _handle_schedule_audit_export(ctx: JobContext, job: Job) -> dict[str, Any]:
+    import csv
+    import io
+    import json
+    from pathlib import Path
+
+    from libreschedule.api.v1.schedule_audit import _build_query
+    from libreschedule.config import get_settings
+    from libreschedule.models import ScheduleEditAudit
+
+    payload = job.payload or {}
+    filters = {
+        "schedule_id": payload.get("schedule_id"),
+        "site_id": payload.get("site_id"),
+        "week_start": _parse_date_opt(payload.get("week_start")),
+        "assignment_id": payload.get("assignment_id"),
+        "edit_date_from": _parse_date_opt(payload.get("edit_date_from")),
+        "edit_date_to": _parse_date_opt(payload.get("edit_date_to")),
+        "action": payload.get("action"),
+        "actor_user_id": payload.get("actor_user_id"),
+        "from_at": None,
+        "to_at": None,
+    }
+    ctx.set_progress(5, "building schedule audit CSV")
+    stmt = _build_query(**filters)
+    rows: list[Any] = list(
+        ctx.db.execute(stmt.order_by(ScheduleEditAudit.id.asc()).limit(50000)).all()
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "id",
+            "created_at",
+            "schedule_id",
+            "site_id",
+            "week_start",
+            "assignment_id",
+            "edit_date",
+            "action",
+            "actor_user_id",
+            "actor_role",
+            "actor_email",
+            "reason",
+            "ip",
+            "request_id",
+            "before",
+            "after",
+            "prev_hash",
+            "entry_hash",
+        ]
+    )
+    for row, email in rows:
+        writer.writerow(
+            [
+                row.id,
+                row.created_at.isoformat() if row.created_at else "",
+                row.schedule_id or "",
+                row.site_id or "",
+                row.week_start.isoformat() if row.week_start else "",
+                row.assignment_id or "",
+                row.edit_date.isoformat() if row.edit_date else "",
+                row.action,
+                row.actor_user_id or "",
+                row.actor_role or "",
+                email or "",
+                row.reason or "",
+                str(row.ip) if row.ip is not None else "",
+                row.request_id or "",
+                json.dumps(row.before, sort_keys=True) if row.before is not None else "",
+                json.dumps(row.after, sort_keys=True) if row.after is not None else "",
+                row.prev_hash or "",
+                row.entry_hash or "",
+            ]
+        )
+    try:
+        retention_days = max(1, min(3650, int(payload.get("retention_days") or 30)))
+    except (TypeError, ValueError):
+        retention_days = 30
+    out_dir = Path(get_settings().data_dir) / "audit-exports"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    filename = f"schedule-audit-{stamp}-job{job.id}.csv"
+    target = out_dir / filename
+    target.write_text(buf.getvalue(), encoding="utf-8")
+    cutoff = datetime.now(UTC).timestamp() - retention_days * 86400
+    for existing in out_dir.glob("schedule-audit-*.csv"):
+        try:
+            if existing.stat().st_mtime < cutoff:
+                existing.unlink()
+        except OSError:
+            logger.warning("audit_export_prune_failed", exc_info=True)
+    ctx.set_progress(100, "schedule audit export complete")
+    return {
+        "ok": True,
+        "rows": len(rows),
+        "filename": filename,
+        "retention_days": retention_days,
+    }
+
+
+def _handle_notifications_digest(ctx: JobContext, job: Job) -> dict[str, Any]:
+    from libreschedule.services.digests import run_digest
+
+    payload = job.payload or {}
+    period = str(payload.get("period") or "daily")
+    raw_user_ids = payload.get("user_ids")
+    user_ids = (
+        [int(v) for v in raw_user_ids] if isinstance(raw_user_ids, list) and raw_user_ids else None
+    )
+    ctx.set_progress(10, "building digest")
+    result = run_digest(
+        ctx.db,
+        period=period,
+        user_ids=user_ids,
+        actor_user_id=job.created_by,
+    )
+    ctx.set_progress(100, "digest complete")
+    return {"ok": True, **result}
+
+
 def register_job_schedule_handlers() -> None:
     if not is_registered_kind("demand.generate"):
         register_handler("demand.generate", _handle_demand_generate)
     if not is_registered_kind("reports.export"):
         register_handler("reports.export", _handle_reports_export)
+    if not is_registered_kind("schedule_audit.export"):
+        register_handler("schedule_audit.export", _handle_schedule_audit_export)
+    if not is_registered_kind("notifications.digest"):
+        register_handler("notifications.digest", _handle_notifications_digest)

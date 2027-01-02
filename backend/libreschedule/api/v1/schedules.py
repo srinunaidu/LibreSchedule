@@ -33,9 +33,12 @@ from libreschedule.models.schedule import (
     SolverRun,
 )
 from libreschedule.models.setting import Setting
+from libreschedule.models.workforce import Employee
+from libreschedule.services import manager_scope, scheduling_rules
 from libreschedule.services.notifications import notify_schedule_published
 from libreschedule.services.schedule import (
     add_assignment,
+    approve_schedule,
     archive_schedule,
     create_schedule,
     decide_change_request,
@@ -47,6 +50,8 @@ from libreschedule.services.schedule import (
     list_schedules,
     new_version_from_published,
     publish_schedule,
+    reject_schedule_approval,
+    submit_schedule_for_approval,
     update_assignment,
 )
 from libreschedule.services.schedule_audit import (
@@ -127,6 +132,71 @@ def _schedule_audit(
     )
 
 
+def _do_publish(
+    db: OrmSession,
+    *,
+    row: Schedule,
+    ctx: AuthContext,
+    req: Request,
+    from_pending: bool,
+    action: str = "schedule.publish",
+    approval_note: str | None = None,
+) -> Schedule:
+    schedule_before = schedule_snapshot(row)
+    before = {"id": row.id, "status": row.status.value, "version": row.version}
+    prior = db.scalar(
+        select(Schedule).where(
+            Schedule.site_id == row.site_id,
+            Schedule.week_start == row.week_start,
+            Schedule.status == ScheduleStatus.PUBLISHED,
+            Schedule.id != row.id,
+        )
+    )
+    if prior is None and row.supersedes_id is not None:
+        prior = db.get(Schedule, row.supersedes_id)
+    if from_pending:
+        row = approve_schedule(db, schedule=row, actor_user_id=ctx.user.id, note=approval_note)
+    else:
+        row = publish_schedule(db, schedule=row, actor_user_id=ctx.user.id)
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action=action,
+        resource_type="schedule",
+        resource_id=row.id,
+        before=before,
+        after={
+            "status": row.status.value,
+            "published_at": row.published_at.isoformat() if row.published_at else None,
+            "approval_note": row.approval_note,
+        },
+    )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=row,
+        action=action,
+        edit_date=row.week_start,
+        reason=approval_note,
+        before=schedule_before,
+        after={
+            **schedule_snapshot(row),
+            "published_at": row.published_at.isoformat() if row.published_at else None,
+        },
+    )
+    try:
+        notify_schedule_published(db, schedule=row, prior_published=prior)
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).exception(
+            "schedule publish notification hook failed (schedule_id=%s)", row.id
+        )
+    return row
+
+
 def _encode_cursor(value: int) -> str:
     return base64.urlsafe_b64encode(str(value).encode()).decode()
 
@@ -166,6 +236,9 @@ class ScheduleOut(BaseModel):
     published_at: datetime | None = None
     archived_at: datetime | None = None
     notes: str | None = None
+    submitted_by: int | None = None
+    submitted_at: datetime | None = None
+    approval_note: str | None = None
 
 
 class ScheduleListOut(BaseModel):
@@ -173,6 +246,25 @@ class ScheduleListOut(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class ApprovalActionIn(BaseModel):
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class BulkPublishIn(BaseModel):
+    schedule_ids: list[int] = Field(min_length=1, max_length=100)
+
+
+class BulkPublishFailure(BaseModel):
+    schedule_id: int
+    code: str
+    detail: str
+
+
+class BulkPublishOut(BaseModel):
+    published: list[ScheduleOut]
+    failed: list[BulkPublishFailure]
 
 
 class AssignmentIn(BaseModel):
@@ -422,11 +514,18 @@ def schedules_list(
     status: ScheduleStatus | None = None,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    _ctx: AuthContext = Depends(require_permission("schedules.read")),
+    ctx: AuthContext = Depends(require_permission("schedules.read")),
     db: OrmSession = Depends(get_db),
 ) -> ScheduleListOut:
+    allowed = manager_scope.allowed_site_ids(db, ctx.user)
     rows, total = list_schedules(
-        db, site_id=site_id, week_start=week_start, status=status, limit=limit, offset=offset
+        db,
+        site_id=site_id,
+        week_start=week_start,
+        status=status,
+        limit=limit,
+        offset=offset,
+        allowed_site_ids=allowed,
     )
     return ScheduleListOut(
         items=[ScheduleOut.model_validate(r) for r in rows], total=total, limit=limit, offset=offset
@@ -447,6 +546,7 @@ def schedules_create(
     ctx: AuthContext = Depends(require_permission("schedules.create")),
     db: OrmSession = Depends(get_db),
 ) -> ScheduleOut:
+    manager_scope.ensure_site_access(db, ctx.user, payload.site_id)
     row = create_schedule(
         db,
         site_id=payload.site_id,
@@ -484,6 +584,69 @@ def schedules_create(
     return ScheduleOut.model_validate(row)
 
 
+@router.post(
+    "/schedules/bulk-publish",
+    operation_id="schedules_bulk_publish",
+    response_model=BulkPublishOut,
+    summary="Publish multiple draft or pending schedules (Admin)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "schedules.bulk_publish"},
+)
+def schedules_bulk_publish(
+    payload: BulkPublishIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("schedules.bulk_publish")),
+    db: OrmSession = Depends(get_db),
+) -> BulkPublishOut:
+    published_out: list[ScheduleOut] = []
+    failed_out: list[BulkPublishFailure] = []
+    seen: set[int] = set()
+    for schedule_id in payload.schedule_ids:
+        if schedule_id in seen:
+            continue
+        seen.add(schedule_id)
+        row = db.get(Schedule, schedule_id)
+        if row is None:
+            failed_out.append(
+                BulkPublishFailure(
+                    schedule_id=schedule_id, code="not_found", detail="Schedule not found."
+                )
+            )
+            continue
+        if row.status not in {ScheduleStatus.DRAFT, ScheduleStatus.PENDING_APPROVAL}:
+            failed_out.append(
+                BulkPublishFailure(
+                    schedule_id=schedule_id,
+                    code="invalid_transition",
+                    detail=f"Schedule status is {row.status.value}; cannot publish.",
+                )
+            )
+            continue
+        from_pending = row.status == ScheduleStatus.PENDING_APPROVAL
+        try:
+            with db.begin_nested():
+                published = _do_publish(
+                    db,
+                    row=row,
+                    ctx=ctx,
+                    req=req,
+                    from_pending=from_pending,
+                    action="schedule.publish",
+                )
+                db.flush()
+                published_out.append(ScheduleOut.model_validate(published))
+        except ProblemError as exc:
+            failed_out.append(
+                BulkPublishFailure(
+                    schedule_id=schedule_id,
+                    code=str(getattr(exc, "code", "conflict")),
+                    detail=str(getattr(exc, "detail", str(exc))),
+                )
+            )
+    db.flush()
+    return BulkPublishOut(published=published_out, failed=failed_out)
+
+
 @router.get(
     "/schedules/{schedule_id}",
     operation_id="schedules_get",
@@ -492,10 +655,12 @@ def schedules_create(
 )
 def schedules_get(
     schedule_id: int,
-    _ctx: AuthContext = Depends(require_permission("schedules.read")),
+    ctx: AuthContext = Depends(require_permission("schedules.read")),
     db: OrmSession = Depends(get_db),
 ) -> ScheduleOut:
-    return ScheduleOut.model_validate(get_schedule_or_404(db, schedule_id))
+    schedule = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, schedule)
+    return ScheduleOut.model_validate(schedule)
 
 
 @router.delete(
@@ -512,6 +677,7 @@ def schedules_delete(
     db: OrmSession = Depends(get_db),
 ) -> dict[str, Any]:
     row = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, row)
     before = {
         "id": row.id,
         "status": row.status.value,
@@ -568,32 +734,51 @@ def schedules_publish(
             errors=[{"field": "Idempotency-Key", "code": "required"}],
         )
     row = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, row)
     if row.status == ScheduleStatus.PUBLISHED:
         return ScheduleOut.model_validate(row)  # idempotent no-op
-    before = {"id": row.id, "status": row.status.value, "version": row.version}
+    if row.status == ScheduleStatus.PENDING_APPROVAL:
+        row = _do_publish(db, row=row, ctx=ctx, req=req, from_pending=True)
+    else:
+        row = _do_publish(db, row=row, ctx=ctx, req=req, from_pending=False)
+    db.flush()
+    db.refresh(row)
+    return ScheduleOut.model_validate(row)
+
+
+@router.post(
+    "/schedules/{schedule_id}/submit-approval",
+    operation_id="schedules_submit_approval",
+    response_model=ScheduleOut,
+    summary="Submit a draft schedule for Admin approval",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "schedules.submit_approval"},
+)
+def schedules_submit_approval(
+    schedule_id: int,
+    payload: ApprovalActionIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("schedules.submit_approval")),
+    db: OrmSession = Depends(get_db),
+) -> ScheduleOut:
+    row = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, row)
     schedule_before = schedule_snapshot(row)
-    prior = db.scalar(
-        select(Schedule).where(
-            Schedule.site_id == row.site_id,
-            Schedule.week_start == row.week_start,
-            Schedule.status == ScheduleStatus.PUBLISHED,
-            Schedule.id != row.id,
-        )
+    row = submit_schedule_for_approval(
+        db, schedule=row, actor_user_id=ctx.user.id, note=payload.note
     )
-    if prior is None and row.supersedes_id is not None:
-        prior = db.get(Schedule, row.supersedes_id)
-    row = publish_schedule(db, schedule=row, actor_user_id=ctx.user.id)
     _audit(
         db,
         ctx=ctx,
         req=req,
-        action="schedule.publish",
+        action="schedule.submit_approval",
         resource_type="schedule",
         resource_id=row.id,
-        before=before,
+        before={"status": schedule_before["status"]},
         after={
             "status": row.status.value,
-            "published_at": row.published_at.isoformat() if row.published_at else None,
+            "submitted_by": row.submitted_by,
+            "approval_note": row.approval_note,
         },
     )
     _schedule_audit(
@@ -601,24 +786,86 @@ def schedules_publish(
         ctx=ctx,
         req=req,
         schedule=row,
-        action="schedule.publish",
+        action="schedule.submit_approval",
         edit_date=row.week_start,
+        reason=payload.note,
         before=schedule_before,
-        after={
-            **schedule_snapshot(row),
-            "published_at": row.published_at.isoformat() if row.published_at else None,
-        },
+        after=schedule_snapshot(row),
     )
-    # Notification hook (B21): diff vs prior published version. Failures logged,
-    # never roll back the publish transaction.
-    try:
-        notify_schedule_published(db, schedule=row, prior_published=prior)
-    except Exception:
-        import logging
+    db.flush()
+    db.refresh(row)
+    return ScheduleOut.model_validate(row)
 
-        logging.getLogger(__name__).exception(
-            "schedule publish notification hook failed (schedule_id=%s)", row.id
-        )
+
+@router.post(
+    "/schedules/{schedule_id}/approve",
+    operation_id="schedules_approve",
+    response_model=ScheduleOut,
+    summary="Approve and publish a pending schedule (Admin)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "schedules.approve"},
+)
+def schedules_approve(
+    schedule_id: int,
+    payload: ApprovalActionIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("schedules.approve")),
+    db: OrmSession = Depends(get_db),
+) -> ScheduleOut:
+    row = get_schedule_or_404(db, schedule_id)
+    row = _do_publish(
+        db,
+        row=row,
+        ctx=ctx,
+        req=req,
+        from_pending=True,
+        action="schedule.approve",
+        approval_note=payload.note,
+    )
+    db.flush()
+    db.refresh(row)
+    return ScheduleOut.model_validate(row)
+
+
+@router.post(
+    "/schedules/{schedule_id}/reject-approval",
+    operation_id="schedules_reject_approval",
+    response_model=ScheduleOut,
+    summary="Reject a pending schedule back to draft (Admin)",
+    dependencies=[Depends(require_csrf)],
+    openapi_extra={"x-permission": "schedules.reject_approval"},
+)
+def schedules_reject_approval(
+    schedule_id: int,
+    payload: ApprovalActionIn,
+    req: Request,
+    ctx: AuthContext = Depends(require_permission("schedules.reject_approval")),
+    db: OrmSession = Depends(get_db),
+) -> ScheduleOut:
+    row = get_schedule_or_404(db, schedule_id)
+    schedule_before = schedule_snapshot(row)
+    row = reject_schedule_approval(db, schedule=row, actor_user_id=ctx.user.id, note=payload.note)
+    _audit(
+        db,
+        ctx=ctx,
+        req=req,
+        action="schedule.reject_approval",
+        resource_type="schedule",
+        resource_id=row.id,
+        before={"status": schedule_before["status"]},
+        after={"status": row.status.value, "approval_note": row.approval_note},
+    )
+    _schedule_audit(
+        db,
+        ctx=ctx,
+        req=req,
+        schedule=row,
+        action="schedule.reject_approval",
+        edit_date=row.week_start,
+        reason=payload.note,
+        before=schedule_before,
+        after=schedule_snapshot(row),
+    )
     db.flush()
     db.refresh(row)
     return ScheduleOut.model_validate(row)
@@ -638,6 +885,7 @@ def schedules_archive(
     db: OrmSession = Depends(get_db),
 ) -> ScheduleOut:
     row = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, row)
     before = {"id": row.id, "status": row.status.value}
     schedule_before = schedule_snapshot(row)
     row = archive_schedule(db, schedule=row)
@@ -687,6 +935,7 @@ def schedules_new_version(
     db: OrmSession = Depends(get_db),
 ) -> ScheduleOut:
     published = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, published)
     draft = new_version_from_published(
         db, published=published, actor_user_id=ctx.user.id, idempotent=False
     )
@@ -731,10 +980,11 @@ def schedules_new_version(
 )
 def schedule_assignments_list(
     schedule_id: int,
-    _ctx: AuthContext = Depends(require_permission("schedules.read")),
+    ctx: AuthContext = Depends(require_permission("schedules.read")),
     db: OrmSession = Depends(get_db),
 ) -> AssignmentListOut:
-    get_schedule_or_404(db, schedule_id)
+    schedule = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, schedule)
     rows = list_assignments(db, schedule_id=schedule_id)
     return AssignmentListOut(items=[AssignmentOut.model_validate(r) for r in rows])
 
@@ -755,7 +1005,18 @@ def schedule_assignments_create(
     db: OrmSession = Depends(get_db),
 ) -> AssignmentOut:
     schedule = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, schedule)
     ensure_not_past_date(payload.date)
+    if payload.employee_id is not None:
+        emp = db.get(Employee, payload.employee_id)
+        if emp is not None:
+            manager_scope.ensure_employee_access(db, ctx.user, emp)
+    scheduling_rules.check_assignment_rules(
+        db,
+        employee_id=payload.employee_id,
+        shift_template_id=payload.shift_template_id,
+        day=payload.date,
+    )
     row = add_assignment(
         db,
         schedule=schedule,
@@ -810,6 +1071,7 @@ def schedule_assignments_update(
     db: OrmSession = Depends(get_db),
 ) -> AssignmentOut:
     schedule = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, schedule)
     row = db.get(ScheduleAssignment, assignment_id)
     if row is None or row.schedule_id != schedule.id:
         raise ProblemError(status=404, code="not_found", detail="Assignment not found.")
@@ -824,13 +1086,25 @@ def schedule_assignments_update(
             detail="shift_template_id cannot be null.",
             errors=[{"field": "shift_template_id", "code": "invalid"}],
         )
+    new_employee_id = payload.employee_id if "employee_id" in fields else row.employee_id
+    new_template_id = payload.shift_template_id or row.shift_template_id
+    if new_employee_id is not None:
+        emp = db.get(Employee, new_employee_id)
+        if emp is not None:
+            manager_scope.ensure_employee_access(db, ctx.user, emp)
+    scheduling_rules.check_assignment_rules(
+        db,
+        employee_id=new_employee_id,
+        shift_template_id=new_template_id,
+        day=new_date,
+    )
     before = assignment_snapshot(row)
     row = update_assignment(
         db,
         schedule=schedule,
         assignment=row,
-        employee_id=payload.employee_id if "employee_id" in fields else row.employee_id,
-        shift_template_id=payload.shift_template_id or row.shift_template_id,
+        employee_id=new_employee_id,
+        shift_template_id=new_template_id,
         day=new_date,
         locked=payload.locked,
     )
@@ -878,6 +1152,7 @@ def schedule_assignments_delete(
     db: OrmSession = Depends(get_db),
 ) -> dict[str, Any]:
     schedule = get_schedule_or_404(db, schedule_id)
+    manager_scope.ensure_schedule_access(db, ctx.user, schedule)
     row = db.get(ScheduleAssignment, assignment_id)
     if row is None or row.schedule_id != schedule.id:
         raise ProblemError(status=404, code="not_found", detail="Assignment not found.")

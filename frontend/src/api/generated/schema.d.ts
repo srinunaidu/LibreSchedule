@@ -210,6 +210,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/schedule-audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify schedule audit hash chain (Admin only) */
+        get: operations["schedule_audit_verify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/schedule-audit/{audit_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rollback a schedule edit from its audit snapshot (Admin only) */
+        post: operations["schedule_audit_rollback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sessions": {
         parameters: {
             query?: never;
@@ -3069,8 +3103,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bulk schedule editor action (copy day / clear day) */
+        /** Bulk schedule editor action (copy day / clear day / copy previous week) */
         post: operations["schedule_editor_bulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule-editor/{schedule_id}/bulk-cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign or unassign multiple selected editor cells */
+        post: operations["schedule_editor_bulk_cells"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3112,6 +3163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schedules/bulk-publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish multiple draft or pending schedules (Admin) */
+        post: operations["schedules_bulk_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules/{schedule_id}": {
         parameters: {
             query?: never;
@@ -3125,6 +3193,23 @@ export interface paths {
         post?: never;
         /** Delete a draft schedule */
         delete: operations["schedules_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/{schedule_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve and publish a pending schedule (Admin) */
+        post: operations["schedules_approve"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3251,6 +3336,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schedules/{schedule_id}/reject-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a pending schedule back to draft (Admin) */
+        post: operations["schedules_reject_approval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules/{schedule_id}/solve": {
         parameters: {
             query?: never;
@@ -3262,6 +3364,23 @@ export interface paths {
         put?: never;
         /** Start a site-week solver orchestration run */
         post: operations["schedules_solve_site_week"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/{schedule_id}/submit-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a draft schedule for Admin approval */
+        post: operations["schedules_submit_approval"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3870,6 +3989,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/{user_id}/scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get manager site/team scopes (Admin) */
+        get: operations["users_scopes_get"];
+        /** Set manager site/team scopes (Admin) */
+        put: operations["users_scopes_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -4106,6 +4243,11 @@ export interface components {
             warnings?: {
                 [key: string]: unknown;
             }[];
+        };
+        /** ApprovalActionIn */
+        ApprovalActionIn: {
+            /** Note */
+            note?: string | null;
         };
         /** AssignOpenShiftIn */
         AssignOpenShiftIn: {
@@ -4396,6 +4538,27 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** BulkPublishFailure */
+        BulkPublishFailure: {
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string;
+            /** Schedule Id */
+            schedule_id: number;
+        };
+        /** BulkPublishIn */
+        BulkPublishIn: {
+            /** Schedule Ids */
+            schedule_ids: number[];
+        };
+        /** BulkPublishOut */
+        BulkPublishOut: {
+            /** Failed */
+            failed: components["schemas"]["BulkPublishFailure"][];
+            /** Published */
+            published: components["schemas"]["ScheduleOut"][];
+        };
         /** BulkTimeOffIn */
         BulkTimeOffIn: {
             /**
@@ -4457,6 +4620,8 @@ export interface components {
             date: string;
             /** Employee Display Name */
             employee_display_name: string;
+            /** Employee Id */
+            employee_id: number;
             /** Shift Template Name */
             shift_template_name: string;
             /** Team Name */
@@ -5058,13 +5223,46 @@ export interface components {
             /** Shift Template Id */
             shift_template_id?: number | null;
         };
+        /** EditorAvailabilityOverrideOut */
+        EditorAvailabilityOverrideOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Employee Id */
+            employee_id: number;
+            /** End Time */
+            end_time?: string | null;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Start Time */
+            start_time?: string | null;
+        };
+        /** EditorAvailabilityRuleOut */
+        EditorAvailabilityRuleOut: {
+            /** Employee Id */
+            employee_id: number;
+            /** End Time */
+            end_time?: string | null;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Start Time */
+            start_time?: string | null;
+            /** Weekday */
+            weekday: number;
+        };
         /** EditorBulkIn */
         EditorBulkIn: {
             /**
              * Action
              * @enum {string}
              */
-            action: "copy_day" | "clear_day";
+            action: "copy_day" | "clear_day" | "copy_previous_week";
             /** Reason */
             reason?: string | null;
             /**
@@ -5074,11 +5272,8 @@ export interface components {
             replace: boolean;
             /** Source Date */
             source_date?: string | null;
-            /**
-             * Target Date
-             * Format: date
-             */
-            target_date: string;
+            /** Target Date */
+            target_date?: string | null;
         };
         /** EditorBulkOut */
         EditorBulkOut: {
@@ -5091,10 +5286,53 @@ export interface components {
             /** Items */
             items: components["schemas"]["AssignmentOut"][];
             /**
-             * Target Date
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /** Target Date */
+            target_date?: string | null;
+        };
+        /** EditorCellIn */
+        EditorCellIn: {
+            /**
+             * Date
              * Format: date
              */
-            target_date: string;
+            date: string;
+            /** Employee Id */
+            employee_id?: number | null;
+            /** Shift Template Id */
+            shift_template_id?: number | null;
+        };
+        /** EditorCellsBulkIn */
+        EditorCellsBulkIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "assign" | "unassign";
+            /** Cells */
+            cells: components["schemas"]["EditorCellIn"][];
+            /** Locked */
+            locked?: boolean | null;
+            /** Reason */
+            reason?: string | null;
+            /** Shift Template Id */
+            shift_template_id?: number | null;
+        };
+        /** EditorCellsBulkOut */
+        EditorCellsBulkOut: {
+            /** Action */
+            action: string;
+            /** Created */
+            created: number;
+            /** Deleted */
+            deleted: number;
+            /** Items */
+            items: components["schemas"]["AssignmentOut"][];
+            /** Updated */
+            updated: number;
         };
         /** EditorDayOut */
         EditorDayOut: {
@@ -5107,6 +5345,25 @@ export interface components {
             locked: boolean;
             /** Weekday */
             weekday: number;
+        };
+        /** EditorTimeOffOut */
+        EditorTimeOffOut: {
+            /** Employee Id */
+            employee_id: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Id */
+            id: number;
+            /** Partial Day */
+            partial_day: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
         };
         /** EmployeeDetailOut */
         EmployeeDetailOut: {
@@ -5963,6 +6220,22 @@ export interface components {
              */
             status: string;
         };
+        /** ManagerScopeIn */
+        ManagerScopeIn: {
+            /** Site Ids */
+            site_ids?: number[];
+            /** Team Ids */
+            team_ids?: number[];
+        };
+        /** ManagerScopeOut */
+        ManagerScopeOut: {
+            /** Site Ids */
+            site_ids: number[];
+            /** Team Ids */
+            team_ids: number[];
+            /** User Id */
+            user_id: number;
+        };
         /** MeScheduleItem */
         MeScheduleItem: {
             /** Assignment Id */
@@ -6571,10 +6844,63 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ScheduleAuditRollbackIn */
+        ScheduleAuditRollbackIn: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /** ScheduleAuditRollbackOut */
+        ScheduleAuditRollbackOut: {
+            /**
+             * Action
+             * @default rollback
+             */
+            action: string;
+            /** After */
+            after?: {
+                [key: string]: unknown;
+            } | null;
+            /** Before */
+            before?: {
+                [key: string]: unknown;
+            } | null;
+            /** Original Action */
+            original_action: string;
+            /** Rolled Back Audit Id */
+            rolled_back_audit_id: number;
+            /** Schedule Id */
+            schedule_id: number;
+        };
+        /** ScheduleAuditVerifyOut */
+        ScheduleAuditVerifyOut: {
+            /** Broken At Id */
+            broken_at_id?: number | null;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Hashed Entries */
+            hashed_entries: number;
+            /** Last Hash */
+            last_hash: string;
+            /** Legacy Unhashed */
+            legacy_unhashed: number;
+            /** Reason */
+            reason?: string | null;
+            /** Total */
+            total: number;
+            /** Valid */
+            valid: boolean;
+        };
         /** ScheduleEditorOut */
         ScheduleEditorOut: {
             /** Assignments */
             assignments: components["schemas"]["AssignmentOut"][];
+            /** Availability Overrides */
+            availability_overrides?: components["schemas"]["EditorAvailabilityOverrideOut"][];
+            /** Availability Rules */
+            availability_rules?: components["schemas"]["EditorAvailabilityRuleOut"][];
             /** Days */
             days: components["schemas"]["EditorDayOut"][];
             /** Editable */
@@ -6582,6 +6908,8 @@ export interface components {
             /** Read Only Reason */
             read_only_reason?: string | null;
             schedule: components["schemas"]["ScheduleOut"];
+            /** Time Off */
+            time_off?: components["schemas"]["EditorTimeOffOut"][];
             /**
              * Today
              * Format: date
@@ -6613,6 +6941,8 @@ export interface components {
         };
         /** ScheduleOut */
         ScheduleOut: {
+            /** Approval Note */
+            approval_note?: string | null;
             /** Archived At */
             archived_at?: string | null;
             /**
@@ -6635,6 +6965,10 @@ export interface components {
             /** Solver Run Id */
             solver_run_id?: number | null;
             status: components["schemas"]["ScheduleStatus"];
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Submitted By */
+            submitted_by?: number | null;
             /** Supersedes Id */
             supersedes_id?: number | null;
             /** Version */
@@ -6649,7 +6983,7 @@ export interface components {
          * ScheduleStatus
          * @enum {string}
          */
-        ScheduleStatus: "draft" | "published" | "archived" | "superseded";
+        ScheduleStatus: "draft" | "pending_approval" | "published" | "archived" | "superseded";
         /** SettingOut */
         SettingOut: {
             /**
@@ -8012,6 +8346,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_audit_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleAuditVerifyOut"];
+                };
+            };
+        };
+    };
+    schedule_audit_rollback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                audit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleAuditRollbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleAuditRollbackOut"];
                 };
             };
             /** @description Validation Error */
@@ -14888,6 +15277,41 @@ export interface operations {
             };
         };
     };
+    schedule_editor_bulk_cells: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditorCellsBulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditorCellsBulkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     schedule_presets_apply: {
         parameters: {
             query?: never;
@@ -14991,6 +15415,39 @@ export interface operations {
             };
         };
     };
+    schedules_bulk_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkPublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkPublishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     schedules_get: {
         parameters: {
             query?: never;
@@ -15042,6 +15499,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedules_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalActionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
                 };
             };
             /** @description Validation Error */
@@ -15362,6 +15854,41 @@ export interface operations {
             };
         };
     };
+    schedules_reject_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalActionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     schedules_solve_site_week: {
         parameters: {
             query?: never;
@@ -15386,6 +15913,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SolverRunCreateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedules_submit_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schedule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalActionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
                 };
             };
             /** @description Validation Error */
@@ -16657,6 +17219,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuedTokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    users_scopes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerScopeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    users_scopes_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerScopeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerScopeOut"];
                 };
             };
             /** @description Validation Error */

@@ -26,6 +26,7 @@ export type SwapRequest = {
 };
 
 export type Candidate = {
+  employee_id: number;
   employee_display_name: string;
   team_name: string | null;
   date: string;
