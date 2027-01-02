@@ -392,7 +392,8 @@ def _call_updater(method: str, path: str, *, timeout: float | None = None) -> di
 def _fetch_text(url: str, timeout: float) -> str:
     req = Request(url, headers={"User-Agent": "LibreSchedule-ReleaseNotes"})
     with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - computed from configured GitHub repo metadata
-        return resp.read(512 * 1024).decode("utf-8", errors="replace")
+        raw = resp.read(512 * 1024)
+    return bytes(raw).decode("utf-8", errors="replace")
 
 
 def _release_notes_from_docs(repo: str, repo_url: str, timeout: float, out: dict[str, Any]) -> bool:
