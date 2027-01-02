@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: Apache-2.0
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ScheduleWeekViewPage } from "./ScheduleWeekViewPage";
+
+const site = { id: 10, name: "Main Hospital" };
+const team = { id: 2, name: "Ward A", site_id: 10 };
+const role = { id: 3, name: "Nurse", code: "NUR" };
+const template = {
+  id: 5,
+  name: "AM",
+  code: "AM",
+  shift_block_id: 9,
+  start_time: "06:00:00",
+  end_time: "14:00:00",
+  duration_minutes: 480,
+};
+const employees = {
+  items: [
+    { id: 1, first_name: "Ada", last_name: "Lovelace", team_id: 2, role_id: 3, active: true },
+    { id: 2, first_name: "Bob", last_name: "Jones", team_id: 2, role_id: 3, active: true },
+  ],
+  total: 2,
+  page: 1,
+  page_size: 500,
+};
+const schedule = {
+  id: 77,
+  site_id: 10,
+  week_start: "2026-01-05",
+  version: 1,
+  status: "published" as const,
+  supersedes_id: null,
+  solver_run_id: null,
+  created_by: 1,
+  created_at: "2026-01-01T00:00:00Z",
+  published_by: 1,
+  published_at: "2026-01-02T00:00:00Z",
+  archived_at: null,
+  notes: null,
+};
+const assignments = [
+  {
+    id: 100,
+    schedule_id: 77,
+    employee_id: 1,
+    shift_template_id: 5,
+    date: "2026-01-05",
+    locked: false,
+    source: "manual",
+    created_by: 1,
+    updated_at: "2026-01-01T00:00:00Z",
+  },
+  {
+    id: 101,
+    schedule_id: 77,
+    employee_id: null,
+    shift_template_id: 5,
+    date: "2026-01-06",
+    locked: false,
+    source: "manual",
+    created_by: 1,
+    updated_at: "2026-01-01T00:00:00Z",
+  },
+];
+
+function ok(data: unknown) {
+  return { ok: true as const, data, response: new Response() };
+}
+function err(detail: string) {
+  return { ok: false as const, error: { detail, code: "bad" }, response: new Response() };
+}
+
+const api = vi.hoisted(() => ({
+  list: vi.fn(),
+  listAssignments: vi.fn(),
+}));
+const org = vi.hoisted(() => ({ list: vi.fn() }));
+const wf = vi.hoisted(() => ({ listEmployees: vi.fn() }));
+
+vi.mock("../api/schedules", () => ({ schedulesApi: api }));
+vi.mock("../api/org", () => ({ orgApi: org }));
+vi.mock("../api/workforce", () => ({ workforceApi: wf }));
+
+function renderView(initial = "/schedules/view?site_id=10&week_start=2026-01-05&status=published") {
+  return render(
+    <MemoryRouter initialEntries={[initial]}>
+      <Routes>
+        <Route path="/schedules/view" element={<ScheduleWeekViewPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("ScheduleWeekViewPage (WSV-1)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    org.list.mockImplementation(async (resource: string) => {
+      if (resource === "sites") return ok({ items: [site], total: 1, page: 1, page_size: 200 });
+      if (resource === "teams") return ok({ items: [team], total: 1, page: 1, page_size: 500 });
+      if (resource === "job-roles") return ok({ items: [role], total: 1, page: 1, page_size: 500 });
+      if (resource === "shift-templates") return ok({ items: [template], total: 1, page: 1, page_size: 500 });
+      return ok({ items: [], total: 0, page: 1, page_size: 200 });
+    });
+    wf.listEmployees.mockResolvedValue(ok(employees));
+    api.list.mockResolvedValue(ok({ items: [schedule], total: 1, limit: 100, offset: 0 }));
+    api.listAssignments.mockResolvedValue(ok({ items: assignments }));
+  });
+
+  afterEach(() => cleanup());
+
+  it("renders read-only weekly grid with day headers and shift cells", async () => {
+    renderView();
+    expect(await screen.findByText("Schedule view")).toBeInTheDocument();
+    // week label
+    expect(await screen.findByText(/Week of 2026-01-05/)).toBeInTheDocument();
+    // table headers: Employee + 7 days
+    const table = await screen.findByRole("table");
+    const headers = within(table).getAllByRole("columnheader");
+    expect(headers.length).toBe(8);
+    expect(headers[0]).toHaveTextContent("Employee");
+    // employee row
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(screen.getByText("#1")).toBeInTheDocument();
+    // role badge
+    expect(screen.getAllByText("Nurse").length).toBeGreaterThan(0);
+    // shift label and time range
+    expect(screen.getAllByText("AM").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("06:00–14:00").length).toBeGreaterThan(0);
+    // open shifts row distinct
+    expect(screen.getByText("Open shifts")).toBeInTheDocument();
+    expect(screen.getAllByText("Open shift (unassigned)").length).toBeGreaterThan(0);
+    // no mutating controls
+    expect(screen.queryByRole("button", { name: /publish/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /add assignment/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /remove/i })).not.toBeInTheDocument();
+  });
+
+  it("week navigation updates week_start", async () => {
+    renderView();
+    await screen.findByText("Ada Lovelace");
+    fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+    await waitFor(() => {
+      expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ week_start: "2026-01-12" }));
+    });
+  });
+
+  it("shows explicit empty state when no schedule exists", async () => {
+    api.list.mockResolvedValue(ok({ items: [], total: 0, limit: 100, offset: 0 }));
+    renderView();
+    expect(await screen.findByText("No schedule for this week")).toBeInTheDocument();
+    expect(screen.getByText(/No schedule exists/)).toBeInTheDocument();
+  });
+
+  it("shows error detail when schedule load fails", async () => {
+    api.list.mockResolvedValue(err("Boom"));
+    renderView();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Boom");
+  });
+
+  it("defaults status to published and week_start to current Monday when missing", async () => {
+    // Render with no query params
+    const now = new Date();
+    const x = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const day = x.getUTCDay() || 7;
+    if (day !== 1) x.setUTCDate(x.getUTCDate() - (day - 1));
+    const monday = x.toISOString().slice(0, 10);
+
+    render(
+      <MemoryRouter initialEntries={["/schedules/view?site_id=10"]}>
+        <Routes>
+          <Route path="/schedules/view" element={<ScheduleWeekViewPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ status: "published", week_start: monday }));
+    });
+  });
+});
