@@ -6,13 +6,19 @@ import type { EmployeeRef, ShiftTemplateRef } from "./scheduleEditorUtils";
 import {
   DEFAULT_SCHEDULE_VIEW_FILTERS,
   buildCoverageRows,
+  conflictsToParam,
   coverageToParam,
+  deriveScheduleConflicts,
   extractSolverDemandSnapshot,
   filterScheduleView,
   filtersFromSearchParams,
   filtersToSearchParams,
   hasActiveFilters,
+  isUnavailableOnDate,
+  isoWeekday,
+  parseConflictsToggle,
   parseCoverageToggle,
+  timeOffOverlapsDate,
 } from "./scheduleViewUtils";
 import { computeCoverage } from "./scheduleEditorUtils";
 
@@ -285,5 +291,125 @@ describe("coverage overlay helpers (WSV-3)", () => {
     expect(rows[0]).toMatchObject({ shortfall: 2, status: "shortfall", blockName: "AM Block" });
     expect(rows[1]).toMatchObject({ shortfall: 0, status: "ok" });
     expect(rows[2]).toMatchObject({ shortfall: null, status: "no_target", required: null, assigned: 2 });
+  });
+});
+
+describe("conflict / availability indicators (WSV-4)", () => {
+  it("parses and serializes conflicts toggle URL param", () => {
+    expect(parseConflictsToggle(null)).toBe(false);
+    expect(parseConflictsToggle("0")).toBe(false);
+    expect(parseConflictsToggle("1")).toBe(true);
+    expect(parseConflictsToggle("true")).toBe(true);
+    expect(conflictsToParam(false)).toBeNull();
+    expect(conflictsToParam(true)).toBe("1");
+  });
+
+  it("detects approved time-off overlap (AC-WSV-4.1)", () => {
+    const asg: ScheduleAssignment[] = [
+      a({ id: 1, employee_id: 1, shift_template_id: 5, date: "2026-01-05" }),
+      a({ id: 2, employee_id: 1, shift_template_id: 5, date: "2026-01-07" }),
+      a({ id: 3, employee_id: 2, shift_template_id: 5, date: "2026-01-05" }),
+    ];
+    const res = deriveScheduleConflicts({
+      assignments: asg,
+      timeOff: [
+        { employee_id: 1, start_date: "2026-01-05", end_date: "2026-01-06", status: "approved" },
+        { employee_id: 2, start_date: "2026-01-05", end_date: "2026-01-05", status: "pending" }, // not approved
+      ],
+      availabilityRules: [],
+      availabilityOverrides: [],
+      templatesById: templates,
+    });
+    expect(timeOffOverlapsDate({ employee_id: 1, start_date: "2026-01-05", end_date: "2026-01-06", status: "approved" }, "2026-01-05")).toBe(true);
+    expect(timeOffOverlapsDate({ employee_id: 1, start_date: "2026-01-05", end_date: "2026-01-06", status: "approved" }, "2026-01-07")).toBe(false);
+
+    const day5 = res.byCell.get("1|2026-01-05") ?? [];
+    expect(day5.some((i) => i.kind === "time_off" && i.label === "Approved time off")).toBe(true);
+    expect(day5.find((i) => i.kind === "time_off")?.detail).toContain("2026-01-05");
+
+    // no overlap on 2026-01-07
+    expect((res.byCell.get("1|2026-01-07") ?? []).some((i) => i.kind === "time_off")).toBe(false);
+    // pending time off is not flagged
+    expect((res.byCell.get("2|2026-01-05") ?? []).some((i) => i.kind === "time_off")).toBe(false);
+  });
+
+  it("flags unavailable from B08 rule/override when availability data is available (AC-WSV-4.2)", () => {
+    // 2026-01-05 is a Monday (weekday 1)
+    expect(isoWeekday("2026-01-05")).toBe(1);
+
+    const asg: ScheduleAssignment[] = [
+      a({ id: 10, employee_id: 1, shift_template_id: 5, date: "2026-01-05" }), // Monday
+      a({ id: 11, employee_id: 2, shift_template_id: 5, date: "2026-01-05" }),
+      a({ id: 12, employee_id: 3, shift_template_id: 5, date: "2026-01-06" }), // Tuesday, override makes available
+    ];
+
+    const res = deriveScheduleConflicts({
+      assignments: asg,
+      timeOff: [],
+      availabilityRules: [
+        { employee_id: 1, weekday: 1, kind: "unavailable", start_time: null, end_time: null }, // Mon unavailable
+        { employee_id: 2, weekday: 1, kind: "available", start_time: null, end_time: null },
+        { employee_id: 3, weekday: 2, kind: "unavailable", start_time: null, end_time: null }, // Tue unavailable by rule
+      ],
+      availabilityOverrides: [
+        // override makes employee 3 available on that Tuesday (takes precedence)
+        { employee_id: 3, date: "2026-01-06", kind: "available", start_time: null, end_time: null },
+      ],
+      templatesById: templates,
+    });
+
+    expect(res.availabilityStatus).toBe("ok");
+    expect((res.byCell.get("1|2026-01-05") ?? []).some((i) => i.kind === "unavailable" && i.label === "Unavailable")).toBe(true);
+    // employee 2 has an available rule, not unavailable
+    expect((res.byCell.get("2|2026-01-05") ?? []).some((i) => i.kind === "unavailable")).toBe(false);
+    // employee 3 has unavailable rule but available override takes precedence
+    expect((res.byCell.get("3|2026-01-06") ?? []).some((i) => i.kind === "unavailable")).toBe(false);
+
+    // direct helper check
+    expect(isUnavailableOnDate({
+      employeeId: 1,
+      date: "2026-01-05",
+      rules: [{ employee_id: 1, weekday: 1, kind: "unavailable", start_time: null, end_time: null }],
+      overrides: [],
+      shiftStart: "07:00",
+      shiftEnd: "15:00",
+    })).toBe(true);
+  });
+
+  it("flags double-booking within loaded schedule (AC-WSV-4.3)", () => {
+    const asg: ScheduleAssignment[] = [
+      a({ id: 20, employee_id: 1, shift_template_id: 5, date: "2026-01-05" }),
+      a({ id: 21, employee_id: 1, shift_template_id: 6, date: "2026-01-05" }), // double-booked
+      a({ id: 22, employee_id: 1, shift_template_id: 5, date: "2026-01-06" }), // single
+      a({ id: 23, employee_id: null, shift_template_id: 5, date: "2026-01-05" }), // open shift ignored
+    ];
+    const res = deriveScheduleConflicts({
+      assignments: asg,
+      timeOff: [],
+      availabilityRules: [],
+      availabilityOverrides: [],
+      templatesById: templates,
+    });
+    const day5 = res.byCell.get("1|2026-01-05") ?? [];
+    expect(day5.some((i) => i.kind === "double_booking" && i.label === "Conflict")).toBe(true);
+    expect(day5.find((i) => i.kind === "double_booking")?.detail).toMatch(/2 assignments/);
+
+    expect((res.byCell.get("1|2026-01-06") ?? []).some((i) => i.kind === "double_booking")).toBe(false);
+  });
+
+  it("reports availability not available when data cannot be loaded (AC-WSV-4.2)", () => {
+    const asg: ScheduleAssignment[] = [
+      a({ id: 30, employee_id: 1, shift_template_id: 5, date: "2026-01-05" }),
+    ];
+    const res = deriveScheduleConflicts({
+      assignments: asg,
+      timeOff: [],
+      availabilityRules: null,
+      availabilityOverrides: null,
+      templatesById: templates,
+    });
+    expect(res.availabilityStatus).toBe("unavailable");
+    // no false "unavailable" indicator from missing data
+    expect((res.byCell.get("1|2026-01-05") ?? []).some((i) => i.kind === "unavailable")).toBe(false);
   });
 });

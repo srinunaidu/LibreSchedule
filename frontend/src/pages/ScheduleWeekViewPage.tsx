@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { demandApi, type DemandRow } from "../api/demand";
+import { availabilityApi } from "../api/availability";
 import { orgApi } from "../api/org";
-import { schedulesApi, type Schedule, type ScheduleAssignment, type SolverRun } from "../api/schedules";
+import { schedulesApi, type Schedule, type ScheduleAssignment, type SolverRun, type TimeOffRequest } from "../api/schedules";
 import { workforceApi } from "../api/workforce";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
@@ -25,7 +26,9 @@ import {
 } from "./scheduleEditorUtils";
 import {
   buildCoverageRows,
+  conflictsToParam,
   coverageToParam,
+  deriveScheduleConflicts,
   employeeRoleId,
   extractSolverDemandSnapshot,
   filterScheduleView,
@@ -33,8 +36,11 @@ import {
   filtersToSearchParams,
   hasActiveFilters,
   normalizeAssignmentStatus,
+  parseConflictsToggle,
   parseCoverageToggle,
   parsePositiveInt,
+  type AvailabilityOverrideRef,
+  type AvailabilityRuleRef,
   type ScheduleViewFilters,
 } from "./scheduleViewUtils";
 
@@ -109,6 +115,7 @@ export function ScheduleWeekViewPage() {
   const teamId = searchParams.get("team_id") ?? "";
   const status = searchParams.get("status") || "published";
   const showCoverage = parseCoverageToggle(searchParams.get("show_coverage"));
+  const showConflicts = parseConflictsToggle(searchParams.get("show_conflicts"));
 
   const filters = useMemo<ScheduleViewFilters>(() => filtersFromSearchParams(searchParams), [searchParams]);
 
@@ -136,6 +143,12 @@ export function ScheduleWeekViewPage() {
   const [demandRows, setDemandRows] = useState<DemandRef[]>([]);
   const [coverageLoading, setCoverageLoading] = useState(false);
   const [coverageError, setCoverageError] = useState<string | null>(null);
+  // WSV-4 conflict/availability indicators (read-only, loaded only when toggle is on)
+  const [timeOffRequests, setTimeOffRequests] = useState<TimeOffRequest[]>([]);
+  const [availabilityRules, setAvailabilityRules] = useState<AvailabilityRuleRef[] | null>(null);
+  const [availabilityOverrides, setAvailabilityOverrides] = useState<AvailabilityOverrideRef[] | null>(null);
+  const [conflictsLoading, setConflictsLoading] = useState(false);
+  const [conflictsError, setConflictsError] = useState<string | null>(null);
 
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
 
@@ -351,6 +364,7 @@ export function ScheduleWeekViewPage() {
     return () => { cancelled = true; };
   }, [bootstrapped, showCoverage, siteId, schedule?.id, weekStart, teamId, filters.roleId, schedule]);
 
+
   const templatesById = useMemo(() => {
     const m = new Map<number, ShiftTemplateRef>();
     for (const t of templates) m.set(Number(t.id), t);
@@ -374,6 +388,117 @@ export function ScheduleWeekViewPage() {
     if (teamId) rows = rows.filter((e) => String(e.team_id ?? "") === String(teamId));
     return [...rows].sort((a, b) => employeeName(a).localeCompare(employeeName(b)) || a.id - b.id);
   }, [employees, teamId]);
+
+  // WSV-4: load time-off + availability when conflicts toggle is on.
+  useEffect(() => {
+    if (!bootstrapped || !showConflicts || !siteId) {
+      if (!showConflicts) {
+        setConflictsError(null);
+        setConflictsLoading(false);
+        // Keep last loaded data out of the way? leave as-is; indicator computation will be gated by toggle.
+      }
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setConflictsLoading(true);
+      setConflictsError(null);
+
+      const weekEnd = addDays(weekStart, 6);
+      const timeOffRes = await schedulesApi.listTimeOffRequests({
+        status: "approved",
+        site_id: Number(siteId),
+        from: weekStart,
+        to: weekEnd,
+        page: 1,
+        page_size: 200,
+      });
+
+      if (cancelled) return;
+      if (timeOffRes.ok) {
+        const items = (timeOffRes.data as unknown as { items?: TimeOffRequest[] }).items ?? [];
+        setTimeOffRequests(items as TimeOffRequest[]);
+      } else {
+        setTimeOffRequests([]);
+        setConflictsError(timeOffRes.error.detail ?? strings.scheduleView.conflictsLoadError);
+      }
+
+      // Availability: per-employee endpoints (B08). Load for scoped employees (site/team scope).
+      const empIds = [...new Set(scopedEmployees.map((e) => e.id))].filter((n) => Number.isFinite(n) && n > 0);
+      if (empIds.length === 0) {
+        setAvailabilityRules([]);
+        setAvailabilityOverrides([]);
+        setConflictsLoading(false);
+        return;
+      }
+
+      const MAX_EMPLOYEES = 200;
+      const ids = empIds.slice(0, MAX_EMPLOYEES);
+      try {
+        const results = await Promise.all(ids.map(async (id) => {
+          const [rulesRes, overridesRes] = await Promise.all([
+            availabilityApi.listRules(id),
+            availabilityApi.listOverrides(id),
+          ]);
+          return { id, rulesRes, overridesRes };
+        }));
+        if (cancelled) return;
+
+        let anyFailed = false;
+        const rules: AvailabilityRuleRef[] = [];
+        const overrides: AvailabilityOverrideRef[] = [];
+        for (const r of results) {
+          if (r.rulesRes.ok) {
+            const items = Array.isArray(r.rulesRes.data) ? r.rulesRes.data : ((r.rulesRes.data as unknown as { items?: unknown[] })?.items ?? []);
+            for (const it of items as Array<Record<string, unknown>>) {
+              rules.push({
+                employee_id: Number(it.employee_id ?? r.id),
+                weekday: Number(it.weekday ?? 0),
+                kind: String(it.kind ?? ""),
+                start_time: (it.start_time as string | null) ?? null,
+                end_time: (it.end_time as string | null) ?? null,
+              });
+            }
+          } else {
+            anyFailed = true;
+          }
+          if (r.overridesRes.ok) {
+            const items = Array.isArray(r.overridesRes.data) ? r.overridesRes.data : ((r.overridesRes.data as unknown as { items?: unknown[] })?.items ?? []);
+            for (const it of items as Array<Record<string, unknown>>) {
+              overrides.push({
+                employee_id: Number(it.employee_id ?? r.id),
+                date: String(it.date ?? ""),
+                kind: String(it.kind ?? ""),
+                start_time: (it.start_time as string | null) ?? null,
+                end_time: (it.end_time as string | null) ?? null,
+              });
+            }
+          } else {
+            anyFailed = true;
+          }
+        }
+
+        if (anyFailed) {
+          // Do not claim availability is known when data couldn't be loaded.
+          setAvailabilityRules(null);
+          setAvailabilityOverrides(null);
+          setConflictsError((prev) => prev ?? strings.scheduleView.availabilityNotAvailable);
+        } else {
+          setAvailabilityRules(rules);
+          setAvailabilityOverrides(overrides);
+        }
+      } catch {
+        if (cancelled) return;
+        setAvailabilityRules(null);
+        setAvailabilityOverrides(null);
+        setConflictsError((prev) => prev ?? strings.scheduleView.availabilityNotAvailable);
+      }
+
+      if (!cancelled) setConflictsLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [bootstrapped, showConflicts, siteId, weekStart, teamId, scopedEmployees]);
+
 
   // Apply WSV-2 filters (client-side, no mutating calls).
   const filteredView = useMemo(() => {
@@ -453,6 +578,18 @@ export function ScheduleWeekViewPage() {
     [coverage.cells, blockNames],
   );
 
+  const conflicts = useMemo(() => {
+    if (!showConflicts) return null;
+    return deriveScheduleConflicts({
+      assignments,
+      timeOff: timeOffRequests,
+      availabilityRules,
+      availabilityOverrides,
+      templatesById,
+      visibleEmployeeIds: null,
+    });
+  }, [showConflicts, assignments, timeOffRequests, availabilityRules, availabilityOverrides, templatesById]);
+
   const legendTemplates = useMemo(() => {
     const seen = new Set<number>();
     const out: ShiftTemplateRef[] = [];
@@ -475,7 +612,7 @@ export function ScheduleWeekViewPage() {
 
   const siteName = sites.find((s) => String(s.id) === String(siteId))?.name;
 
-  function renderCell(as: ScheduleAssignment[]) {
+  function renderCell(as: ScheduleAssignment[], indicators: Array<{ kind: string; label: string; detail: string }> = []) {
     if (as.length === 0) return <span className="ls-sv-empty">—</span>;
     return (
       <div className="ls-sv-cellstack">
@@ -500,6 +637,22 @@ export function ScheduleWeekViewPage() {
             </div>
           );
         })}
+        {indicators.length > 0 ? (
+          <div className="ls-sv-indicators" aria-label={strings.scheduleView.conflictIndicators}>
+            {indicators.map((ind, idx) => (
+              <div
+                key={`${ind.kind}-${idx}`}
+                className={`ls-sv-indicator ls-sv-indicator--${ind.kind}`}
+                title={ind.detail}
+              >
+                <span className="ls-sv-indicator__icon" aria-hidden="true">
+                  {ind.kind === "time_off" ? "⛔" : ind.kind === "unavailable" ? "◌" : "⚠"}
+                </span>
+                <span className="ls-sv-indicator__label">{ind.label}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -747,6 +900,23 @@ export function ScheduleWeekViewPage() {
               />
               <span>{strings.scheduleView.showCoverage}</span>
             </label>
+            <label className="ls-checkbox-label" htmlFor="sv-show-conflicts">
+              <input
+                id="sv-show-conflicts"
+                type="checkbox"
+                checked={showConflicts}
+                onChange={(e) => {
+                  const next = new URLSearchParams(searchParamsRef.current);
+                  const v = conflictsToParam(e.target.checked);
+                  if (v) next.set("show_conflicts", v);
+                  else next.delete("show_conflicts");
+                  if (!next.get("week_start")) next.set("week_start", todayMonday);
+                  if (!next.get("status")) next.set("status", "published");
+                  setSearchParams(next, { replace: true });
+                }}
+              />
+              <span>{strings.scheduleView.showConflicts}</span>
+            </label>
           </div>
 
           {activeFilterChips.length > 0 ? (
@@ -768,6 +938,19 @@ export function ScheduleWeekViewPage() {
             </div>
           ) : null}
         </div>
+
+        {showConflicts ? (
+          <div className="ls-sv-conflicts-status" aria-live="polite">
+            {conflictsLoading ? <span className="ls-muted">{strings.scheduleView.conflictsLoading}</span> : null}
+            {conflictsError ? <Alert kind="warning">{conflictsError}</Alert> : null}
+            {!conflictsLoading && conflicts?.availabilityStatus === "unavailable" ? (
+              <div className="ls-sv-conflicts-note" role="status">
+                <span aria-hidden="true">⚠ </span>
+                <span>{strings.scheduleView.availabilityNotAvailable}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="ls-sv-meta" aria-live="polite">
           <span className="ls-sv-meta__item">
@@ -845,9 +1028,10 @@ export function ScheduleWeekViewPage() {
                       </th>
                       {days.map((d) => {
                         const as = (assignmentsByEmpDay.get(`${emp.id}|${d}`) ?? []).filter((a) => a.employee_id !== null);
+                        const indicators = showConflicts && conflicts ? (conflicts.byCell.get(`${emp.id}|${d}`) ?? []) : [];
                         return (
                           <td key={d} className="ls-sv-cell">
-                            {renderCell(as)}
+                            {renderCell(as, indicators)}
                           </td>
                         );
                       })}

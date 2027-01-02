@@ -319,3 +319,213 @@ export function buildCoverageRows(args: {
     };
   });
 }
+
+// ── WSV-4 conflict / availability indicators (read-only) ─────────────────────
+
+export type TimeOffRef = {
+  employee_id: number;
+  start_date: string;
+  end_date: string;
+  status: string;
+};
+
+export type AvailabilityRuleRef = {
+  employee_id: number;
+  weekday: number; // 1=Mon .. 7=Sun
+  kind: string; // "available" | "unavailable"
+  start_time?: string | null;
+  end_time?: string | null;
+};
+
+export type AvailabilityOverrideRef = {
+  employee_id: number;
+  date: string; // YYYY-MM-DD
+  kind: string; // "available" | "unavailable"
+  start_time?: string | null;
+  end_time?: string | null;
+};
+
+export type ConflictIndicatorKind = "time_off" | "unavailable" | "double_booking";
+
+export type ConflictIndicator = {
+  kind: ConflictIndicatorKind;
+  /** Stable, user-visible label (icon text). */
+  label: string;
+  /** Tooltip / detail text. */
+  detail: string;
+};
+
+export type ScheduleConflictsResult = {
+  /** key: `${employeeId}|${date}` */
+  byCell: Map<string, ConflictIndicator[]>;
+  /** Whether availability data was loaded successfully. */
+  availabilityStatus: "ok" | "unavailable";
+};
+
+export function parseConflictsToggle(value: string | null | undefined): boolean {
+  return value === "1" || value === "true";
+}
+
+export function conflictsToParam(value: boolean): string | null {
+  return value ? "1" : null;
+}
+
+export function isoWeekday(iso: string): number {
+  const day = new Date(iso + "T00:00:00Z").getUTCDay(); // 0 Sun .. 6 Sat
+  return day === 0 ? 7 : day;
+}
+
+function toMin(t: string | null | undefined): number | null {
+  if (typeof t !== "string") return null;
+  const m = t.match(/^(\d{2}):(\d{2})/);
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+  return hh * 60 + mm;
+}
+
+function windowsOverlap(
+  aStart: string | null | undefined,
+  aEnd: string | null | undefined,
+  bStart: string | null | undefined,
+  bEnd: string | null | undefined,
+): boolean {
+  const as = toMin(aStart);
+  const ae = toMin(aEnd);
+  const bs = toMin(bStart);
+  const be = toMin(bEnd);
+  // null/invalid means full-day / unknown window => treat as overlapping (conservative).
+  if (as == null || ae == null || bs == null || be == null) return true;
+  return !(ae <= bs || be <= as);
+}
+
+function normKind(kind: unknown): string {
+  return typeof kind === "string" ? kind.toLowerCase() : "";
+}
+
+function isApprovedTimeOff(t: TimeOffRef): boolean {
+  return normKind(t.status) === "approved";
+}
+
+export function timeOffOverlapsDate(t: TimeOffRef, date: string): boolean {
+  return isApprovedTimeOff(t) && t.start_date <= date && date <= t.end_date;
+}
+
+/**
+ * Determine if an employee is marked unavailable on `date` per B08 rules/overrides.
+ * - Date overrides take precedence over weekday rules.
+ * - An unavailable window that overlaps the shift window (or is full-day) counts.
+ * - If shift window is unknown, any unavailable window on that day counts.
+ */
+export function isUnavailableOnDate(args: {
+  employeeId: number;
+  date: string;
+  rules: AvailabilityRuleRef[];
+  overrides: AvailabilityOverrideRef[];
+  shiftStart?: string | null;
+  shiftEnd?: string | null;
+}): boolean {
+  const { employeeId, date, rules, overrides, shiftStart, shiftEnd } = args;
+  const dayOverrides = overrides.filter((o) => o.employee_id === employeeId && o.date === date);
+  if (dayOverrides.length > 0) {
+    // Overrides take precedence. If any unavailable override overlaps the shift => unavailable.
+    // If there are only "available" overrides, do not treat as unavailable.
+    const unav = dayOverrides.filter((o) => normKind(o.kind) === "unavailable");
+    if (unav.some((o) => windowsOverlap(o.start_time, o.end_time, shiftStart, shiftEnd))) return true;
+    // Overrides exist but none mark unavailable (or they don't overlap) => not unavailable by override.
+    return false;
+  }
+
+  const weekday = isoWeekday(date);
+  const dayRules = rules.filter((r) => r.employee_id === employeeId && Number(r.weekday) === weekday);
+  const unavRules = dayRules.filter((r) => normKind(r.kind) === "unavailable");
+  return unavRules.some((r) => windowsOverlap(r.start_time, r.end_time, shiftStart, shiftEnd));
+}
+
+export function deriveScheduleConflicts(args: {
+  /** All loaded assignments for the schedule (unfiltered) so double-booking is detected reliably. */
+  assignments: ScheduleAssignment[];
+  timeOff: TimeOffRef[];
+  availabilityRules: AvailabilityRuleRef[] | null;
+  availabilityOverrides: AvailabilityOverrideRef[] | null;
+  templatesById: Map<number, ShiftTemplateRef>;
+  /** When provided, limit output to these employee ids (still detect conflicts from loaded assignments). */
+  visibleEmployeeIds?: Set<number> | null;
+}): ScheduleConflictsResult {
+  const { assignments, timeOff, availabilityRules, availabilityOverrides, templatesById, visibleEmployeeIds } = args;
+  const byCell = new Map<string, ConflictIndicator[]>();
+  const availabilityStatus: ScheduleConflictsResult["availabilityStatus"] =
+    availabilityRules === null || availabilityOverrides === null ? "unavailable" : "ok";
+
+  const push = (employeeId: number, date: string, indicator: ConflictIndicator) => {
+    if (visibleEmployeeIds && !visibleEmployeeIds.has(employeeId)) return;
+    const key = `${employeeId}|${date}`;
+    const arr = byCell.get(key) ?? [];
+    // de-dupe by kind+detail
+    if (!arr.some((x) => x.kind === indicator.kind && x.detail === indicator.detail)) arr.push(indicator);
+    byCell.set(key, arr);
+  };
+
+  // Double-booking: same employee assigned more than once on same date within loaded schedule.
+  const counts = new Map<string, number>();
+  for (const a of assignments) {
+    if (a.employee_id === null) continue;
+    const key = `${a.employee_id}|${a.date}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const [key, count] of counts.entries()) {
+    if (count <= 1) continue;
+    const [empStr, date] = key.split("|");
+    const employeeId = Number(empStr);
+    push(employeeId, date, {
+      kind: "double_booking",
+      label: "Conflict",
+      detail: `Double-booked: ${count} assignments on ${date}`,
+    });
+  }
+
+  // Time-off overlap (approved).
+  for (const a of assignments) {
+    if (a.employee_id === null) continue;
+    const match = timeOff.find((t) => t.employee_id === a.employee_id && timeOffOverlapsDate(t, a.date));
+    if (match) {
+      push(a.employee_id, a.date, {
+        kind: "time_off",
+        label: "Approved time off",
+        detail: `Approved time off (${match.start_date}–${match.end_date})`,
+      });
+    }
+  }
+
+  // Availability (only when data is available).
+  if (availabilityRules !== null && availabilityOverrides !== null) {
+    for (const a of assignments) {
+      if (a.employee_id === null) continue;
+      const t = templatesById.get(a.shift_template_id);
+      const unavailable = isUnavailableOnDate({
+        employeeId: a.employee_id,
+        date: a.date,
+        rules: availabilityRules,
+        overrides: availabilityOverrides,
+        shiftStart: t?.start_time ?? null,
+        shiftEnd: t?.end_time ?? null,
+      });
+      if (unavailable) {
+        push(a.employee_id, a.date, {
+          kind: "unavailable",
+          label: "Unavailable",
+          detail: "Marked unavailable by availability rule/override",
+        });
+      }
+    }
+  }
+
+  // Stable ordering of indicators per cell.
+  const order: Record<ConflictIndicatorKind, number> = { double_booking: 0, time_off: 1, unavailable: 2 };
+  for (const arr of byCell.values()) {
+    arr.sort((a, b) => (order[a.kind] - order[b.kind]) || a.label.localeCompare(b.label));
+  }
+
+  return { byCell, availabilityStatus };
+}
