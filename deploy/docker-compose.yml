@@ -60,6 +60,12 @@ services:
       SMTP_FROM: ${SMTP_FROM:-noreply@example.invalid}
       SMTP_TLS: ${SMTP_TLS:-true}
       SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-10}
+      UPDATE_APPLY_ENABLED: ${UPDATE_APPLY_ENABLED:-false}
+      UPDATER_URL: ${UPDATER_URL:-http://127.0.0.1:9123}
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      UPDATE_APPLY_TIMEOUT_SECONDS: ${UPDATE_APPLY_TIMEOUT_SECONDS:-300}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy

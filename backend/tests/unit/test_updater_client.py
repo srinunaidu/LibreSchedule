@@ -18,6 +18,11 @@ def test_call_updater_rejects_non_localhost(monkeypatch: pytest.MonkeyPatch) -> 
         system_ops._updater_url("/status")
 
 
+def test_call_updater_allows_docker_host_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "updater_url", "http://host.docker.internal:9123")
+    assert system_ops._updater_url("/status") == "http://host.docker.internal:9123/status"
+
+
 def test_call_updater_sends_token_only_to_localhost(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "updater_url", "http://127.0.0.1:9123")
     monkeypatch.setattr(get_settings(), "updater_token", "secret-token")

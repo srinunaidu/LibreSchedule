@@ -198,8 +198,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    if BIND not in {"127.0.0.1", "localhost", "::1"}:
-        raise SystemExit("UPDATER_BIND must be localhost")
+    import ipaddress
+
+    bind_ok = BIND in {"127.0.0.1", "localhost", "::1"}
+    if not bind_ok:
+        try:
+            addr = ipaddress.ip_address(BIND)
+            # Allow an explicit Docker host-gateway/private address; never 0.0.0.0.
+            bind_ok = bool(addr.is_private and not addr.is_unspecified and not addr.is_multicast)
+        except ValueError:
+            bind_ok = False
+    if not bind_ok:
+        raise SystemExit("UPDATER_BIND must be loopback or an explicit private address")
     if not TOKEN:
         raise SystemExit("UPDATE_TOKEN is required")
     server = ThreadingHTTPServer((BIND, PORT), Handler)

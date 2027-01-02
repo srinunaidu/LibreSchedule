@@ -311,13 +311,13 @@ def _updater_headers() -> dict[str, str]:
 
 def _updater_url(path: str) -> str:
     base = (get_settings().updater_url or "http://127.0.0.1:9123").rstrip("/")
-    # Safety: only allow localhost/loopback targets.
+    # Safety: only allow loopback or Docker's explicit host-gateway alias.
     from urllib.parse import urlparse
 
     parsed = urlparse(base)
     host = (parsed.hostname or "").lower()
-    if host not in {"127.0.0.1", "localhost", "::1"}:
-        raise RuntimeError("updater_url must be localhost")
+    if host not in {"127.0.0.1", "localhost", "::1", "host.docker.internal"}:
+        raise RuntimeError("updater_url must be loopback or host.docker.internal")
     if parsed.scheme not in {"http", "https"}:
         raise RuntimeError("updater_url scheme not allowed")
     return f"{base}{path}"
