@@ -33,7 +33,7 @@ Tier 1. Admin-only portal action triggers a **host-side** updater on the VPS. Th
    UPDATER_TOKEN=<same token as UPDATE_TOKEN>
    UPDATE_APPLY_TIMEOUT_SECONDS=300
    ```
-   `deploy/docker-compose.yml` passes these variables to the API container and adds `host.docker.internal:host-gateway`.
+   `deploy/docker-compose.yml` passes these variables to the API and worker containers and adds `host.docker.internal:host-gateway`. The worker container executes the update job, so it needs the same access as the API.
    - **Host-network app:** use `UPDATER_URL=http://127.0.0.1:9123` and keep `UPDATER_BIND=127.0.0.1`.
    - **Docker bridge app (default compose):** set `UPDATER_BIND=172.17.0.1` in `/etc/libreschedule/updater.env`, restrict port 9123 in the host firewall to the Docker network subnet (`sudo ufw allow from 172.18.0.0/16 to any port 9123 proto tcp` — verify your compose subnet), restart the updater, and set `UPDATER_URL=http://host.docker.internal:9123` in the app env. Never bind the updater to `0.0.0.0` or expose port 9123 publicly.
 

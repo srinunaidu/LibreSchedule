@@ -103,6 +103,12 @@ services:
       JOB_CANCEL_GRACE_SECONDS: ${JOB_CANCEL_GRACE_SECONDS:-15}
       WORKER_ID: ${WORKER_ID:-}
       WORKER_HEARTBEAT_FILE: /tmp/libreschedule-worker-heartbeat
+      UPDATE_APPLY_ENABLED: ${UPDATE_APPLY_ENABLED:-false}
+      UPDATER_URL: ${UPDATER_URL:-http://127.0.0.1:9123}
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      UPDATE_APPLY_TIMEOUT_SECONDS: ${UPDATE_APPLY_TIMEOUT_SECONDS:-300}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
