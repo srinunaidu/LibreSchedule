@@ -413,6 +413,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backups/{backup_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a verified backup (Admin only; destructive, explicit confirmation) */
+        post: operations["backups_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{backup_id}/restore-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview a backup restore and compatibility (Admin only) */
+        get: operations["backups_restore_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{backup_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify a backup's files and checksums (Admin only) */
+        get: operations["backups_verify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/apply": {
         parameters: {
             query?: never;
@@ -3288,6 +3339,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/bulk-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a bulk action to users (Admin) */
+        post: operations["users_bulk_actions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{user_id}": {
         parameters: {
             query?: never;
@@ -3619,6 +3687,55 @@ export interface components {
             /** Items */
             items: components["schemas"]["BackupDetail"][];
         };
+        /** BackupRestoreIn */
+        BackupRestoreIn: {
+            /**
+             * Acknowledge Data Loss
+             * @default false
+             */
+            acknowledge_data_loss: boolean;
+            /** Confirm Backup Id */
+            confirm_backup_id: string;
+            /** Confirm Phrase */
+            confirm_phrase: string;
+        };
+        /** BackupRestorePreviewOut */
+        BackupRestorePreviewOut: {
+            backup: components["schemas"]["BackupDetail"];
+            /** Backup Id */
+            backup_id: string;
+            /** Can Restore */
+            can_restore: boolean;
+            compatibility: components["schemas"]["RestoreCompatibilityOut"];
+            current: components["schemas"]["RestoreCurrentStateOut"];
+            impact: components["schemas"]["RestoreImpactOut"];
+            requires: components["schemas"]["RestoreRequiresOut"];
+            verification: components["schemas"]["BackupVerifyOut"];
+            /** Warnings */
+            warnings?: string[];
+        };
+        /** BackupVerifyFileOut */
+        BackupVerifyFileOut: {
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes?: number | null;
+        };
+        /** BackupVerifyOut */
+        BackupVerifyOut: {
+            /** Backup Id */
+            backup_id: string;
+            /** Checksum Status */
+            checksum_status: string;
+            /** Files */
+            files?: components["schemas"]["BackupVerifyFileOut"][];
+            /** Manifest Ok */
+            manifest_ok: boolean;
+            /** Missing Files */
+            missing_files?: string[];
+            /** Verified */
+            verified: boolean;
+        };
         /** Body_imports_upload */
         Body_imports_upload: {
             /**
@@ -3685,6 +3802,18 @@ export interface components {
             ok: boolean;
             /** Status */
             status?: string | null;
+        };
+        /** BulkUserActionRequest */
+        BulkUserActionRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "activate" | "deactivate" | "set_role";
+            /** Role Code */
+            role_code?: string | null;
+            /** User Ids */
+            user_ids: number[];
         };
         /** CandidateOut */
         CandidateOut: {
@@ -3787,6 +3916,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Employee Id */
+            employee_id?: number | null;
             /** Password */
             password?: string | null;
             /** Role Code */
@@ -5508,6 +5639,52 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** RestoreCompatibilityOut */
+        RestoreCompatibilityOut: {
+            /** App Version Matches */
+            app_version_matches: boolean;
+            /** Backup App Version */
+            backup_app_version?: string | null;
+            /** Backup Db Revision */
+            backup_db_revision?: string | null;
+            /** Current App Version */
+            current_app_version?: string | null;
+            /** Current Db Revision */
+            current_db_revision?: string | null;
+            /** Revision Matches */
+            revision_matches: boolean;
+        };
+        /** RestoreCurrentStateOut */
+        RestoreCurrentStateOut: {
+            /** App Version */
+            app_version?: string | null;
+            /** Db Revision */
+            db_revision?: string | null;
+            /** Maintenance Mode */
+            maintenance_mode: boolean;
+            /** Row Counts */
+            row_counts?: {
+                [key: string]: number;
+            };
+        };
+        /** RestoreImpactOut */
+        RestoreImpactOut: {
+            /** Backup Row Counts */
+            backup_row_counts?: {
+                [key: string]: unknown;
+            };
+            /** Current Row Counts */
+            current_row_counts?: {
+                [key: string]: number;
+            };
+        };
+        /** RestoreRequiresOut */
+        RestoreRequiresOut: {
+            /** Confirmation Phrase */
+            confirmation_phrase: string;
+            /** Maintenance Mode */
+            maintenance_mode: boolean;
+        };
         /** ScheduleIn */
         ScheduleIn: {
             /** Notes */
@@ -6319,6 +6496,8 @@ export interface components {
             active?: boolean | null;
             /** Display Name */
             display_name?: string | null;
+            /** Employee Id */
+            employee_id?: number | null;
             /** Role Code */
             role_code?: string | null;
         };
@@ -7228,6 +7407,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRestoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_restore_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestorePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupVerifyOut"];
                 };
             };
             /** @description Validation Error */
@@ -14298,6 +14574,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    users_bulk_actions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkUserActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

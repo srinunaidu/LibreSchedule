@@ -331,7 +331,7 @@ def admin_announcements_list(
     stmt = select(Announcement)
     if not include_archived:
         stmt = stmt.where(Announcement.archived_at.is_(None))
-    rows = list(
+    rows: list[Announcement] = list(
         db.scalars(stmt.order_by(Announcement.created_at.desc(), Announcement.id.desc())).all()
     )
     return AnnouncementListOut(

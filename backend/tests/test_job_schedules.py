@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 from libreschedule.errors import ProblemError
+from libreschedule.models import JobSchedule
 from libreschedule.services.job_schedules import (
     SCHEDULE_KINDS,
     compute_next_run,
@@ -66,11 +67,15 @@ def test_cron_next_run_is_deterministic() -> None:
 
 
 def test_compute_next_run_interval() -> None:
-    class S:
-        schedule_type = "interval"
-        interval_minutes = 15
-        cron_expr = None
-        timezone = "UTC"
+    sched = JobSchedule(
+        name="t",
+        kind="forecast.run",
+        schedule_type="interval",
+        interval_minutes=15,
+        cron_expr=None,
+        timezone="UTC",
+        misfire_policy="skip",
+    )
 
     after = datetime(2026, 1, 2, 0, 0, tzinfo=UTC)
-    assert compute_next_run(S(), after=after) == datetime(2026, 1, 2, 0, 15, tzinfo=UTC)
+    assert compute_next_run(sched, after=after) == datetime(2026, 1, 2, 0, 15, tzinfo=UTC)

@@ -2,7 +2,7 @@
 """Job schedules (V06-S5).
 
 Revision ID: 0019_job_schedules
-Revises: 0018_demand_templates
+Revises: 0019_admin_features
 Create Date: 2026-01-02
 """
 
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0019_job_schedules"
-down_revision: str | None = "0018_demand_templates"
+down_revision: str | None = "0019_admin_features"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

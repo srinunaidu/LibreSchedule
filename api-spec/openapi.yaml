@@ -461,6 +461,104 @@ components:
       - items
       title: BackupListOut
       type: object
+    BackupRestoreIn:
+      properties:
+        acknowledge_data_loss:
+          default: false
+          title: Acknowledge Data Loss
+          type: boolean
+        confirm_backup_id:
+          title: Confirm Backup Id
+          type: string
+        confirm_phrase:
+          title: Confirm Phrase
+          type: string
+      required:
+      - confirm_backup_id
+      - confirm_phrase
+      title: BackupRestoreIn
+      type: object
+    BackupRestorePreviewOut:
+      properties:
+        backup:
+          $ref: '#/components/schemas/BackupDetail'
+        backup_id:
+          title: Backup Id
+          type: string
+        can_restore:
+          title: Can Restore
+          type: boolean
+        compatibility:
+          $ref: '#/components/schemas/RestoreCompatibilityOut'
+        current:
+          $ref: '#/components/schemas/RestoreCurrentStateOut'
+        impact:
+          $ref: '#/components/schemas/RestoreImpactOut'
+        requires:
+          $ref: '#/components/schemas/RestoreRequiresOut'
+        verification:
+          $ref: '#/components/schemas/BackupVerifyOut'
+        warnings:
+          items:
+            type: string
+          title: Warnings
+          type: array
+      required:
+      - backup_id
+      - backup
+      - verification
+      - current
+      - compatibility
+      - impact
+      - can_restore
+      - requires
+      title: BackupRestorePreviewOut
+      type: object
+    BackupVerifyFileOut:
+      properties:
+        name:
+          title: Name
+          type: string
+        size_bytes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Size Bytes
+      required:
+      - name
+      title: BackupVerifyFileOut
+      type: object
+    BackupVerifyOut:
+      properties:
+        backup_id:
+          title: Backup Id
+          type: string
+        checksum_status:
+          title: Checksum Status
+          type: string
+        files:
+          items:
+            $ref: '#/components/schemas/BackupVerifyFileOut'
+          title: Files
+          type: array
+        manifest_ok:
+          title: Manifest Ok
+          type: boolean
+        missing_files:
+          items:
+            type: string
+          title: Missing Files
+          type: array
+        verified:
+          title: Verified
+          type: boolean
+      required:
+      - backup_id
+      - verified
+      - checksum_status
+      - manifest_ok
+      title: BackupVerifyOut
+      type: object
     Body_imports_upload:
       properties:
         file:
@@ -594,6 +692,32 @@ components:
       - id
       - ok
       title: BulkTimeOffResultItem
+      type: object
+    BulkUserActionRequest:
+      properties:
+        action:
+          enum:
+          - activate
+          - deactivate
+          - set_role
+          title: Action
+          type: string
+        role_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Role Code
+        user_ids:
+          items:
+            type: integer
+          maxItems: 500
+          minItems: 1
+          title: User Ids
+          type: array
+      required:
+      - user_ids
+      - action
+      title: BulkUserActionRequest
       type: object
     CandidateOut:
       properties:
@@ -784,6 +908,11 @@ components:
           format: email
           title: Email
           type: string
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
         password:
           anyOf:
           - minLength: 1
@@ -3973,6 +4102,89 @@ components:
       - summary
       title: ReportResponse
       type: object
+    RestoreCompatibilityOut:
+      properties:
+        app_version_matches:
+          title: App Version Matches
+          type: boolean
+        backup_app_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Backup App Version
+        backup_db_revision:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Backup Db Revision
+        current_app_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Current App Version
+        current_db_revision:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Current Db Revision
+        revision_matches:
+          title: Revision Matches
+          type: boolean
+      required:
+      - revision_matches
+      - app_version_matches
+      title: RestoreCompatibilityOut
+      type: object
+    RestoreCurrentStateOut:
+      properties:
+        app_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: App Version
+        db_revision:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Db Revision
+        maintenance_mode:
+          title: Maintenance Mode
+          type: boolean
+        row_counts:
+          additionalProperties:
+            type: integer
+          title: Row Counts
+          type: object
+      required:
+      - maintenance_mode
+      title: RestoreCurrentStateOut
+      type: object
+    RestoreImpactOut:
+      properties:
+        backup_row_counts:
+          additionalProperties: true
+          title: Backup Row Counts
+          type: object
+        current_row_counts:
+          additionalProperties:
+            type: integer
+          title: Current Row Counts
+          type: object
+      title: RestoreImpactOut
+      type: object
+    RestoreRequiresOut:
+      properties:
+        confirmation_phrase:
+          title: Confirmation Phrase
+          type: string
+        maintenance_mode:
+          title: Maintenance Mode
+          type: boolean
+      required:
+      - maintenance_mode
+      - confirmation_phrase
+      title: RestoreRequiresOut
+      type: object
     ScheduleIn:
       properties:
         notes:
@@ -5519,6 +5731,11 @@ components:
           - type: string
           - type: 'null'
           title: Display Name
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
         role_code:
           anyOf:
           - type: string
@@ -6605,6 +6822,93 @@ paths:
       tags:
       - backups
       x-permission: backups.download
+  /api/v1/backups/{backup_id}/restore:
+    post:
+      operationId: backups_restore
+      parameters:
+      - in: path
+        name: backup_id
+        required: true
+        schema:
+          title: Backup Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupRestoreIn'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore a verified backup (Admin only; destructive, explicit confirmation)
+      tags:
+      - backups
+      x-permission: backups.restore
+  /api/v1/backups/{backup_id}/restore-preview:
+    get:
+      operationId: backups_restore_preview
+      parameters:
+      - in: path
+        name: backup_id
+        required: true
+        schema:
+          title: Backup Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupRestorePreviewOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Preview a backup restore and compatibility (Admin only)
+      tags:
+      - backups
+      x-permission: backups.read
+  /api/v1/backups/{backup_id}/verify:
+    get:
+      operationId: backups_verify
+      parameters:
+      - in: path
+        name: backup_id
+        required: true
+        schema:
+          title: Backup Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupVerifyOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Verify a backup's files and checksums (Admin only)
+      tags:
+      - backups
+      x-permission: backups.read
   /api/v1/config/apply:
     post:
       operationId: config_apply
@@ -14078,6 +14382,34 @@ paths:
       tags:
       - users
       x-permission: users.create
+  /api/v1/users/bulk-actions:
+    post:
+      operationId: users_bulk_actions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkUserActionRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                title: Response Users Bulk Actions
+                type: object
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Apply a bulk action to users (Admin)
+      tags:
+      - users
+      x-permission: users.update
   /api/v1/users/{user_id}:
     get:
       operationId: users_get
