@@ -524,7 +524,10 @@ def run_system_update_job(ctx: JobContext, job: Job) -> dict[str, Any]:
 
     def _audit_fail(err: str) -> None:
         try:
-            _audit("system_update.failed", {"status": "failed", "error": err[:200], "code": err[:200]})
+            _audit(
+                "system_update.failed",
+                {"status": "failed", "error": err[:200], "code": err[:200]},
+            )
             ctx.db.flush()
         except Exception:
             logger.warning("system_update.audit_failed_write_error", exc_info=True)

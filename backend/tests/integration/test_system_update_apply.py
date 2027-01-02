@@ -9,6 +9,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 from libreschedule.api.v1 import auth as auth_module
+from libreschedule.config import get_settings
 from libreschedule.core.security import hash_password
 from libreschedule.db import get_engine
 from libreschedule.services import system_ops
@@ -39,7 +40,8 @@ def _clean_tables() -> Iterator[None]:
         with get_engine().begin() as conn:
             conn.execute(
                 text(
-                    "TRUNCATE jobs, audit_log, user_tokens, sessions, users RESTART IDENTITY CASCADE"
+                    "TRUNCATE jobs, audit_log, user_tokens, sessions, users "
+                    "RESTART IDENTITY CASCADE"
                 )
             )
     yield
@@ -81,10 +83,9 @@ def _login(client: TestClient, email: str) -> None:
 def test_update_apply_requires_admin_csrf_and_audits(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    admin = _create_user("admin@example.com", "admin")
-    analyst = _create_user("analyst@example.com", "analyst")
-    ess = _create_user("ess@example.com", "ess")
-    _ = admin
+    _create_user("admin@example.com", "admin")
+    _create_user("analyst@example.com", "analyst")
+    _create_user("ess@example.com", "ess")
 
     # disabled by default -> 409
     _login(client, "admin@example.com")
@@ -94,12 +95,12 @@ def test_update_apply_requires_admin_csrf_and_audits(
     assert "disabled" in r.json()["detail"].lower()
 
     # enable and mock updater call (no real HTTP/token leak)
-    monkeypatch.setattr(system_ops.get_settings(), "update_apply_enabled", True)
-    monkeypatch.setattr(system_ops.get_settings(), "updater_url", "http://127.0.0.1:9123")
-    monkeypatch.setattr(system_ops.get_settings(), "updater_token", "secret-token")
+    monkeypatch.setattr(get_settings(), "update_apply_enabled", True)
+    monkeypatch.setattr(get_settings(), "updater_url", "http://127.0.0.1:9123")
+    monkeypatch.setattr(get_settings(), "updater_token", "secret-token")
     calls: list[tuple[str, str]] = []
 
-    def fake_call(method: str, path: str, *, timeout: float | None = None) -> dict:
+    def fake_call(method: str, path: str, *, timeout: float | None = None) -> dict[str, object]:
         calls.append((method, path))
         return {"status": "running", "run_id": "r1"}
 
@@ -140,7 +141,10 @@ def test_update_apply_requires_admin_csrf_and_audits(
     # audit recorded (requested)
     with OrmSession(get_engine()) as db:
         rows = db.execute(
-            text("SELECT action, after FROM audit_log WHERE action = 'system_update.requested' ORDER BY id")
+            text(
+                "SELECT action, after FROM audit_log "
+                "WHERE action = 'system_update.requested' ORDER BY id"
+            )
         ).all()
         assert len(rows) >= 1
         assert "secret-token" not in str(rows[0][1]).lower()
@@ -158,8 +162,10 @@ def test_release_notes_endpoint_redacts_and_returns_shape(
     _create_user("admin2@example.com", "admin")
     _login(client, "admin2@example.com")
 
+    import libreschedule.api.v1.system as system_api
+
     monkeypatch.setattr(
-        system_ops,
+        system_api,
         "get_release_notes",
         lambda repo=None: {
             "repo": "srinunaidu/LibreSchedule",
@@ -178,3 +184,94 @@ def test_release_notes_endpoint_redacts_and_returns_shape(
     assert body["tag"] == "v1.2.3"
     assert body["body"] == "Notes here"
     assert "token" not in str(body).lower()
+
+
+@requires_live_db
+def test_system_update_handler_audits_success_and_failure(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = client
+    admin = _create_user("admin3@example.com", "admin")
+    monkeypatch.setattr(get_settings(), "update_apply_enabled", True)
+    monkeypatch.setattr(get_settings(), "updater_url", "http://127.0.0.1:9123")
+    monkeypatch.setattr(get_settings(), "updater_token", "secret-token")
+
+    import time as _time
+
+    from libreschedule.core.jobs import JobContext
+    from libreschedule.models import Job
+    from libreschedule.services.system_ops import run_system_update_job
+
+    # success path
+    with OrmSession(get_engine()) as db:
+        job = Job(
+            kind="system_update",
+            status="running",
+            created_by=admin,
+            payload={"actor_role": "admin", "request_id": "rid-s"},
+        )
+        db.add(job)
+        db.commit()
+        db.refresh(job)
+
+        def fake_call(
+            method: str, path: str, *, timeout: float | None = None
+        ) -> dict[str, object]:
+            if method == "POST":
+                return {"status": "running", "run_id": "r1"}
+            return {
+                "status": "succeeded",
+                "run_id": "r1",
+                "started_at": "t1",
+                "finished_at": "t2",
+            }
+
+        monkeypatch.setattr(system_ops, "_call_updater", fake_call)
+        monkeypatch.setattr(_time, "sleep", lambda _s: None)
+        ctx = JobContext(db=db, job=job, worker_id="w1")
+        out = run_system_update_job(ctx, job)
+        db.commit()
+
+        assert out["status"] == "succeeded"
+        row = db.execute(
+            text(
+                "SELECT action FROM audit_log "
+                "WHERE action='system_update.succeeded' AND resource_id=:id"
+            ),
+            {"id": job.id},
+        ).first()
+        assert row is not None
+
+    # failure path
+    with OrmSession(get_engine()) as db:
+        job2 = Job(
+            kind="system_update",
+            status="running",
+            created_by=admin,
+            payload={"actor_role": "admin", "request_id": "rid-f"},
+        )
+        db.add(job2)
+        db.commit()
+        db.refresh(job2)
+
+        def fake_fail(
+            method: str, path: str, *, timeout: float | None = None
+        ) -> dict[str, object]:
+            if method == "POST":
+                return {"status": "running", "run_id": "r2"}
+            return {"status": "failed", "error": "boom", "run_id": "r2"}
+
+        monkeypatch.setattr(system_ops, "_call_updater", fake_fail)
+        ctx2 = JobContext(db=db, job=job2, worker_id="w1")
+        with pytest.raises(RuntimeError):
+            run_system_update_job(ctx2, job2)
+        db.commit()
+
+        row = db.execute(
+            text(
+                "SELECT action FROM audit_log "
+                "WHERE action='system_update.failed' AND resource_id=:id"
+            ),
+            {"id": job2.id},
+        ).first()
+        assert row is not None
