@@ -19,6 +19,7 @@ def test_b13_templates_round_trip_clean(client: TestClient) -> None:
     # dependency order with minimal valid rows
     cases = [
         ("sites", "site_code,name,timezone,address\nS1,Site 1,UTC,\n"),
+        ("holidays", "site_code,date,name\nS1,2026-03-01,Founders Day\n"),
         ("job_roles", "role_code,name\nR1,Role 1\n"),
         ("skills", "skill_code,name\nSK1,Skill 1\n"),
         ("teams", "team_code,name,site_code\nT1,Team 1,S1\n"),

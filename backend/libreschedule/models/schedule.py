@@ -98,7 +98,16 @@ class Schedule(Base):
         ForeignKey("schedules.id", name="fk_schedules_supersedes_id", ondelete="SET NULL"),
         nullable=True,
     )
-    solver_run_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    solver_run_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey(
+            "solver_runs.id",
+            name="fk_schedules_solver_run_id",
+            ondelete="SET NULL",
+            use_alter=True,
+        ),
+        nullable=True,
+    )
     created_by: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("users.id", name="fk_schedules_created_by", ondelete="SET NULL"),
@@ -222,7 +231,7 @@ class SolverRun(Base):
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
 
-    schedule: Mapped[Schedule | None] = relationship()
+    schedule: Mapped[Schedule | None] = relationship(foreign_keys=[schedule_id])
     site: Mapped[Site | None] = relationship()
 
 

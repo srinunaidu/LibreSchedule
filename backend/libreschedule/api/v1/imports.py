@@ -39,7 +39,7 @@ from libreschedule.errors import ProblemError
 from libreschedule.models import ImportBatch, ImportRow, ImportStatus
 from libreschedule.services.imports import (
     TEMPLATES,
-    _assert_not_users_for_analyst,
+    _assert_import_admin,
     _batch_or_404,
     build_error_csv,
     create_batch,
@@ -184,7 +184,7 @@ def download_template(
     ctx: AuthContext = Depends(require_permission("imports.templates.read")),
     db: OrmSession = Depends(get_db),
 ) -> Response:
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=import_type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=import_type)
     cols = TEMPLATES.get(import_type)
     if cols is None:
         raise ProblemError(
@@ -243,7 +243,7 @@ def get_import(
     db: OrmSession = Depends(get_db),
 ) -> ImportBatchOut:
     batch = _batch_or_404(db, batch_id)
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     return _batch_out(batch)
 
 
@@ -263,7 +263,7 @@ def set_type(
     db: OrmSession = Depends(get_db),
 ) -> ImportBatchOut:
     batch = _batch_or_404(db, batch_id)
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=body.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=body.type)
     # duplicate committed warning requires explicit confirmation
     dup = find_committed_duplicate(db, import_type=body.type, sha256=batch.sha256)
     if dup is not None and dup.id != batch.id and not body.confirm_duplicate:
@@ -309,7 +309,7 @@ def set_mapping(
     db: OrmSession = Depends(get_db),
 ) -> ImportBatchOut:
     batch = _batch_or_404(db, batch_id)
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     before = {"mapping": batch.mapping}
     batch = set_batch_mapping(db, batch=batch, mapping=body.mapping, actor_user_id=ctx.user.id)
     _audit(
@@ -341,7 +341,7 @@ def _enqueue_stage(
         raise ProblemError(
             status=400, code="type_required", detail="Import type must be selected first."
         )
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     before = {"status": batch.status}
     job = enqueue_import_job(
         db, kind=kind, batch=batch, created_by=ctx.user.id, payload_extra=extra_payload
@@ -434,7 +434,7 @@ def commit_batch(
             detail="Explicit confirmation is required to commit import.",
         )
     batch = _batch_or_404(db, batch_id)
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     if body.deactivate_missing and batch.type not in {"employees", "teams"}:
         raise ProblemError(
             status=400,
@@ -516,7 +516,7 @@ def cancel_batch(
     db: OrmSession = Depends(get_db),
 ) -> ImportBatchOut:
     batch = _batch_or_404(db, batch_id)
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     before = {"status": batch.status}
     # best-effort cancel active job
     for jid in [batch.commit_job_id, batch.dry_run_job_id, batch.validate_job_id]:
@@ -561,7 +561,7 @@ def list_rows(
     db: OrmSession = Depends(get_db),
 ) -> ImportRowListOut:
     batch = _batch_or_404(db, batch_id)
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     stmt = select(ImportRow).where(ImportRow.batch_id == batch_id)
     count_stmt = select(func.count()).select_from(ImportRow).where(ImportRow.batch_id == batch_id)
     if status:
@@ -594,7 +594,7 @@ def download_errors_csv(
     db: OrmSession = Depends(get_db),
 ) -> Response:
     batch = _batch_or_404(db, batch_id)
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     data = build_error_csv(db, batch_id=batch.id)
     _audit(
         db,
@@ -625,7 +625,7 @@ def download_original_file(
     db: OrmSession = Depends(get_db),
 ) -> Response:
     batch = _batch_or_404(db, batch_id)
-    _assert_not_users_for_analyst(role_code=ctx.user.role_code, import_type=batch.type)
+    _assert_import_admin(role_code=ctx.user.role_code, import_type=batch.type)
     p = resolve_stored_path(batch.stored_path)
     if not p.exists():
         raise ProblemError(

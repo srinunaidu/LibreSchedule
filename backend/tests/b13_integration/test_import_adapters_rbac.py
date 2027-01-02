@@ -41,3 +41,11 @@ def test_analyst_cannot_import_users_type(client: TestClient) -> None:
     a_headers = csrf_headers(client)
     r = client.post(f"/api/v1/imports/{bid}/type", json={"type": "users"}, headers=a_headers)
     assert r.status_code == 403
+    assert client.get("/api/v1/imports").status_code == 403
+    assert client.get("/api/v1/imports/templates/sites?format=csv").status_code == 403
+    r = client.post(
+        "/api/v1/imports/uploads",
+        files={"file": ("sites.csv", b"site_code,name,timezone\nS1,Site,UTC\n", "text/csv")},
+        headers=a_headers,
+    )
+    assert r.status_code == 403

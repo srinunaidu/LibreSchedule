@@ -52,6 +52,7 @@ class ImportType(enum.StrEnum):
     SHIFT_TEMPLATES = "shift_templates"
     SHIFT_PATTERNS = "shift_patterns"
     PATTERN_SLOTS = "pattern_slots"
+    HOLIDAYS = "holidays"
     EMPLOYEES = "employees"
     EMPLOYEE_SKILLS = "employee_skills"
     PATTERN_ASSIGNMENTS = "pattern_assignments"

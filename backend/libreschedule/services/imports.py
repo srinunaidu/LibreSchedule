@@ -28,6 +28,7 @@ from libreschedule.models import (
     Employee,
     EmployeeSkill,
     EmploymentStatus,
+    Holiday,
     ImportBatch,
     ImportRow,
     ImportStatus,
@@ -82,6 +83,7 @@ TEMPLATES: dict[str, list[str]] = {
     ],
     "shift_patterns": ["pattern_code*", "name*", "site_code*", "team_code", "cycle_weeks*"],
     "pattern_slots": ["pattern_code*", "week_index*", "weekday*", "template_code"],
+    "holidays": ["site_code*", "date*", "name*"],
     "employees": [
         "employee_number*",
         "first_name*",
@@ -509,6 +511,8 @@ def _natural_key(import_type: str, n: dict[str, Any]) -> str | None:
                 f"{g('start_date')}:{g('end_date')}:{pd}"
             )
         return None
+    if import_type == "holidays" and g("site_code") and g("date"):
+        return f"holiday:{g('site_code')}:{g('date')}"
     if import_type == "demand_history":
         if g("team_code") and g("role_code") and g("block_code") and g("date"):
             return f"demand_history:{g('team_code')}:{g('role_code')}:{g('block_code')}:{g('date')}"
@@ -660,9 +664,9 @@ def _ensure_type_selected(batch: ImportBatch) -> str:
     return str(batch.type)
 
 
-def _assert_not_users_for_analyst(*, role_code: str, import_type: str | None) -> None:
-    if role_code == "analyst" and import_type == "users":
-        raise ProblemError(status=403, code="forbidden", detail="Analyst cannot import users.")
+def _assert_import_admin(*, role_code: str, import_type: str | None = None) -> None:
+    if role_code != "admin":
+        raise ProblemError(status=403, code="forbidden", detail="Imports are restricted to Admin.")
 
 
 def create_batch(
@@ -1739,6 +1743,74 @@ class PatternSlotsAdapter(ImportAdapter):
         return "skip", {"slot": self._key(r)}
 
 
+class HolidaysAdapter(ImportAdapter):
+    import_type = "holidays"
+    key_fields = ("site_code", "date")
+
+    def _resolve(
+        self, db: OrmSession, n: dict[str, Any]
+    ) -> tuple[dict[str, Any] | None, dict[str, str] | None]:
+        site_code = str(n.get("site_code") or "").strip()
+        date_s = str(n.get("date") or "").strip()
+        name = str(n.get("name") or "").strip()
+        if not site_code or not date_s or not name:
+            missing = "site_code" if not site_code else ("date" if not date_s else "name")
+            return None, _row_error(missing, "missing_required", f"{missing} is required")
+        site = db.scalar(select(Site).where(Site.code == site_code))
+        if site is None:
+            return None, _row_error("site_code", "unknown_site", f"Unknown site_code '{site_code}'")
+        if not _is_iso_date(date_s):
+            return None, _row_error("date", "bad_date", "Expected YYYY-MM-DD")
+        return {"site": site, "date": date.fromisoformat(date_s), "name": name}, None
+
+    def collect_seen_key(self, normalized: dict[str, Any]) -> str | None:
+        return _natural_key("holidays", normalized)
+
+    def dry_run_row(
+        self, db: OrmSession, normalized: dict[str, Any]
+    ) -> RowResult:
+        r, err = self._resolve(db, normalized)
+        if err or r is None:
+            return "error", None, err
+        existing = db.scalar(
+            select(Holiday).where(Holiday.site_id == r["site"].id, Holiday.date == r["date"])
+        )
+        if existing is None:
+            return "create", {"site_code": r["site"].code, "date": r["date"].isoformat()}, None
+        if existing.name != r["name"]:
+            return (
+                "update",
+                {
+                    "site_code": r["site"].code,
+                    "date": r["date"].isoformat(),
+                    "changes": {"name": {"from": existing.name, "to": r["name"]}},
+                },
+                None,
+            )
+        return "skip", {"site_code": r["site"].code, "date": r["date"].isoformat()}, None
+
+    def apply_row(
+        self, db: OrmSession, normalized: dict[str, Any], *, context: CommitContext | None = None
+    ) -> ApplyResult:
+        r, err = self._resolve(db, normalized)
+        if err or r is None:
+            raise ValueError(err["message"] if err else "invalid row")
+        existing = db.scalar(
+            select(Holiday).where(Holiday.site_id == r["site"].id, Holiday.date == r["date"])
+        )
+        if existing is None:
+            row = Holiday(site_id=r["site"].id, date=r["date"], name=r["name"])
+            db.add(row)
+            db.flush()
+            return "create", {"id": row.id}
+        if existing.name != r["name"]:
+            existing.name = r["name"]
+            existing.updated_at = utcnow()
+            db.flush()
+            return "update", {"id": existing.id}
+        return "skip", {"id": existing.id}
+
+
 class EmployeesAdapter(ImportAdapter):
     import_type = "employees"
     key_fields = ("employee_number",)
@@ -2708,6 +2780,7 @@ ADAPTERS: dict[str, ImportAdapter] = {
     "shift_templates": ShiftTemplatesAdapter(),
     "shift_patterns": ShiftPatternsAdapter(),
     "pattern_slots": PatternSlotsAdapter(),
+    "holidays": HolidaysAdapter(),
     "employees": EmployeesAdapter(),
     "employee_skills": EmployeeSkillsAdapter(),
     "pattern_assignments": PatternAssignmentsAdapter(),

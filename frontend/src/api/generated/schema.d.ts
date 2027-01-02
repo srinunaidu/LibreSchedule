@@ -5736,6 +5736,8 @@ export interface components {
             display_name: string | null;
             /** Email */
             email: string;
+            /** Employee Id */
+            employee_id?: number | null;
             /** External Subject */
             external_subject: string | null;
             /** Id */

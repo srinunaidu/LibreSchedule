@@ -65,8 +65,12 @@ class User(Base):
     role_code: Mapped[str] = mapped_column(
         String(32), ForeignKey("roles.code"), nullable=False, index=True
     )
-    # Reserved: FK to employees arrives in B06.
-    employee_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Optional link to the employee record for ESS self-service.
+    employee_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("employees.id", name="fk_users_employee_id", ondelete="SET NULL"),
+        nullable=True,
+    )
     active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )

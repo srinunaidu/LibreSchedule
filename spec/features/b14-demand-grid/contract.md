@@ -9,7 +9,7 @@ Depends on: B05 (org config: teams/job_roles/shift_blocks), B07 (holidays), B12 
 2. Bulk copy week is same-site/team + single target ISO-week picker only (no multi-week range) for v1.
 
 ## Behavior
-- Admin/Analyst record daily staffing demand per `(team, job_role, shift_block, date)` (0–1000 headcount) via manual entry, bulk upsert, or file import (CSV/XLSX through B12 wizard).
+- Admin (import restricted to Admin) records daily staffing demand per `(team, job_role, shift_block, date)` (0–1000 headcount) via manual entry, bulk upsert, or file import (CSV/XLSX through B12 wizard).
 - Analyst/Admin use Demand grid (AN-02) to view/edit an ISO-week by site/team context with holiday overlay, inline edit, bulk fill/copy, and clear; unsaved-change indicator.
 - System enforces grain uniqueness, bounds, and site-consistency; re-import/upsert of identical rows is idempotent (no duplicates, reports skip/no-op).
 - A scheduled retention job purges `demand_history` rows older than 3 years.

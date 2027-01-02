@@ -84,3 +84,17 @@ def test_ac_b02_7_analyst_audit_scope() -> None:
     assert analyst_audit_scoped("org.employees.create")
     assert not analyst_audit_scoped("auth.login.success")
     assert not analyst_audit_scoped("user.create")
+
+
+def test_imports_are_admin_only() -> None:
+    for cell in (
+        "imports.read",
+        "imports.upload",
+        "imports.manage",
+        "imports.commit",
+        "imports.download",
+        "imports.templates.read",
+    ):
+        assert permission_allowed(ADMIN, cell)
+        assert not permission_allowed(ANALYST, cell)
+        assert not permission_allowed(ESS, cell)

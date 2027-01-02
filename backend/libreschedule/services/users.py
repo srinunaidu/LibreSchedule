@@ -14,6 +14,7 @@ def public_snapshot(user: User) -> dict[str, Any]:
         "email": user.email,
         "display_name": user.display_name,
         "role_code": user.role_code,
+        "employee_id": user.employee_id,
         "active": user.active,
         "must_change_password": user.must_change_password,
     }

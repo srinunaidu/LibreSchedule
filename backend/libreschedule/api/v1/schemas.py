@@ -18,6 +18,7 @@ class UserOut(BaseModel):
     email: str
     display_name: str | None
     role_code: str
+    employee_id: int | None = None
     active: bool
     must_change_password: bool
     external_subject: str | None

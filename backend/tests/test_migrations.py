@@ -113,3 +113,11 @@ def test_ac_b16_1_schedules_migration_0014_has_tables_constraints_indexes() -> N
     assert "fk_schedule_assignments_schedule_id" in sql
     assert "fk_schedule_change_requests_employee_id" in sql
 
+
+def test_integrity_migration_links_schedule_solver_run() -> None:
+    sql = _generate_upgrade_sql()
+    assert "fk_schedules_solver_run_id" in sql
+    assert "REFERENCES solver_runs" in sql
+    assert "ix_schedules_solver_run_id" in sql
+    assert "ALTER TYPE import_type ADD VALUE IF NOT EXISTS 'holidays'" in sql
+

@@ -329,7 +329,7 @@ Rules: (1) ESS endpoints under `/me/*` are the only ESS-mutating routes except a
 
 **Partial commit:** default atomic — any error blocks commit and commit transaction rolls back completely. `allow_partial=true` (explicit opt-in checkbox, recorded in `batch.options` and audit) commits only valid rows, skips erroneous rows, reports them; for multi-entity batches it commits per dependency level within one transaction.
 
-**Account provisioning:** employees import with `create_ess_account=true` (or explicit action) creates `users` (role `ess`, linked by employee_id) and a `user_tokens` invite token (7-day expiry) only if email present; invite URLs are returned in the batch result for the Admin/Analyst to distribute; no passwords are ever imported, generated in plaintext, or logged. Re-running import for an existing linked employee does not recreate the account.
+**Account provisioning:** employees import with `create_ess_account=true` (or explicit action) creates `users` (role `ess`, linked by employee_id) and a `user_tokens` invite token (7-day expiry) only if email present; invite URLs are returned in the batch result for the Admin to distribute; no passwords are ever imported, generated in plaintext, or logged. Re-running import for an existing linked employee does not recreate the account.
 
 ---
 

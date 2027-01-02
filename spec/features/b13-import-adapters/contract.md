@@ -9,7 +9,7 @@
 2. Invite-link CSV: commit/provisioning result includes invite count only (no plaintext tokens in batch JSON/API responses). Admin-only audited one-time download endpoint returns the CSV (`GET /api/v1/imports/{id}/invites.csv`); file is redacted/deleted after download (or TTL) and download is audited without logging plaintext tokens.
 
 ## Behavior
-- Admin/Analyst (per RBAC) can import all supported B13 types through the existing B12 wizard (upload→map→validate→dry-run→commit→summary) with a registered adapter per type.
+- Admin (Admin-only) can import all supported B13 types through the existing B12 wizard (upload→map→validate→dry-run→commit→summary) with a registered adapter per type.
 - Adapters upsert by natural key (no duplicates), report per-row `create|update|skip|error` in dry-run/commit, and respect B12 atomic-default / `allow_partial` commit semantics.
 - `deactivate_missing=true` (explicit option) is supported only for `employees` and `teams`; it marks missing rows as inactive/archived (never hard-deletes). Other types reject the option.
 - Employee rows with `create_ess_account=true` (and a valid email, and no existing linked ESS user) provision an ESS `users` row + a single-use 7-day invite `user_tokens` row; the commit result exposes invite links for Admin distribution and an audited, one-time downloadable invite-link CSV endpoint/artefact.

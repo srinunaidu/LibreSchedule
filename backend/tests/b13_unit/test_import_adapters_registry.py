@@ -24,3 +24,4 @@ def test_b13_registry_contains_14_in_scope_types() -> None:
     # out of scope still present but unsupported
     assert "demand_history" in ADAPTERS
     assert "attendance" in ADAPTERS
+    assert "holidays" in ADAPTERS

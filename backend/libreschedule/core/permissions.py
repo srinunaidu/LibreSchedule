@@ -137,13 +137,13 @@ PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "update_apply.run": frozenset({ADMIN}),
     # system status (B11) - Admin+Analyst read-only
     "system.read": frozenset({ADMIN, ANALYST}),
-    # imports (B12) - Admin full; Analyst workforce types only (users type denied in service)
-    "imports.read": frozenset({ADMIN, ANALYST}),
-    "imports.upload": frozenset({ADMIN, ANALYST}),
-    "imports.manage": frozenset({ADMIN, ANALYST}),
-    "imports.commit": frozenset({ADMIN, ANALYST}),
-    "imports.download": frozenset({ADMIN, ANALYST}),
-    "imports.templates.read": frozenset({ADMIN, ANALYST}),
+    # imports (B12) - Admin only (owner decision: all imports restricted to Admin)
+    "imports.read": frozenset({ADMIN}),
+    "imports.upload": frozenset({ADMIN}),
+    "imports.manage": frozenset({ADMIN}),
+    "imports.commit": frozenset({ADMIN}),
+    "imports.download": frozenset({ADMIN}),
+    "imports.templates.read": frozenset({ADMIN}),
     # forecasting (B15)
     "forecast_runs.read": frozenset({ADMIN, ANALYST}),
     "forecast_runs.create": frozenset({ADMIN, ANALYST}),

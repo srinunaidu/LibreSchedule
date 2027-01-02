@@ -156,7 +156,7 @@ Every list and page defines all of: **loading** (skeleton), **empty** (first-use
 | AN-09 | Reports | Standard reports | Sub-tabs: Coverage, Fill rate, Absences, Hours & overtime hours, Scheduled vs actual; filters site/team/role/date range; summary tiles + table + chart; definition notes | Apply filter, Export CSV | No monetary column anywhere; "scheduled vs actual" carries a note that actual = approved time-off (Q4 default); export shows progress if slow |
 | AN-10 | Insights | Trends and alerts | Cards: forecast accuracy, demand variability, fairness spread, trend direction; alert rules list (threshold, scope, enabled); alert feed | Configure alert rule, enable/disable, open underlying chart | Empty until forecast + published schedules exist; alert rule changes are audited |
 | AN-11 | Associates (read) | Look up team members | Reuses ADM-05 + ADM-06 without user management | Edit workforce fields, on-behalf availability | Role and active flag are not editable here |
-| AN-12 | Import center (workforce) | Import org data | Reuses ADM-14 + ADM-15 | Same, except `users` | Analyst can import all workforce types |
+| AN-12 | Import center (workforce) | Import org data | Admin-only (all import types, including users) | Imports are Admin-only; Analyst sees no Import center |
 | AN-13 | Audit log (scoped) | Review operational history | Reuses ADM-17 filtered to workforce/schedule/import/forecast actions | Filter | No export of out-of-scope actions |
 
 ### ESS

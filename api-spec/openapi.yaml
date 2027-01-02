@@ -4768,6 +4768,11 @@ components:
         email:
           title: Email
           type: string
+        employee_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Employee Id
         external_subject:
           anyOf:
           - type: string
