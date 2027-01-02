@@ -8,6 +8,7 @@ import {
   type ForecastRow,
   type ForecastEvaluation,
   type ForecastOverride,
+  type ForecastModel,
 } from "../api/forecasts";
 import { orgApi } from "../api/org";
 import { Alert } from "../components/Alert";
@@ -95,6 +96,7 @@ function SimpleChart({ rows }: { rows: ForecastRow[] }) {
 
 export function ForecastPage() {
   const [sites, setSites] = useState<SiteOpt[]>([]);
+  const [models, setModels] = useState<ForecastModel[]>([]);
   const [runs, setRuns] = useState<ForecastRun[]>([]);
   const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
   const [forecasts, setForecasts] = useState<ForecastRow[]>([]);
@@ -108,6 +110,7 @@ export function ForecastPage() {
   // run dialog
   const [runSiteId, setRunSiteId] = useState<string>("");
   const [horizonWeeks, setHorizonWeeks] = useState<number>(4);
+  const [modelId, setModelId] = useState<string>("");
   const [running, setRunning] = useState(false);
 
   // override editor
@@ -123,9 +126,10 @@ export function ForecastPage() {
   async function loadRuns(selectId?: number | null) {
     setLoading(true);
     setError(null);
-    const [runsRes, sitesRes] = await Promise.all([
+    const [runsRes, sitesRes, modelsRes] = await Promise.all([
       forecastsApi.listRuns({ page: 1, page_size: 50 }),
       orgApi.list("sites", { page: 1, page_size: 200 }),
+      forecastsApi.listModels(),
     ]);
     if (!runsRes.ok) {
       setError((runsRes as any).error ?? runsRes);
@@ -135,6 +139,10 @@ export function ForecastPage() {
     setRuns(runsRes.data.items);
     if (sitesRes.ok) {
       setSites((sitesRes.data.items as any[]).map((s: any) => ({ id: Number(s.id), name: String(s.name) })));
+    }
+    if (modelsRes.ok) {
+      setModels(modelsRes.data.items);
+      // Default to empty (effective default) but keep list available.
     }
     const nextId = selectId ?? selectedRunId ?? runsRes.data.items[0]?.id ?? null;
     setSelectedRunId(nextId);
@@ -177,7 +185,11 @@ export function ForecastPage() {
     setNotice(null);
     const key = globalThis.crypto?.randomUUID?.() ?? `fc-${Date.now()}-${Math.random()}`;
     const res = await forecastsApi.createRun(
-      { site_id: runSiteId ? Number(runSiteId) : null, horizon_weeks: horizonWeeks, method: "dow_trend" },
+      {
+        site_id: runSiteId ? Number(runSiteId) : null,
+        horizon_weeks: horizonWeeks,
+        model_id: modelId || null,
+      },
       key,
     );
     setRunning(false);
@@ -294,6 +306,24 @@ export function ForecastPage() {
               onChange={(e) => setHorizonWeeks(Number(e.target.value))}
             />
           </div>
+          <div className="ls-field">
+            <label className="ls-label" htmlFor="forecast-model">
+              {strings.forecast.modelLabel}
+            </label>
+            <select
+              id="forecast-model"
+              className="ls-select"
+              value={modelId}
+              onChange={(e) => setModelId(e.target.value)}
+            >
+              <option value="">{strings.forecast.modelDefault}</option>
+              {models.map((m) => (
+                <option key={m.model_id} value={m.model_id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="ls-row-actions">
             <button
               className="ls-button ls-button--primary"
@@ -334,6 +364,7 @@ export function ForecastPage() {
                   <th>ID</th>
                   <th>{strings.forecast.siteLabel}</th>
                   <th>{strings.forecast.horizon}</th>
+                  <th>{strings.forecast.modelLabel}</th>
                   <th>{strings.forecast.status}</th>
                   <th>{strings.forecast.mae}</th>
                   <th>{strings.forecast.wmape}</th>
@@ -352,6 +383,7 @@ export function ForecastPage() {
                     <td>
                       {fmtDate(r.horizon_start)} → {fmtDate(r.horizon_end)}
                     </td>
+                    <td className="ls-mono">{r.model_id ?? r.method}</td>
                     <td>
                       <Badge
                         tone={

@@ -37,6 +37,7 @@ from libreschedule.services.forecasting import (
     mark_run_cancelled,
     reconcile_run_status,
 )
+from libreschedule.services.forecasting.registry import list_models
 
 router = APIRouter(tags=["forecasts"])
 
@@ -46,6 +47,7 @@ class ForecastRunCreateIn(BaseModel):
     horizon_start: date_type | None = None
     horizon_weeks: int | None = Field(default=None, ge=1, le=12)
     method: Literal["dow_trend", "dow_median"] | None = None
+    model_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class ForecastRunOut(BaseModel):
@@ -56,6 +58,8 @@ class ForecastRunOut(BaseModel):
     horizon_start: date_type
     horizon_end: date_type
     method: str
+    model_id: str | None = None
+    selection_scope: str | None = None
     params: dict[str, Any]
     status: str
     wmape: float | None
@@ -77,6 +81,20 @@ class ForecastRunPage(BaseModel):
 class ForecastRunCreateOut(BaseModel):
     run: ForecastRunOut
     job_id: int
+
+
+class ForecastModelOut(BaseModel):
+    model_id: str
+    name: str
+    description: str
+    min_history: int
+    supports_intervals: bool
+    supports_p10_p90: bool
+    engine_version: str
+
+
+class ForecastModelListOut(BaseModel):
+    items: list[ForecastModelOut]
 
 
 class ForecastOut(BaseModel):
@@ -163,12 +181,16 @@ class OverridePage(BaseModel):
 def _run_out(run: ForecastRun) -> ForecastRunOut:
     params = run.params or {}
     job_id = params.get("job_id") if isinstance(params, dict) else None
+    model_id = params.get("model_id") if isinstance(params, dict) else None
+    selection_scope = params.get("selection_scope") if isinstance(params, dict) else None
     return ForecastRunOut(
         id=run.id,
         site_id=run.site_id,
         horizon_start=run.horizon_start,
         horizon_end=run.horizon_end,
         method=run.method.value if hasattr(run.method, "value") else str(run.method),
+        model_id=str(model_id) if isinstance(model_id, str) else None,
+        selection_scope=str(selection_scope) if isinstance(selection_scope, str) else None,
         params=params if isinstance(params, dict) else {},
         status=run.status,
         wmape=float(run.wmape) if run.wmape is not None else None,
@@ -220,6 +242,31 @@ def _override_snapshot(row: ForecastOverride) -> dict[str, Any]:
     }
 
 
+@router.get(
+    "/forecasts/models",
+    operation_id="forecast_models_list",
+    summary="List available forecast models",
+    openapi_extra={"x-permission": "forecast_runs.read"},
+)
+def list_forecast_models(
+    _ctx: AuthContext = Depends(require_permission("forecast_runs.read")),
+) -> ForecastModelListOut:
+    return ForecastModelListOut(
+        items=[
+            ForecastModelOut(
+                model_id=m.model_id,
+                name=m.name,
+                description=m.description,
+                min_history=m.min_history,
+                supports_intervals=m.supports_intervals,
+                supports_p10_p90=m.supports_p10_p90,
+                engine_version=m.engine_version,
+            )
+            for m in list_models()
+        ]
+    )
+
+
 @router.post(
     "/forecasts/runs",
     operation_id="forecast_runs_create",
@@ -240,6 +287,7 @@ def create_run(
         horizon_start=payload.horizon_start,
         horizon_weeks=payload.horizon_weeks,
         method=payload.method,
+        model_id=payload.model_id,
         created_by=ctx.user.id,
         idempotency_key=idempotency_key,
     )
@@ -257,6 +305,8 @@ def create_run(
             "horizon_start": run.horizon_start.isoformat(),
             "horizon_end": run.horizon_end.isoformat(),
             "method": run.method.value if hasattr(run.method, "value") else str(run.method),
+            "model_id": (run.params or {}).get("model_id"),
+            "selection_scope": (run.params or {}).get("selection_scope"),
             "job_id": job.id,
             "params": run.params,
         },

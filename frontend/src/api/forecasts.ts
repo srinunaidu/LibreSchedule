@@ -13,6 +13,8 @@ export type ForecastEvaluation = components["schemas"]["EvaluationOut"];
 export type EvaluationPage = components["schemas"]["EvaluationPage"];
 export type ForecastOverride = components["schemas"]["OverrideOut"];
 export type OverridePage = components["schemas"]["OverridePage"];
+export type ForecastModel = components["schemas"]["ForecastModelOut"];
+export type ForecastModelList = components["schemas"]["ForecastModelListOut"];
 
 type Raw<T> = { data?: T; error?: unknown; response: Response };
 const csrfHeader = (token: string): { "X-CSRF-Token": string } => ({ "X-CSRF-Token": token });
@@ -33,7 +35,13 @@ export const forecastsApi = {
     );
   },
   createRun(
-    body: { site_id?: number | null; horizon_start?: string | null; horizon_weeks?: number | null; method?: "dow_trend" | "dow_median" | null },
+    body: {
+      site_id?: number | null;
+      horizon_start?: string | null;
+      horizon_weeks?: number | null;
+      method?: "dow_trend" | "dow_median" | null;
+      model_id?: string | null;
+    },
     idempotencyKey: string,
   ): Promise<ApiResult<ForecastRunCreateOut>> {
     return mutate((token) =>
@@ -41,6 +49,11 @@ export const forecastsApi = {
         body,
         headers: { ...csrfHeader(token), "Idempotency-Key": idempotencyKey },
       }) as unknown as Promise<Raw<ForecastRunCreateOut>>,
+    );
+  },
+  async listModels(): Promise<ApiResult<ForecastModelList>> {
+    return toResult(
+      (await apiClient.GET("/api/v1/forecasts/models")) as unknown as Raw<ForecastModelList>,
     );
   },
   cancelRun(runId: number): Promise<ApiResult<ForecastRun>> {

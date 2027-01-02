@@ -31,6 +31,7 @@ from libreschedule.services.forecast_engine import (
     SeriesKey,
     forecast_series,
 )
+from libreschedule.services.forecasting.registry import default_model_id, resolve_model_id
 from libreschedule.services.settings import default_for, validate_value
 
 logger = logging.getLogger("libreschedule.forecasting")
@@ -63,6 +64,54 @@ def _forecast_defaults(db: OrmSession) -> dict[str, Any]:
         return validate_value("forecast.defaults", row.value)
     except Exception:
         return default_for("forecast.defaults")
+
+
+def _model_selection(db: OrmSession) -> dict[str, Any]:
+    row = db.get(Setting, "forecast.model_selection")
+    if row is None or not isinstance(row.value, dict):
+        return default_for("forecast.model_selection")
+    try:
+        return validate_value("forecast.model_selection", row.value)
+    except Exception:
+        return default_for("forecast.model_selection")
+
+
+def resolve_effective_model(
+    db: OrmSession,
+    *,
+    model_id_override: str | None,
+    site_id: int | None,
+    team_id: int | None = None,
+) -> tuple[str, str]:
+    """Resolve model_id by precedence run override > team > site > global > defaults.
+
+    Returns (canonical_model_id, selection_scope).
+    """
+    if model_id_override:
+        return resolve_model_id(model_id_override), "run_override"
+
+    sel = _model_selection(db)
+    teams = sel.get("teams", {}) if isinstance(sel.get("teams"), dict) else {}
+    sites = sel.get("sites", {}) if isinstance(sel.get("sites"), dict) else {}
+    if team_id is not None:
+        team_val = teams.get(str(team_id))
+        if isinstance(team_val, str) and team_val:
+            return resolve_model_id(team_val), f"team:{team_id}"
+    if site_id is not None:
+        site_val = sites.get(str(site_id))
+        if isinstance(site_val, str) and site_val:
+            return resolve_model_id(site_val), f"site:{site_id}"
+    global_val = sel.get("global_model_id")
+    if isinstance(global_val, str) and global_val:
+        return resolve_model_id(global_val), "global"
+
+    # Legacy fallback: forecast.defaults.method
+    defaults = _forecast_defaults(db)
+    method_val = str(defaults.get("method", "dow_trend"))
+    try:
+        return resolve_model_id(method_val), "global_legacy_default"
+    except Exception:
+        return default_model_id(), "global_default"
 
 
 def resolve_horizon(
@@ -103,7 +152,8 @@ def create_forecast_run(
     site_id: int | None,
     horizon_start: date | None,
     horizon_weeks: int | None,
-    method: str | None,
+    method: str | None = None,
+    model_id: str | None = None,
     created_by: int | None,
     idempotency_key: str | None,
 ) -> tuple[ForecastRun, Job]:
@@ -132,14 +182,13 @@ def create_forecast_run(
                 }
             ],
         )
-    defaults = _forecast_defaults(db)
-    method_val = method or str(defaults.get("method", "dow_trend"))
-    if method_val not in {"dow_trend", "dow_median"}:
-        raise ProblemError(
-            status=422,
-            code="validation_error",
-            detail="method must be dow_trend or dow_median.",
-        )
+    # Resolve model: explicit model_id wins, then legacy method, then scoped config.
+    override = model_id or method
+    resolved_model_id, selection_scope = resolve_effective_model(
+        db, model_id_override=override, site_id=site_id, team_id=None
+    )
+    # Backward compat: DB enum stores legacy method name.
+    legacy_method = "dow_trend"
     if idempotency_key:
         existing_job = db.scalar(select(Job).where(Job.idempotency_key == idempotency_key))
         if existing_job is not None:
@@ -152,7 +201,9 @@ def create_forecast_run(
     params = {
         "engine_version": ENGINE_VERSION,
         "horizon_weeks": weeks,
-        "method": method_val,
+        "method": legacy_method,
+        "model_id": resolved_model_id,
+        "selection_scope": selection_scope,
         "backtest_days": BACKTEST_DAYS,
         "damp_phi": 0.9,
     }
@@ -160,7 +211,7 @@ def create_forecast_run(
         site_id=site_id,
         horizon_start=hs,
         horizon_end=he,
-        method=ForecastMethod(method_val),
+        method=ForecastMethod(legacy_method),
         params=params,
         status="queued",
         created_by=created_by,

@@ -9,6 +9,7 @@ import { makeUser, renderWithRouter } from "../test/testUtils";
 const mocks = vi.hoisted(() => ({
   listOrg: vi.fn(),
   listRuns: vi.fn(),
+  listModels: vi.fn(),
   getRun: vi.fn(),
   createRun: vi.fn(),
   cancelRun: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("../api/org", () => ({
 vi.mock("../api/forecasts", () => ({
   forecastsApi: {
     listRuns: mocks.listRuns,
+    listModels: mocks.listModels,
     getRun: mocks.getRun,
     createRun: mocks.createRun,
     cancelRun: mocks.cancelRun,
@@ -41,6 +43,7 @@ describe("ForecastPage (B15)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.listOrg.mockResolvedValue({ ok: true, status: 200, data: { items: [{ id: 1, name: "Main" }], total: 1, page: 1, page_size: 200 } });
+    mocks.listModels.mockResolvedValue({ ok: true, status: 200, data: { items: [{ model_id: "dow_median_trend", name: "Day-of-week median + damped trend", description: "desc", min_history: 8, supports_intervals: false, supports_p10_p90: true, engine_version: "b15-dow-trend-v1" }] } });
     mocks.listRuns.mockResolvedValue({
       ok: true, status: 200,
       data: { items: [{ id: 7, site_id: 1, horizon_start: "2026-01-01", horizon_end: "2026-01-28", method: "dow_trend", params: {}, status: "succeeded", wmape: 0.1, mae: 1.2, bias: -0.2, created_by: 1, created_at: "2026-01-01T00:00:00Z", finished_at: "2026-01-01T00:01:00Z", job_id: 99 }], total: 1, page: 1, page_size: 50 },

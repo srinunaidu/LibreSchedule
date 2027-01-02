@@ -18,6 +18,7 @@ type KeyName =
   | "workweek"
   | "schedule.defaults"
   | "forecast.defaults"
+  | "forecast.model_selection"
   | "overtime.rules"
   | "update_check"
   | "backup";
@@ -27,6 +28,7 @@ const KEYS: KeyName[] = [
   "workweek",
   "schedule.defaults",
   "forecast.defaults",
+  "forecast.model_selection",
   "overtime.rules",
   "update_check",
   "backup",
@@ -43,6 +45,8 @@ function sectionLabel(key: KeyName): string {
       return s.scheduleDefaults;
     case "forecast.defaults":
       return s.forecastDefaults;
+    case "forecast.model_selection":
+      return s.forecastModelSelection;
     case "overtime.rules":
       return s.overtimeRules;
     case "update_check":
@@ -117,6 +121,31 @@ function SectionCard({
         return;
       }
       value.workdays = parsed;
+    }
+    if (key === "forecast.model_selection") {
+      for (const mapField of ["sites", "teams"] as const) {
+        if (typeof value[mapField] === "string") {
+          const raw = String(value[mapField]).trim();
+          if (!raw) {
+            value[mapField] = {};
+          } else {
+            try {
+              const parsed = JSON.parse(raw);
+              if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                setError(`${mapField}: must be a JSON object`);
+                setSaving(false);
+                return;
+              }
+              value[mapField] = parsed;
+            } catch {
+              setError(`${mapField}: invalid JSON`);
+              setSaving(false);
+              return;
+            }
+          }
+        }
+      }
+      if (typeof value.global_model_id === "string") value.global_model_id = value.global_model_id.trim();
     }
     // Coerce numeric fields
     const intFields = ["horizon_weeks", "publish_lead_days", "solver_time_cap_seconds", "retention_days"];
@@ -232,6 +261,38 @@ function SectionCard({
               <option value="dow_trend">{strings.settingsPage.values.dow_trend}</option>
               <option value="dow_median">{strings.settingsPage.values.dow_median}</option>
             </select>
+          </label>
+        </div>
+      )}
+      {key === "forecast.model_selection" && (
+        <div className="form-grid">
+          <label>
+            {f.global_model_id}
+            <input
+              value={draft.global_model_id ?? ""}
+              onChange={(e) => setField("global_model_id", e.target.value)}
+              disabled={disabled}
+            />
+          </label>
+          <label>
+            {f.site_model_overrides}
+            <textarea
+              value={typeof draft.sites === "string" ? draft.sites : JSON.stringify(draft.sites ?? {}, null, 2)}
+              onChange={(e) => setField("sites", e.target.value)}
+              disabled={disabled}
+              rows={3}
+              placeholder='{"1":"dow_median_trend"}'
+            />
+          </label>
+          <label>
+            {f.team_model_overrides}
+            <textarea
+              value={typeof draft.teams === "string" ? draft.teams : JSON.stringify(draft.teams ?? {}, null, 2)}
+              onChange={(e) => setField("teams", e.target.value)}
+              disabled={disabled}
+              rows={3}
+              placeholder='{"1":"dow_median_trend"}'
+            />
           </label>
         </div>
       )}

@@ -988,6 +988,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasts/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List available forecast models */
+        get: operations["forecast_models_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/forecasts/runs": {
         parameters: {
             query?: never;
@@ -4344,6 +4361,28 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ForecastModelListOut */
+        ForecastModelListOut: {
+            /** Items */
+            items: components["schemas"]["ForecastModelOut"][];
+        };
+        /** ForecastModelOut */
+        ForecastModelOut: {
+            /** Description */
+            description: string;
+            /** Engine Version */
+            engine_version: string;
+            /** Min History */
+            min_history: number;
+            /** Model Id */
+            model_id: string;
+            /** Name */
+            name: string;
+            /** Supports Intervals */
+            supports_intervals: boolean;
+            /** Supports P10 P90 */
+            supports_p10_p90: boolean;
+        };
         /** ForecastOut */
         ForecastOut: {
             /**
@@ -4402,6 +4441,8 @@ export interface components {
             horizon_weeks?: number | null;
             /** Method */
             method?: ("dow_trend" | "dow_median") | null;
+            /** Model Id */
+            model_id?: string | null;
             /** Site Id */
             site_id?: number | null;
         };
@@ -4442,10 +4483,14 @@ export interface components {
             mae: number | null;
             /** Method */
             method: string;
+            /** Model Id */
+            model_id?: string | null;
             /** Params */
             params: {
                 [key: string]: unknown;
             };
+            /** Selection Scope */
+            selection_scope?: string | null;
             /** Site Id */
             site_id: number | null;
             /** Status */
@@ -8589,6 +8634,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_models_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastModelListOut"];
                 };
             };
         };

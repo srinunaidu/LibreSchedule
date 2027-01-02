@@ -1991,6 +1991,50 @@ components:
       - page_size
       title: EvaluationPage
       type: object
+    ForecastModelListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ForecastModelOut'
+          title: Items
+          type: array
+      required:
+      - items
+      title: ForecastModelListOut
+      type: object
+    ForecastModelOut:
+      properties:
+        description:
+          title: Description
+          type: string
+        engine_version:
+          title: Engine Version
+          type: string
+        min_history:
+          title: Min History
+          type: integer
+        model_id:
+          title: Model Id
+          type: string
+        name:
+          title: Name
+          type: string
+        supports_intervals:
+          title: Supports Intervals
+          type: boolean
+        supports_p10_p90:
+          title: Supports P10 P90
+          type: boolean
+      required:
+      - model_id
+      - name
+      - description
+      - min_history
+      - supports_intervals
+      - supports_p10_p90
+      - engine_version
+      title: ForecastModelOut
+      type: object
     ForecastOut:
       properties:
         date:
@@ -2105,6 +2149,13 @@ components:
             type: string
           - type: 'null'
           title: Method
+        model_id:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Model Id
         site_id:
           anyOf:
           - type: integer
@@ -2170,10 +2221,20 @@ components:
         method:
           title: Method
           type: string
+        model_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Id
         params:
           additionalProperties: true
           title: Params
           type: object
+        selection_scope:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Selection Scope
         site_id:
           anyOf:
           - type: integer
@@ -8070,6 +8131,20 @@ paths:
       tags:
       - forecasts
       x-permission: forecast_evaluations.read
+  /api/v1/forecasts/models:
+    get:
+      operationId: forecast_models_list
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastModelListOut'
+          description: Successful Response
+      summary: List available forecast models
+      tags:
+      - forecasts
+      x-permission: forecast_runs.read
   /api/v1/forecasts/runs:
     get:
       operationId: forecast_runs_list

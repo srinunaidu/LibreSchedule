@@ -17,6 +17,7 @@ KNOWN_KEYS: tuple[str, ...] = (
     "schedule.constraints",
     "solver.defaults",
     "forecast.defaults",
+    "forecast.model_selection",
     "overtime.rules",
     "update_check",
     "backup",
@@ -86,6 +87,34 @@ class ForecastDefaultsSettings(StrictModel):
     method: Literal["dow_trend", "dow_median"] = "dow_trend"
 
 
+class ForecastModelSelectionSettings(StrictModel):
+    # Global default model (also used as fallback for site/team).
+    global_model_id: str = Field(default="dow_median_trend", min_length=1, max_length=128)
+    # Per-site overrides keyed by site id as string.
+    sites: dict[str, str] = Field(default_factory=dict)
+    # Per-team overrides keyed by team id as string.
+    teams: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("global_model_id")
+    @classmethod
+    def _global_model(cls, v: str) -> str:
+        from libreschedule.services.forecasting.registry import resolve_model_id
+
+        return resolve_model_id(v)
+
+    @field_validator("sites", "teams")
+    @classmethod
+    def _scope_models(cls, v: dict[str, str]) -> dict[str, str]:
+        from libreschedule.services.forecasting.registry import resolve_model_id
+
+        out: dict[str, str] = {}
+        for raw_key, raw_model in v.items():
+            if not raw_key.isdigit() or int(raw_key) <= 0:
+                raise ValueError("scope keys must be positive integer IDs")
+            out[str(int(raw_key))] = resolve_model_id(raw_model)
+        return out
+
+
 class OvertimeRulesSettings(StrictModel):
     weekly_hours_threshold: Literal["contracted", "fixed"] = "contracted"
     fixed_hours: float | None = Field(default=None, gt=0, le=168)
@@ -117,6 +146,7 @@ SCHEMAS: dict[str, type[StrictModel]] = {
     "schedule.constraints": ScheduleConstraintsSettings,
     "solver.defaults": SolverDefaultsSettings,
     "forecast.defaults": ForecastDefaultsSettings,
+    "forecast.model_selection": ForecastModelSelectionSettings,
     "overtime.rules": OvertimeRulesSettings,
     "update_check": UpdateCheckSettings,
     "backup": BackupSettings,
