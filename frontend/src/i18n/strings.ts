@@ -816,6 +816,28 @@ export const strings = {
     noSecrets: "No secrets or connection strings are shown.",
     viewFailedJobs: "View failed jobs (admin tooling)",
     lastError: "Last error",
+    // OPS-1 portal update
+    portalUpdate: "Portal update",
+    updateAvailable: "Update available",
+    upToDate: "Up to date",
+    updateNow: "Update now",
+    updateNowConfirmTitle: "Confirm portal update",
+    updateNowConfirmBody:
+      "This pulls the latest code on the VPS (git pull --ff-only) and rebuilds/restarts containers (docker compose up -d --build). The app may be briefly unavailable.",
+    releaseNotes: "Release notes",
+    releaseNotesLoading: "Loading release notes…",
+    releaseNotesNone: "No release notes available.",
+    confirmUpdate: "Confirm update",
+    cancel: "Cancel",
+    updateRequested: "Update requested.",
+    updateRunning: "Update running…",
+    updateSucceeded: "Update succeeded.",
+    updateFailed: "Update failed.",
+    updateApplyDisabled: "Portal updates are disabled on this server.",
+    lastUpdateAttempt: "Last update attempt",
+    rollbackGuidance:
+      "Rollback (manual): restore a previous image/tag or run the deploy rollback script on the VPS, then check host updater logs (journalctl -u libreschedule-updater).",
+    noUpdateJob: "No portal update has been run yet.",
   },
 
   org: {

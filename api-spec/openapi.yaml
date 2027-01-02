@@ -3118,6 +3118,50 @@ components:
           type: string
       title: ReadinessResponse
       type: object
+    ReleaseNotesOut:
+      description: Release notes for portal update confirmation (OPS-1).
+      properties:
+        body:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Body
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        html_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Html Url
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        published_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Published At
+        repo:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Repo
+        status:
+          default: error
+          title: Status
+          type: string
+        tag:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tag
+      title: ReleaseNotesOut
+      type: object
     ReportResponse:
       additionalProperties: true
       properties:
@@ -12260,6 +12304,51 @@ paths:
       tags:
       - system
       x-permission: update_check.run
+  /api/v1/system/update/apply:
+    post:
+      operationId: update_apply_run
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: Successful Response
+      summary: Trigger portal update on host (Admin only)
+      tags:
+      - system
+      x-permission: update_apply.run
+  /api/v1/system/update/apply/latest:
+    get:
+      operationId: update_apply_latest
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/JobOut'
+                - type: 'null'
+                title: Response Update Apply Latest
+          description: Successful Response
+      summary: Latest portal update apply job (Admin only)
+      tags:
+      - system
+      x-permission: update_apply.read
+  /api/v1/system/update/release-notes:
+    get:
+      operationId: update_release_notes
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseNotesOut'
+          description: Successful Response
+      summary: Get latest release notes for portal update (Admin only)
+      tags:
+      - system
+      x-permission: update_apply.read
   /api/v1/time-off-requests:
     get:
       operationId: time_off_requests_list

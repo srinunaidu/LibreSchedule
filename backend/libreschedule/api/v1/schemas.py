@@ -230,6 +230,19 @@ class UpdateCheckStatusOut(BaseModel):
     last_error: str | None = None
 
 
+class ReleaseNotesOut(BaseModel):
+    """Release notes for portal update confirmation (OPS-1)."""
+
+    repo: str | None = None
+    tag: str | None = None
+    name: str | None = None
+    body: str | None = None
+    html_url: str | None = None
+    published_at: str | None = None
+    status: str = "error"
+    error: str | None = None
+
+
 class WorkerStatusOut(BaseModel):
     last_heartbeat_at: str | None = None
     age_seconds: float | None = None
