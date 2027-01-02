@@ -4754,13 +4754,26 @@ form.ls-panel {
 .ls-sv-chip:hover { background: #e3efff; }
 .ls-sv-chip:focus-visible { outline: 2px solid var(--ls-focus, #2563eb); outline-offset: 2px; }
 .ls-sv-chip__x { font-size: 14px; line-height: 1; color: #3b6a9a; }
+/* WSV-3 coverage overlay */
+.ls-sv-coverage-toggle { margin-top: 12px; }
+.ls-sv-coverage-toggle .ls-checkbox-label, .ls-checkbox-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ls-text, #1b2a3a); cursor: pointer; }
+.ls-sv-coverage { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ls-border, #d9e3ee); }
+.ls-sv-coverage__header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 16px; margin-bottom: 10px; }
+.ls-sv-coverage__title { margin: 0; font-size: 15px; color: var(--ls-text, #1b2a3a); }
+.ls-sv-coverage__source { font-size: 13px; color: var(--ls-text-muted, #526173); }
+.ls-sv-coverage-table th, .ls-sv-coverage-table td { white-space: nowrap; }
+.ls-sv-coverage-shortfall { display: inline-flex; align-items: center; gap: 6px; color: #b45309; font-weight: 700; }
+.ls-sv-coverage-shortfall__icon { font-size: 13px; line-height: 1; }
+.ls-sv-coverage-ok { color: #166534; font-weight: 600; }
+.ls-sv-coverage-neutral { color: var(--ls-text-muted, #526173); font-style: italic; }
+.ls-sv-coverage-row--shortfall td { background: #fffbeb; }
 @media (max-width: 900px) {
   .ls-sv-weeknav { margin-left: 0; }
   .ls-sv-stickycol { min-width: 140px; }
   .ls-sv-filter-actions { margin-left: 0; }
 }
 @media print {
-  .ls-sv-filters .ls-sv-filter-actions, .ls-sv-chips { display: none !important; }
+  .ls-sv-filters .ls-sv-filter-actions, .ls-sv-chips, .ls-sv-coverage-toggle { display: none !important; }
   .ls-sidebar, .ls-topbar, .ls-bottom-nav, .ls-sv-controls button, .ls-page-header__actions { display: none !important; }
   .ls-sv-controls .ls-input, .ls-sv-controls .ls-select { border: 0; padding-left: 0; }
   .ls-content { padding: 0; }

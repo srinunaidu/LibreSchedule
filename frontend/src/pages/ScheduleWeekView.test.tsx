@@ -76,13 +76,16 @@ function err(detail: string) {
 const api = vi.hoisted(() => ({
   list: vi.fn(),
   listAssignments: vi.fn(),
+  listSolverRuns: vi.fn(),
 }));
 const org = vi.hoisted(() => ({ list: vi.fn() }));
 const wf = vi.hoisted(() => ({ listEmployees: vi.fn() }));
+const demand = vi.hoisted(() => ({ list: vi.fn() }));
 
 vi.mock("../api/schedules", () => ({ schedulesApi: api }));
 vi.mock("../api/org", () => ({ orgApi: org }));
 vi.mock("../api/workforce", () => ({ workforceApi: wf }));
+vi.mock("../api/demand", () => ({ demandApi: demand }));
 
 function renderView(initial = "/schedules/view?site_id=10&week_start=2026-01-05&status=published") {
   return render(
@@ -250,5 +253,69 @@ describe("ScheduleWeekViewPage (WSV-2 filters)", () => {
     await waitFor(() => {
       expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     });
+  });
+});
+
+describe("ScheduleWeekViewPage (WSV-3 coverage overlay)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    org.list.mockImplementation(async (resource: string) => {
+      if (resource === "sites") return ok({ items: [site], total: 1, page: 1, page_size: 200 });
+      if (resource === "teams") return ok({ items: [team], total: 1, page: 1, page_size: 500 });
+      if (resource === "job-roles") return ok({ items: [role], total: 1, page: 1, page_size: 500 });
+      if (resource === "shift-templates") return ok({ items: [template], total: 1, page: 1, page_size: 500 });
+      if (resource === "shift-blocks") return ok({ items: [{ id: 9, name: "AM Block" }], total: 1, page: 1, page_size: 200 });
+      return ok({ items: [], total: 0, page: 1, page_size: 200 });
+    });
+    wf.listEmployees.mockResolvedValue(ok(employees));
+    api.list.mockResolvedValue(ok({ items: [schedule], total: 1, limit: 100, offset: 0 }));
+    api.listAssignments.mockResolvedValue(ok({ items: assignments }));
+    api.listSolverRuns.mockResolvedValue(ok({ items: [] }));
+    demand.list.mockResolvedValue(ok({
+      items: [
+        { id: 1, team_id: 2, job_role_id: 3, shift_block_id: 9, date: "2026-01-05", required_headcount: 2, source: "manual", updated_by: 1, updated_at: "2026-01-01T00:00:00Z" },
+        { id: 2, team_id: 2, job_role_id: 3, shift_block_id: 9, date: "2026-01-06", required_headcount: 1, source: "manual", updated_by: 1, updated_at: "2026-01-01T00:00:00Z" },
+      ],
+      total: 2, page: 1, page_size: 500,
+    }));
+  });
+
+  afterEach(() => cleanup());
+
+  it("toggle defaults off and does not fetch coverage data", async () => {
+    renderView();
+    await screen.findByText("Ada Lovelace");
+    const toggle = screen.getByLabelText("Show coverage") as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(screen.queryByText("Coverage overlay")).not.toBeInTheDocument();
+    expect(api.listSolverRuns).not.toHaveBeenCalled();
+    expect(demand.list).not.toHaveBeenCalled();
+  });
+
+  it("shows coverage overlay with demand source and shortfall/no-target states", async () => {
+    renderView("/schedules/view?site_id=10&week_start=2026-01-05&status=published&show_coverage=1");
+    await screen.findByText("Ada Lovelace");
+    expect(await screen.findByText("Coverage overlay")).toBeInTheDocument();
+    expect(await screen.findByText("Demand grid")).toBeInTheDocument();
+    // 2026-01-05 has 1 assigned, required 2 => shortfall 1
+    expect(await screen.findByText("1 short")).toBeInTheDocument();
+    // 2026-01-06 has 1 open assignment assigned to block 9? assignment 101 is employee null, template 5 block 9 => assigned count 1, required 1 => OK
+    expect(screen.getAllByText("OK").length).toBeGreaterThan(0);
+    // other days have no demand target but block exists; they show No target
+    expect(screen.getAllByText("No target").length).toBeGreaterThan(0);
+  });
+
+  it("uses solver snapshot source when present for the schedule", async () => {
+    api.listSolverRuns.mockResolvedValue(ok({
+      items: [
+        { id: 99, schedule_id: 77, site_id: 10, week_start: "2026-01-05", status: "completed", stats: { demand_snapshot: [
+          { date: "2026-01-05", team_id: 2, shift_block_id: 9, required_headcount: 5 },
+        ] } },
+      ],
+    }));
+    renderView("/schedules/view?site_id=10&week_start=2026-01-05&status=published&show_coverage=1");
+    await screen.findByText("Ada Lovelace");
+    expect(await screen.findByText("Solver (latest run)")).toBeInTheDocument();
+    expect(await screen.findByText("4 short")).toBeInTheDocument(); // 5 required, 1 assigned on 2026-01-05
   });
 });

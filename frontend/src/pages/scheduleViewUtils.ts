@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ScheduleAssignment } from "../api/schedules";
-import type { EmployeeRef, ShiftTemplateRef } from "./scheduleEditorUtils";
+import type { EmployeeRef, ShiftTemplateRef, DemandRef, CoverageCell } from "./scheduleEditorUtils";
 import { employeeName, templateLabel } from "./scheduleEditorUtils";
 
 export type AssignmentStatusFilter = "all" | "assigned" | "open";
@@ -225,4 +225,97 @@ export function countActiveFilters(filters: ScheduleViewFilters): number {
   if (filters.assignmentStatus !== "all") n++;
   if (filters.query.trim()) n++;
   return n;
+}
+
+export function parseCoverageToggle(value: string | null | undefined): boolean {
+  return value === "1" || value === "true";
+}
+
+export function coverageToParam(value: boolean): string | null {
+  return value ? "1" : null;
+}
+
+function asNum(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
+  return null;
+}
+
+export type SolverRunLike = {
+  id: number;
+  schedule_id: number | null;
+  status?: string;
+  result?: Record<string, unknown> | null;
+  stats?: Record<string, unknown> | null;
+  created_at?: string | null;
+};
+
+/**
+ * Extract solver demand snapshot rows for a schedule, following B19 precedence:
+ * latest solver run for the schedule id that carries a demand snapshot.
+ * Returns null when no usable snapshot exists.
+ */
+export function extractSolverDemandSnapshot(
+  runs: SolverRunLike[],
+  scheduleId: number,
+): DemandRef[] | null {
+  const candidates = runs.filter((r) => r.schedule_id === scheduleId);
+  // Prefer latest by id desc (stable, mirrors "latest run" rule).
+  candidates.sort((a, b) => b.id - a.id);
+  for (const r of candidates) {
+    const stats = (r.stats ?? r.result ?? null) as Record<string, unknown> | null;
+    const snap = (stats?.demand_snapshot ?? stats?.demand ?? stats?.required) as unknown;
+    if (!Array.isArray(snap)) continue;
+    const rows: DemandRef[] = [];
+    for (const it of snap as Array<Record<string, unknown>>) {
+      if (!it || typeof it !== "object") continue;
+      const date = String(it.date ?? "");
+      const team_id = asNum(it.team_id);
+      const shift_block_id = asNum(it.shift_block_id);
+      const required_headcount = asNum(it.required_headcount ?? it.required ?? it.count);
+      if (date && team_id !== null && shift_block_id !== null && required_headcount !== null) {
+        rows.push({
+          date,
+          team_id,
+          shift_block_id,
+          required_headcount,
+          ...(asNum(it.job_role_id) !== null ? { job_role_id: asNum(it.job_role_id) as number } : {}),
+        });
+      }
+    }
+    if (rows.length > 0) return rows;
+  }
+  return null;
+}
+
+export type CoverageRow = {
+  key: string;
+  date: string;
+  shiftBlockId: number;
+  blockName: string;
+  required: number | null;
+  assigned: number;
+  shortfall: number | null;
+  status: "ok" | "shortfall" | "no_target";
+};
+
+export function buildCoverageRows(args: {
+  cells: CoverageCell[];
+  blockNames: Map<number, string>;
+}): CoverageRow[] {
+  return args.cells.map((c) => {
+    const shortfall = c.required !== null ? Math.max(0, c.required - c.assigned) : null;
+    const status: CoverageRow["status"] =
+      c.required === null ? "no_target" : shortfall !== null && shortfall > 0 ? "shortfall" : "ok";
+    return {
+      key: c.key,
+      date: c.date,
+      shiftBlockId: c.shiftBlockId,
+      blockName: args.blockNames.get(c.shiftBlockId) ?? `Block #${c.shiftBlockId}`,
+      required: c.required,
+      assigned: c.assigned,
+      shortfall,
+      status,
+    };
+  });
 }

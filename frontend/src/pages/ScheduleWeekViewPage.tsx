@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { demandApi, type DemandRow } from "../api/demand";
 import { orgApi } from "../api/org";
-import { schedulesApi, type Schedule, type ScheduleAssignment } from "../api/schedules";
+import { schedulesApi, type Schedule, type ScheduleAssignment, type SolverRun } from "../api/schedules";
 import { workforceApi } from "../api/workforce";
 import { Alert } from "../components/Alert";
 import { EmptyState } from "../components/EmptyState";
@@ -12,20 +13,27 @@ import { PageHeader } from "../components/PageHeader";
 import { Badge, Button } from "../components/ui";
 import { strings } from "../i18n/strings";
 import {
+  computeCoverage,
   dayLabel,
   employeeName,
+  shortDay,
   templateLabel,
   weekDays,
+  type DemandRef,
   type EmployeeRef,
   type ShiftTemplateRef,
 } from "./scheduleEditorUtils";
 import {
+  buildCoverageRows,
+  coverageToParam,
   employeeRoleId,
+  extractSolverDemandSnapshot,
   filterScheduleView,
   filtersFromSearchParams,
   filtersToSearchParams,
   hasActiveFilters,
   normalizeAssignmentStatus,
+  parseCoverageToggle,
   parsePositiveInt,
   type ScheduleViewFilters,
 } from "./scheduleViewUtils";
@@ -100,6 +108,7 @@ export function ScheduleWeekViewPage() {
   const weekStart = searchParams.get("week_start") || todayMonday;
   const teamId = searchParams.get("team_id") ?? "";
   const status = searchParams.get("status") || "published";
+  const showCoverage = parseCoverageToggle(searchParams.get("show_coverage"));
 
   const filters = useMemo<ScheduleViewFilters>(() => filtersFromSearchParams(searchParams), [searchParams]);
 
@@ -121,6 +130,12 @@ export function ScheduleWeekViewPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bootstrapped, setBootstrapped] = useState(false);
+  // WSV-3 coverage overlay (read-only, loaded only when toggle is on)
+  const [shiftBlocks, setShiftBlocks] = useState<Array<{ id: number; name: string }>>([]);
+  const [solverRuns, setSolverRuns] = useState<SolverRun[]>([]);
+  const [demandRows, setDemandRows] = useState<DemandRef[]>([]);
+  const [coverageLoading, setCoverageLoading] = useState(false);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
 
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
 
@@ -160,6 +175,7 @@ export function ScheduleWeekViewPage() {
     next.set("week_start", weekStart || todayMonday);
     next.set("status", "published");
     // team + WSV-2 filters intentionally omitted (defaults)
+    if (showCoverage) next.set("show_coverage", "1");
     setSearchParams(next, { replace: true });
     setSearchDraft("");
   }
@@ -274,6 +290,67 @@ export function ScheduleWeekViewPage() {
     return () => { cancelled = true; };
   }, [bootstrapped, siteId, weekStart, status]);
 
+  // WSV-3: load coverage inputs only when overlay is enabled.
+  useEffect(() => {
+    if (!bootstrapped || !showCoverage || !siteId) {
+      if (!showCoverage) {
+        setCoverageError(null);
+        setCoverageLoading(false);
+      }
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setCoverageLoading(true);
+      setCoverageError(null);
+      const [blocksRes, solverRes, demRes] = await Promise.all([
+        orgApi.list("shift-blocks", { page: 1, page_size: 200, site_id: Number(siteId) }),
+        schedule ? schedulesApi.listSolverRuns({ schedule_id: schedule.id }) : Promise.resolve(null),
+        demandApi.list({ site_id: Number(siteId), page: 1, page_size: 500 }),
+      ]);
+      if (cancelled) return;
+
+      if (blocksRes.ok) {
+        setShiftBlocks(((blocksRes.data.items ?? []) as Array<Record<string, unknown>>).map((r) => ({
+          id: Number(r.id),
+          name: String(r.name ?? r.code ?? r.id),
+        })));
+      } else {
+        setShiftBlocks([]);
+      }
+
+      if (solverRes && solverRes.ok) setSolverRuns((solverRes.data.items ?? []) as SolverRun[]);
+      else setSolverRuns([]);
+
+      if (demRes.ok) {
+        const weekEnd = addDays(weekStart, 6);
+        const rows = ((demRes.data.items ?? []) as DemandRow[]).filter((r) => r.date >= weekStart && r.date <= weekEnd);
+        const filtered = rows.filter((r) => {
+          if (teamId && String(r.team_id) !== String(teamId)) return false;
+          if (filters.roleId != null && Number(r.job_role_id) !== Number(filters.roleId)) return false;
+          return true;
+        });
+        setDemandRows(filtered.map((r) => ({
+          date: r.date,
+          team_id: r.team_id,
+          shift_block_id: r.shift_block_id,
+          required_headcount: r.required_headcount,
+          job_role_id: r.job_role_id,
+        })));
+      } else {
+        setDemandRows([]);
+        // Demand is the fallback source; surface error but keep overlay renderable (solver may still apply).
+        setCoverageError(demRes.error.detail ?? strings.scheduleView.loadError);
+      }
+
+      if (blocksRes && !blocksRes.ok && !demRes.ok) {
+        setCoverageError(blocksRes.error.detail ?? demRes.error.detail ?? strings.scheduleView.loadError);
+      }
+      setCoverageLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [bootstrapped, showCoverage, siteId, schedule?.id, weekStart, teamId, filters.roleId, schedule]);
+
   const templatesById = useMemo(() => {
     const m = new Map<number, ShiftTemplateRef>();
     for (const t of templates) m.set(Number(t.id), t);
@@ -338,6 +415,44 @@ export function ScheduleWeekViewPage() {
   );
 
   // Legend: templates that actually appear in the schedule (deterministic order).
+  const blockIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const b of shiftBlocks) ids.add(b.id);
+    for (const t of templates) if (typeof t.shift_block_id === "number") ids.add(t.shift_block_id);
+    for (const d of demandRows) ids.add(d.shift_block_id);
+    const arr = [...ids];
+    arr.sort((a, b) => a - b);
+    return arr;
+  }, [shiftBlocks, templates, demandRows]);
+
+  const blockNames = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const b of shiftBlocks) m.set(b.id, b.name);
+    return m;
+  }, [shiftBlocks]);
+
+  const solverDemand = useMemo(
+    () => (schedule ? extractSolverDemandSnapshot(solverRuns, schedule.id) : null),
+    [solverRuns, schedule],
+  );
+
+  const coverage = useMemo(
+    () => computeCoverage({
+      days,
+      assignments,
+      templatesById,
+      shiftBlockIds: blockIds,
+      demand: demandRows,
+      solverDemand,
+    }),
+    [days, assignments, templatesById, blockIds, demandRows, solverDemand],
+  );
+
+  const coverageRows = useMemo(
+    () => buildCoverageRows({ cells: coverage.cells, blockNames }),
+    [coverage.cells, blockNames],
+  );
+
   const legendTemplates = useMemo(() => {
     const seen = new Set<number>();
     const out: ShiftTemplateRef[] = [];
@@ -614,6 +729,26 @@ export function ScheduleWeekViewPage() {
             </div>
           </div>
 
+          <div className="ls-sv-coverage-toggle">
+            <label className="ls-checkbox-label" htmlFor="sv-show-coverage">
+              <input
+                id="sv-show-coverage"
+                type="checkbox"
+                checked={showCoverage}
+                onChange={(e) => {
+                  const next = new URLSearchParams(searchParamsRef.current);
+                  const v = coverageToParam(e.target.checked);
+                  if (v) next.set("show_coverage", v);
+                  else next.delete("show_coverage");
+                  if (!next.get("week_start")) next.set("week_start", todayMonday);
+                  if (!next.get("status")) next.set("status", "published");
+                  setSearchParams(next, { replace: true });
+                }}
+              />
+              <span>{strings.scheduleView.showCoverage}</span>
+            </label>
+          </div>
+
           {activeFilterChips.length > 0 ? (
             <div className="ls-sv-chips" aria-label={strings.scheduleView.activeFilters}>
               <span className="ls-sv-chips__label">{strings.scheduleView.activeFilters}:</span>
@@ -749,6 +884,72 @@ export function ScheduleWeekViewPage() {
               </tbody>
             </table>
           </div>
+
+          {showCoverage ? (
+            <div className="ls-sv-coverage" aria-label={strings.scheduleView.coverageTitle}>
+              <div className="ls-sv-coverage__header">
+                <h3 className="ls-sv-coverage__title">{strings.scheduleView.coverageTitle}</h3>
+                <span className="ls-sv-coverage__source">
+                  {strings.scheduleView.coverageSource}:{" "}
+                  <strong>
+                    {coverage.source === "solver"
+                      ? strings.scheduleView.coverageSourceSolver
+                      : coverage.source === "demand"
+                        ? strings.scheduleView.coverageSourceDemand
+                        : strings.scheduleView.coverageSourceNone}
+                  </strong>
+                </span>
+              </div>
+              {coverageError ? <Alert kind="warning">{coverageError}</Alert> : null}
+              {coverageLoading ? (
+                <p className="ls-muted">{strings.scheduleView.loading}</p>
+              ) : coverageRows.length === 0 ? (
+                <p className="ls-muted">{strings.scheduleView.coverageNoBlocks}</p>
+              ) : (
+                <div className="ls-table-wrap">
+                  <table className="ls-table ls-sv-coverage-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{strings.scheduleView.coverageDay}</th>
+                        <th scope="col">{strings.scheduleView.coverageShiftBlock}</th>
+                        <th scope="col">{strings.scheduleView.coverageAssigned}</th>
+                        <th scope="col">{strings.scheduleView.coverageRequired}</th>
+                        <th scope="col">{strings.scheduleView.coverageShortfall}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {coverageRows.map((row) => (
+                        <tr key={row.key} className={row.status === "shortfall" ? "ls-sv-coverage-row--shortfall" : undefined}>
+                          <td>{shortDay(row.date)} <span className="ls-muted">{row.date}</span></td>
+                          <td>{row.blockName}</td>
+                          <td>{row.assigned}</td>
+                          <td>
+                            {row.required === null ? (
+                              <span className="ls-sv-coverage-neutral">{strings.scheduleView.coverageNoTarget}</span>
+                            ) : (
+                              row.required
+                            )}
+                          </td>
+                          <td>
+                            {row.status === "no_target" ? (
+                              <span className="ls-sv-coverage-neutral">{strings.scheduleView.coverageNoTarget}</span>
+                            ) : row.status === "shortfall" ? (
+                              <span className="ls-sv-coverage-shortfall">
+                                <span aria-hidden="true" className="ls-sv-coverage-shortfall__icon">⚠</span>
+                                <span>{strings.scheduleView.coverageShort.replace("{count}", String(row.shortfall ?? 0))}</span>
+                              </span>
+                            ) : (
+                              <span className="ls-sv-coverage-ok">{strings.scheduleView.coverageOk}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : null}
         </section>
       )}
     </div>

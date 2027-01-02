@@ -5,11 +5,16 @@ import type { ScheduleAssignment } from "../api/schedules";
 import type { EmployeeRef, ShiftTemplateRef } from "./scheduleEditorUtils";
 import {
   DEFAULT_SCHEDULE_VIEW_FILTERS,
+  buildCoverageRows,
+  coverageToParam,
+  extractSolverDemandSnapshot,
   filterScheduleView,
   filtersFromSearchParams,
   filtersToSearchParams,
   hasActiveFilters,
+  parseCoverageToggle,
 } from "./scheduleViewUtils";
+import { computeCoverage } from "./scheduleEditorUtils";
 
 const employees: EmployeeRef[] = [
   { id: 1, first_name: "Ada", last_name: "Lovelace", role_id: 10, team_id: 2 },
@@ -183,5 +188,102 @@ describe("scheduleViewUtils (WSV-2)", () => {
     expect(cleared.get("q")).toBeNull();
     expect(cleared.get("site_id")).toBe("10");
     expect(cleared.get("week_start")).toBe("2026-01-05");
+  });
+});
+describe("coverage overlay helpers (WSV-3)", () => {
+  it("parses and serializes coverage toggle URL param", () => {
+    expect(parseCoverageToggle(null)).toBe(false);
+    expect(parseCoverageToggle("0")).toBe(false);
+    expect(parseCoverageToggle("false")).toBe(false);
+    expect(parseCoverageToggle("1")).toBe(true);
+    expect(parseCoverageToggle("true")).toBe(true);
+    expect(coverageToParam(false)).toBeNull();
+    expect(coverageToParam(true)).toBe("1");
+
+    const params = new URLSearchParams("site_id=10&week_start=2026-01-05");
+    params.set("show_coverage", "1");
+    expect(parseCoverageToggle(params.get("show_coverage"))).toBe(true);
+    const off = new URLSearchParams(params);
+    const v = coverageToParam(false);
+    if (v) off.set("show_coverage", v); else off.delete("show_coverage");
+    expect(off.get("show_coverage")).toBeNull();
+  });
+
+  it("selects latest solver run demand snapshot for the schedule (solver source)", () => {
+    const runs = [
+      { id: 5, schedule_id: 77, stats: { demand_snapshot: [{ date: "2026-01-05", team_id: 2, shift_block_id: 9, required_headcount: 2 }] } },
+      { id: 8, schedule_id: 77, stats: { demand_snapshot: [{ date: "2026-01-05", team_id: 2, shift_block_id: 9, required_headcount: 3 }] } },
+      { id: 9, schedule_id: 99, stats: { demand_snapshot: [{ date: "2026-01-05", team_id: 2, shift_block_id: 9, required_headcount: 99 }] } },
+    ];
+    const snap = extractSolverDemandSnapshot(runs, 77);
+    expect(snap).not.toBeNull();
+    expect(snap?.[0].required_headcount).toBe(3);
+  });
+
+  it("returns null when no solver snapshot exists for schedule", () => {
+    const runs = [
+      { id: 1, schedule_id: 77, stats: { foo: "bar" } },
+      { id: 2, schedule_id: 88, stats: { demand_snapshot: [{ date: "2026-01-05", team_id: 2, shift_block_id: 9, required_headcount: 1 }] } },
+    ];
+    expect(extractSolverDemandSnapshot(runs, 77)).toBeNull();
+  });
+
+  it("computeCoverage uses solver source when snapshot present, else demand, else none", () => {
+    const days = ["2026-01-05", "2026-01-06"];
+    const templatesById = new Map<number, ShiftTemplateRef>([[5, { id: 5, name: "AM", shift_block_id: 9 }]]);
+    const asg: ScheduleAssignment[] = [
+      a({ id: 1, employee_id: 1, shift_template_id: 5, date: "2026-01-05" }),
+      a({ id: 2, employee_id: 2, shift_template_id: 5, date: "2026-01-05" }),
+    ];
+
+    const solver = computeCoverage({
+      days,
+      assignments: asg,
+      templatesById,
+      shiftBlockIds: [9],
+      demand: [{ date: "2026-01-05", team_id: 2, shift_block_id: 9, required_headcount: 1 }],
+      solverDemand: [{ date: "2026-01-05", team_id: 2, shift_block_id: 9, required_headcount: 4 }],
+    });
+    expect(solver.source).toBe("solver");
+    const mon = solver.cells.find((c) => c.date === "2026-01-05" && c.shiftBlockId === 9);
+    expect(mon?.required).toBe(4);
+    expect(mon?.assigned).toBe(2);
+
+    const demandOnly = computeCoverage({
+      days,
+      assignments: asg,
+      templatesById,
+      shiftBlockIds: [9],
+      demand: [{ date: "2026-01-05", team_id: 2, shift_block_id: 9, required_headcount: 2 }],
+      solverDemand: null,
+    });
+    expect(demandOnly.source).toBe("demand");
+    expect(demandOnly.cells.find((c) => c.date === "2026-01-05")?.required).toBe(2);
+
+    const none = computeCoverage({
+      days,
+      assignments: asg,
+      templatesById,
+      shiftBlockIds: [9],
+      demand: [],
+      solverDemand: null,
+    });
+    expect(none.source).toBe("none");
+    expect(none.cells.find((c) => c.date === "2026-01-05")?.required).toBeNull();
+    expect(none.cells.find((c) => c.date === "2026-01-05")?.assigned).toBe(2);
+  });
+
+  it("buildCoverageRows computes shortfall and no-target status", () => {
+    const rows = buildCoverageRows({
+      cells: [
+        { key: "2026-01-05|9", date: "2026-01-05", shiftBlockId: 9, required: 3, assigned: 1, source: "demand" },
+        { key: "2026-01-06|9", date: "2026-01-06", shiftBlockId: 9, required: 1, assigned: 1, source: "demand" },
+        { key: "2026-01-07|9", date: "2026-01-07", shiftBlockId: 9, required: null, assigned: 2, source: "none" },
+      ],
+      blockNames: new Map([[9, "AM Block"]]),
+    });
+    expect(rows[0]).toMatchObject({ shortfall: 2, status: "shortfall", blockName: "AM Block" });
+    expect(rows[1]).toMatchObject({ shortfall: 0, status: "ok" });
+    expect(rows[2]).toMatchObject({ shortfall: null, status: "no_target", required: null, assigned: 2 });
   });
 });
