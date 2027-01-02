@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -131,22 +131,32 @@ def _mk_employee(
             "site_id": org["site"]["id"],
             "team_id": org["team"]["id"],
             "job_role_id": org["role"]["id"],
-            "code": f"E{n}",
+            "employee_number": f"E{n}",
             "first_name": "Test",
             "last_name": f"User{n}",
-            "status": "active",
+            "email": f"e{n}@example.com",
+            "employment_status": "active",
+            "contracted_hours_per_week": "40.00",
+            "max_hours_per_week": "40.00",
         },
         headers={"X-CSRF-Token": csrf},
     )
     assert e.status_code == 201, e.text
-    return e.json()
+    return cast(dict[str, Any], e.json())
 
 
 def _mk_shift_template(client: TestClient, csrf: str, *, site_id: int) -> dict[str, Any]:
     # need shift block
     b = client.post(
         "/api/v1/org/shift-blocks",
-        json={"site_id": site_id, "code": "DAY", "name": "Day"},
+        json={
+            "site_id": site_id,
+            "code": "DAY",
+            "name": "Day",
+            "window_start": "08:00:00",
+            "window_end": "16:00:00",
+            "sort_order": 1,
+        },
         headers={"X-CSRF-Token": csrf},
     )
     assert b.status_code == 201, b.text
@@ -159,14 +169,14 @@ def _mk_shift_template(client: TestClient, csrf: str, *, site_id: int) -> dict[s
             "name": "Day shift",
             "start_time": "09:00:00",
             "end_time": "17:00:00",
-            "duration_minutes": 480,
+            "duration_minutes": 450,
             "break_minutes": 30,
             "crosses_midnight": False,
         },
         headers={"X-CSRF-Token": csrf},
     )
     assert st.status_code == 201, st.text
-    return st.json()
+    return cast(dict[str, Any], st.json())
 
 
 @requires_live_db
@@ -356,18 +366,41 @@ def test_approvals_rbac_and_open_shifts_draft_only(client: TestClient) -> None:
     assert r2.status_code == 200, r2.text
     assert r2.json()["employee_id"] == emp["id"]
 
-    # make-open-pool (draft)
+    # make-open-pool on an assigned slot must be rejected (no silent unassign)
     r3 = client.post(
         f"/api/v1/open-shifts/{asg_id}/make-open-pool",
         headers={"X-CSRF-Token": csrf},
     )
-    assert r3.status_code == 200, r3.text
-    assert r3.json()["employee_id"] is None
-    assert r3.json()["source"] == "open_pool"
+    assert r3.status_code == 409, r3.text
+    assert r3.json()["code"] == "already_assigned"
+
+    # create another open slot for make-open-pool + discard
+    asg2 = client.post(
+        f"/api/v1/schedules/{sched['id']}/assignments",
+        json={
+            "employee_id": None,
+            "shift_template_id": st["id"],
+            "date": "2026-01-06",
+            "source": "manual",
+            "locked": False,
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert asg2.status_code == 201, asg2.text
+    asg2_id = asg2.json()["id"]
+
+    # make-open-pool (draft, already open)
+    r3b = client.post(
+        f"/api/v1/open-shifts/{asg2_id}/make-open-pool",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r3b.status_code == 200, r3b.text
+    assert r3b.json()["employee_id"] is None
+    assert r3b.json()["source"] == "open_pool"
 
     # discard (draft)
     r4 = client.post(
-        f"/api/v1/open-shifts/{asg_id}/discard",
+        f"/api/v1/open-shifts/{asg2_id}/discard",
         headers={"X-CSRF-Token": csrf},
     )
     assert r4.status_code == 200, r4.text

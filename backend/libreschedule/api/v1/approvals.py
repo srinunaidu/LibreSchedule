@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -21,6 +22,7 @@ from libreschedule.api.v1.deps_auth import (
 from libreschedule.api.v1.deps_rbac import require_csrf, require_permission
 from libreschedule.core.audit import write_audit
 from libreschedule.errors import ProblemError
+from libreschedule.models.auth import User
 from libreschedule.models.org import ShiftTemplate
 from libreschedule.models.schedule import (
     ChangeRequestKind,
@@ -33,6 +35,7 @@ from libreschedule.models.schedule import (
 from libreschedule.models.swap import SwapKind, SwapRequest, SwapStatus
 from libreschedule.models.time_off import TimeOffRequest, TimeOffStatus
 from libreschedule.models.workforce import Employee
+from libreschedule.services.notifications import notify
 from libreschedule.services.schedule import (
     decide_change_request,
     delete_assignment,
@@ -49,6 +52,8 @@ from libreschedule.services.time_off import (
 )
 from libreschedule.services.time_off import notify_time_off_decision
 from libreschedule.services.time_off import request_snapshot as time_off_snapshot
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["approvals"])
 open_shifts_router = APIRouter(tags=["open-shifts"])
@@ -522,7 +527,10 @@ def _decide_time_off(
         before=before,
         after=time_off_snapshot(row),
     )
-    notify_time_off_decision(db, req=row, outcome=outcome, decision_note=note)
+    try:
+        notify_time_off_decision(db, req=row, outcome=outcome, decision_note=note)
+    except Exception:
+        logger.exception("notification_failed kind=time_off_decision request_id=%s", row.id)
     _audit(
         db,
         ctx=ctx,
@@ -582,6 +590,29 @@ def _decide_swap(
         before=before,
         after={"status": row.status.value, "decision": decision},
     )
+    outcome = "approved" if decision == "approve" else "declined"
+    link = "/me/shift-requests"
+    for emp_id in dict.fromkeys([row.requester_employee_id, row.target_employee_id]):
+        if emp_id is None:
+            continue
+        _safe_notify(
+            db,
+            user_id=_employee_user_id(db, int(emp_id)),
+            kind="swap_decision",
+            title=f"Shift request {outcome}",
+            body=(
+                f"Your shift {row.kind.value} request was {outcome}."
+                + (f" Note: {note}" if note else "")
+            ),
+            link=link,
+            payload={
+                "kind": "swap_decision",
+                "item_type": item_type,
+                "id": row.id,
+                "decision": outcome,
+                "reason": note,
+            },
+        )
     return DecisionOut(
         item_type=item_type, id=row.id, status=row.status.value, draft_schedule_id=draft_id
     )
@@ -649,6 +680,25 @@ def _decide_change_request(
         before={"status": before["status"]},
         after={"status": row.status.value, "decision": decision},
     )
+    outcome = "approved" if approve else "declined"
+    _safe_notify(
+        db,
+        user_id=_employee_user_id(db, row.employee_id),
+        kind="availability_change_decision",
+        title=f"Availability change {outcome}",
+        body=(
+            f"Your availability/schedule change request was {outcome}."
+            + (f" Note: {note}" if note else "")
+        ),
+        link="/me/availability",
+        payload={
+            "kind": "availability_change_decision",
+            "item_type": "availability_change",
+            "id": row.id,
+            "decision": outcome,
+            "reason": note,
+        },
+    )
     return DecisionOut(
         item_type="availability_change",
         id=row.id,
@@ -676,6 +726,29 @@ def _get_time_off_for_inbox(db: OrmSession, item_id: int) -> TimeOffRequest:
     if row is None:
         raise ProblemError(status=404, code="not_found", detail="Time-off request not found.")
     return row
+
+
+def _employee_user_id(db: OrmSession, employee_id: int) -> int | None:
+    row = db.scalar(select(User.id).where(User.employee_id == employee_id, User.active.is_(True)))
+    return int(row) if row is not None else None
+
+
+def _safe_notify(
+    db: OrmSession,
+    *,
+    user_id: int | None,
+    kind: str,
+    title: str,
+    body: str,
+    link: str,
+    payload: dict[str, Any],
+) -> None:
+    if user_id is None:
+        return
+    try:
+        notify(db, user_id=user_id, kind=kind, title=title, body=body, link=link, payload=payload)
+    except Exception:
+        logger.exception("notification_failed kind=%s user_id=%s", kind, user_id)
 
 
 @router.post(
@@ -764,6 +837,8 @@ def approvals_inbox_time_off_bulk(
     ctx: AuthContext = Depends(require_permission("approvals.decide")),
     db: OrmSession = Depends(get_db),
 ) -> BulkTimeOffOut:
+    # Idempotency-Key accepted per contract; server-side dedupe not yet implemented.
+    _ = idempotency_key
     if len(body.ids) > 100:
         raise ProblemError(
             status=422,
@@ -830,7 +905,31 @@ def approvals_inbox_time_off_bulk(
             "ids": body.ids,
         },
     )
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("bulk_time_off outer commit failed")
+        # Best-effort: do not mask per-item outcomes with an opaque 500; report commit failure.
+        results = [
+            BulkTimeOffResultItem(
+                id=r.id,
+                status=r.status,
+                ok=False,
+                code="commit_failed",
+                detail="Outer transaction commit failed after per-item processing.",
+            )
+            if r.ok
+            else r
+            for r in results
+        ]
+        return BulkTimeOffOut(
+            action=body.action,
+            total=len(body.ids),
+            succeeded=0,
+            failed=len(body.ids),
+            items=results,
+        )
     return BulkTimeOffOut(
         action=body.action,
         total=len(body.ids),
@@ -942,9 +1041,26 @@ def open_shifts_manage_list(
             ScheduleAssignment.employee_id.is_(None),
         )
     )
-    # team_id/role_id filters: not modeled on ShiftTemplate in current schema;
-    # accepted as API params for forward-compat but not applied as SQL filters.
-    _ = (team_id, role_id)
+    # team_id/role_id are not modeled on shift templates/assignments in current schema.
+    # Reject explicitly (rather than silently ignoring) so callers don't assume filtering.
+    if team_id is not None or role_id is not None:
+        raise ProblemError(
+            status=422,
+            code="validation_error",
+            detail="team_id/role_id filters are not supported for open shifts.",
+            errors=[
+                *(
+                    [{"field": "team_id", "code": "unsupported_filter"}]
+                    if team_id is not None
+                    else []
+                ),
+                *(
+                    [{"field": "role_id", "code": "unsupported_filter"}]
+                    if role_id is not None
+                    else []
+                ),
+            ],
+        )
     if shift_block_id is not None:
         stmt = stmt.where(ShiftTemplate.shift_block_id == shift_block_id)
     if source is not None:
@@ -1238,7 +1354,19 @@ def open_shifts_make_open_pool(
             errors=[{"field": "schedule_id", "code": "not_editable"}],
         )
 
-    # Mark as open pool: clear employee, set source.
+    # Guard: do not silently unassign an assigned slot.
+    if target.employee_id is not None:
+        raise ProblemError(
+            status=409,
+            code="already_assigned",
+            detail=(
+                "Cannot make an assigned slot open pool; "
+                "unassign/discard via draft workflow first."
+            ),
+            errors=[{"field": "assignment_id", "code": "already_assigned"}],
+        )
+
+    # Mark as open pool (idempotent if already open).
     target.employee_id = None
     target.source = "open_pool"
     db.add(target)
