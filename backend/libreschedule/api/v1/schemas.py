@@ -208,6 +208,63 @@ class JobOut(BaseModel):
     finished_at: datetime | None = None
 
 
+class JobScheduleOut(BaseModel):
+    """Scheduled job configuration (V06-S5)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    kind: str
+    schedule_type: str
+    cron_expr: str | None = None
+    interval_minutes: int | None = None
+    timezone: str
+    payload: dict[str, Any] = Field(default_factory=dict)
+    misfire_policy: str
+    enabled: bool
+    next_run_at: datetime | None = None
+    last_run_at: datetime | None = None
+    last_dispatched_slot: datetime | None = None
+    last_job_id: int | None = None
+    last_status: str | None = None
+    last_error: str | None = None
+    created_by: int | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobScheduleCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: str = Field(min_length=1, max_length=128)
+    schedule_type: str = Field(pattern="^(cron|interval)$")
+    cron_expr: str | None = Field(default=None, max_length=200)
+    interval_minutes: int | None = Field(default=None, ge=1, le=525600)
+    timezone: str = Field(default="UTC", min_length=1, max_length=64)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    misfire_policy: str = Field(default="skip", pattern="^(skip|run_once)$")
+    enabled: bool = True
+
+
+class JobScheduleUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    kind: str | None = Field(default=None, min_length=1, max_length=128)
+    schedule_type: str | None = Field(default=None, pattern="^(cron|interval)$")
+    cron_expr: str | None = Field(default=None, max_length=200)
+    interval_minutes: int | None = Field(default=None, ge=1, le=525600)
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    payload: dict[str, Any] | None = None
+    misfire_policy: str | None = Field(default=None, pattern="^(skip|run_once)$")
+    enabled: bool | None = None
+
+
+class JobScheduleListResponse(BaseModel):
+    items: list[JobScheduleOut]
+    total: int
+    limit: int
+    offset: int
+
+
 class BackupFileOut(BaseModel):
     name: str
     size_bytes: int | None = None

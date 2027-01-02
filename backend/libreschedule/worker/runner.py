@@ -110,6 +110,7 @@ class Worker:
         last_daily_update_check_day: str | None = None
         last_daily_import_purge_day: str | None = None
         last_daily_demand_purge_day: str | None = None
+        last_scheduler_tick_at: float = 0.0
 
         def _maybe_schedule_daily_update_check() -> None:
             nonlocal last_daily_update_check_day
@@ -156,9 +157,27 @@ class Worker:
             except Exception:
                 logger.warning("worker_daily_demand_purge_schedule_failed", exc_info=True)
 
+        def _maybe_dispatch_due_job_schedules() -> None:
+            nonlocal last_scheduler_tick_at
+            now_m = time.monotonic()
+            if (now_m - last_scheduler_tick_at) < 15.0:
+                return
+            try:
+                from libreschedule.services.job_schedules import dispatch_due_schedules
+
+                with OrmSession(engine) as db:
+                    dispatched = dispatch_due_schedules(db, worker_id=self.worker_id)
+                    db.commit()
+                last_scheduler_tick_at = now_m
+                if dispatched:
+                    logger.info("worker_dispatched_job_schedules", extra={"count": dispatched})
+            except Exception:
+                logger.warning("worker_job_schedule_dispatch_failed", exc_info=True)
+
         _maybe_schedule_daily_update_check()
         _maybe_schedule_daily_import_purge()
         _maybe_schedule_daily_demand_purge()
+        _maybe_dispatch_due_job_schedules()
 
         try:
             while not self.stop_requested:
@@ -166,6 +185,7 @@ class Worker:
                 _maybe_schedule_daily_update_check()
                 _maybe_schedule_daily_import_purge()
                 _maybe_schedule_daily_demand_purge()
+                _maybe_dispatch_due_job_schedules()
                 # Reclaim stale on each cycle.
                 try:
                     with OrmSession(engine) as db:
@@ -189,12 +209,7 @@ class Worker:
                     self._wait_for_notify(listen_raw)
                     continue
 
-                try:
-                    self._execute_job(engine, job_id)
-                except Exception:
-                    # A destructive job (e.g. restore) can replace the DB/jobs
-                    # row mid-flight; keep the worker loop alive.
-                    logger.exception("job_execution_error", extra={"job_id": job_id})
+                self._execute_job(engine, job_id)
         finally:
             if listen_conn is not None:
                 import contextlib
@@ -368,10 +383,7 @@ def run_worker(*, once: bool = False) -> Worker:
             db.commit()
         if job_id is not None:
             worker._stop.clear()
-            try:
-                worker._execute_job(engine, job_id)
-            except Exception:
-                logger.exception("job_execution_error", extra={"job_id": job_id})
+            worker._execute_job(engine, job_id)
             worker._stop.set()
         return worker
 

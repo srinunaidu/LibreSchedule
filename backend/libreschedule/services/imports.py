@@ -3244,6 +3244,13 @@ def run_commit(
     }
     batch.updated_at = utcnow()
     db.flush()
+    # V06-S5 optional hook point (feature-flagged, off by default)
+    try:
+        from libreschedule.services.job_schedules import maybe_trigger_demand_import_forecast
+
+        maybe_trigger_demand_import_forecast(db, batch=batch)
+    except Exception:
+        pass
     out2 = batch.result["commit"]
     assert isinstance(out2, dict)
     return out2

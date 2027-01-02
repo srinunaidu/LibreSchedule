@@ -467,7 +467,7 @@ def matching_announcements(db: OrmSession, user: User) -> list[Announcement]:
         (Announcement.ends_at.is_(None)) | (Announcement.ends_at >= now),
         (Announcement.audience_role.is_(None)) | (Announcement.audience_role == user.role_code),
     )
-    rows = list(db.scalars(stmt.order_by(Announcement.created_at.desc())).all())
+    rows: list[Announcement] = list(db.scalars(stmt.order_by(Announcement.created_at.desc())).all())
     if user.employee_id is not None:
         from libreschedule.models import Employee
 

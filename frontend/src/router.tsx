@@ -76,9 +76,6 @@ const EditUserPage = lazy(() =>
 const AdminSignupRequestsPage = lazy(() =>
   import("./pages/AdminSignupRequestsPage").then((m) => ({ default: m.AdminSignupRequestsPage })),
 );
-const AdminCenterPage = lazy(() =>
-  import("./pages/AdminCenterPage").then((m) => ({ default: m.AdminCenterPage })),
-);
 const SetupWizardPage = lazy(() =>
   import("./pages/SetupWizardPage").then((m) => ({ default: m.SetupWizardPage })),
 );
@@ -134,6 +131,10 @@ const ScheduleWeekViewPage = lazy(() =>
 
 const ReportsPage = lazy(() =>
   import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })),
+);
+
+const AutomationPage = lazy(() =>
+  import("./pages/AutomationPage").then((m) => ({ default: m.AutomationPage })),
 );
 const ScheduleDetailPage = lazy(() =>
   import("./pages/ScheduleDetailPage").then((m) => ({ default: m.ScheduleDetailPage })),
@@ -229,6 +230,7 @@ export const router = createBrowserRouter([
           { path: "/schedules/view", element: deferred(ScheduleWeekViewPage) },
           { path: "/schedules/:scheduleId", element: deferred(ScheduleDetailPage) },
           { path: "/reports", element: deferred(ReportsPage) },
+          { path: "/automation", element: deferred(AutomationPage) },
           { path: "/settings", element: deferred(SettingsPage) },
           { path: "/time-off", element: deferred(TimeOffReviewPage) },
           { path: "/approvals", element: deferred(ApprovalsInboxPage) },
@@ -248,7 +250,6 @@ export const router = createBrowserRouter([
           { path: "/users", element: deferred(UsersListPage) },
           { path: "/users/new", element: deferred(CreateUserPage) },
           { path: "/users/:userId", element: deferred(EditUserPage) },
-          { path: "/admin/center", element: deferred(AdminCenterPage) },
           { path: "/admin/signup-requests", element: deferred(AdminSignupRequestsPage) },
           { path: "/setup", element: deferred(SetupWizardPage) },
           { path: "/backups", element: deferred(BackupsPage) },
